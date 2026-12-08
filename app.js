@@ -7,16 +7,43 @@
 const CHIAVE = 'scadenze-dati-v1';
 
 const AREE_BASE = [
-  { id: 'auto', nome: 'AUTO', icona: '🚗', base: true, importo: true,
+  { id: 'auto', nome: 'AUTO', icona: '🚗', base: true, importo: true, colori: true,
     rif: 'Auto / moto', rifNuovo: 'Nuova auto', rifEs: 'es. Panda AB123CD',
     tipi: ['Revisione', 'Bollo', 'Assicurazione', 'Tagliando', 'Altro'] },
-  { id: 'documenti', nome: 'DOCUMENTI', icona: '📄', base: true, importo: false, foto: true,
+  { id: 'documenti', nome: 'DOCUMENTI', icona: '📄', base: true, importo: false, foto: true, numDoc: true,
     rif: 'Di chi è', rifNuovo: 'Nuova persona', rifEs: 'es. Ale',
     tipi: ["Carta d'identità", 'Patente', 'Passaporto', 'Tessera sanitaria', 'Altro'] },
   { id: 'pagamenti', nome: 'ALTRI PAGAMENTI', icona: '💶', base: true, importo: true,
     rif: 'A chi pago', rifNuovo: 'Nuovo', rifEs: 'es. Enel, palestra',
     tipi: ['Bolletta', 'Abbonamento', 'Rata', 'Tassa', 'Altro'] },
 ];
+const COLORI_AUTO = [
+  ['#f4f4f4', 'Bianco'], ['#222222', 'Nero'], ['#7f8c8d', 'Grigio'], ['#c0c6cc', 'Argento'],
+  ['#d64545', 'Rosso'], ['#7b1e3a', 'Bordeaux'], ['#2a6fdb', 'Blu'], ['#5dade2', 'Azzurro'],
+  ['#2e9e5b', 'Verde'], ['#f1c40f', 'Giallo'], ['#e67e22', 'Arancione'], ['#8e5b3a', 'Marrone'],
+];
+// Disegno di un'auto che si può colorare (al posto dell'emoji sempre rossa).
+function svgAuto(colore, classe = '') {
+  return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">
+    <path d="M6 26 L10 16 Q12 11 18 11 H40 Q45 11 49 16 L54 21 H58 Q62 21 62 26 V30 Q62 32 60 32 H4 Q2 32 2 30 V28 Q2 26 6 26Z" fill="${colore}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
+    <path d="M15 17 Q16 14 19 14 H28 V21 H13Z M31 14 H39 Q43 14 46 18 L48 21 H31Z" fill="#cfe6f5"/>
+    <circle cx="16" cy="32" r="6" fill="#222"/><circle cx="16" cy="32" r="2.5" fill="#bbb"/>
+    <circle cx="48" cy="32" r="6" fill="#222"/><circle cx="48" cy="32" r="2.5" fill="#bbb"/></svg>`;
+}
+const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
+const coloreAuto = rif => (dati.coloriAuto || {})[rif] || '#d64545';
+function iconaArea(a, classe = '') {
+  return a.colori ? svgAuto(a.colore || '#d64545', classe) : esc(a.icona);
+}
+async function copia(testo) {
+  try { await navigator.clipboard.writeText(testo); }
+  catch {
+    const t = document.createElement('textarea'); t.value = testo; document.body.appendChild(t);
+    t.select(); document.execCommand('copy'); t.remove();
+  }
+  toast('Copiato! ' + testo);
+}
+
 const AREA_NUOVA = { importo: true, rif: 'Riferimento', rifNuovo: 'Nuovo', rifEs: 'es. nome, luogo, persona' };
 
 // App Android (APK): stesse schermate, ma notifiche vere al posto del calendario.
@@ -266,6 +293,7 @@ function intestazione(titolo, indietro) {
   document.title = titolo;
 }
 
+let modoSposta = false;
 function schermataHome() {
   intestazione('Le mie Scadenze', null);
   const urgenti = dati.scadenze.filter(s => giorniMancanti(s.data) <= 7).length;
@@ -276,24 +304,36 @@ function schermataHome() {
   else if (vicine) riep = `🟡 <b>${vicine}</b> ${vicine === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
 
-  const riquadri = dati.aree.map(a => {
+  const riquadri = dati.aree.map((a, i) => {
     const sue = dati.scadenze.filter(s => s.areaId === a.id);
     const urg = sue.filter(s => giorniMancanti(s.data) <= 7).length;
     const conta = !sue.length ? 'vuota' : urg ? `${urg} urgenti` : `${sue.length} ${sue.length === 1 ? 'scadenza' : 'scadenze'}`;
-    return `<button class="area" data-area="${esc(a.id)}"><span class="ico">${esc(a.icona)}</span>
-      <span class="nome">${esc(a.nome)}</span><span class="conta ${urg ? 'urgente' : ''}">${conta}</span></button>`;
+    const frecce = modoSposta ? `<span class="frecce">
+        <button type="button" data-sposta="${i}" data-verso="-1" ${i === 0 ? 'disabled' : ''} aria-label="Sposta prima">◀</button>
+        <button type="button" data-sposta="${i}" data-verso="1" ${i === dati.aree.length - 1 ? 'disabled' : ''} aria-label="Sposta dopo">▶</button></span>` : '';
+    return `<div class="area ${modoSposta ? 'sposta' : ''}" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
+      <span class="nome">${esc(a.nome)}</span><span class="conta ${urg ? 'urgente' : ''}">${conta}</span>${frecce}</div>`;
   }).join('');
 
   const prossime = [...dati.scadenze].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5);
   $('#contenuto').innerHTML = `
     <div class="riepilogo ${urgenti ? 'attenzione' : ''}">${riep}</div>
     <div class="griglia">${riquadri}
-      <button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova area</span></button>
+      ${modoSposta ? '' : '<button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova area</span></button>'}
     </div>
+    <button class="btn ${modoSposta ? 'verde' : 'secondario'}" id="btn-sposta">${modoSposta ? '✓ Fatto' : '↔️ Sposta schede'}</button>
     ${prossime.length ? `<h2 style="font-size:18px;margin:22px 0 10px">Prossime scadenze</h2>
       <ul class="lista">${prossime.map(voceLista).join('')}</ul>` : ''}`;
-  document.querySelectorAll('[data-area]').forEach(b => b.onclick = () => vai('#/area/' + b.dataset.area));
-  $('#nuova-area').onclick = () => vai('#/nuova-area');
+  document.querySelectorAll('[data-area]').forEach(b => b.onclick = () => { if (!modoSposta) vai('#/area/' + b.dataset.area); });
+  if ($('#nuova-area')) $('#nuova-area').onclick = () => vai('#/nuova-area');
+  $('#btn-sposta').onclick = () => { modoSposta = !modoSposta; schermataHome(); };
+  document.querySelectorAll('[data-sposta]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const i = Number(b.dataset.sposta), j = i + Number(b.dataset.verso);
+    if (j < 0 || j >= dati.aree.length) return;
+    [dati.aree[i], dati.aree[j]] = [dati.aree[j], dati.aree[i]];
+    salva(); schermataHome();
+  });
   collegaVoci();
 }
 
@@ -301,23 +341,31 @@ function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return `<li class="voce" data-id="${esc(s.id)}"><span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
-    <div class="sotto">${a ? esc(a.icona) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div></span>
-    <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}</span></li>`;
+    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAuto(s.rif), 'piccola') : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
+    ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}</span>
+    <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}
+    ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span></li>`;
 }
 function collegaVoci() {
   document.querySelectorAll('.voce').forEach(v => v.onclick = () => vai('#/modifica/' + v.dataset.id));
+  document.querySelectorAll('[data-copia]').forEach(b => b.onclick = e => { e.stopPropagation(); copia(b.dataset.copia); });
 }
 
 function schermataArea(id) {
   const a = trovaArea(id); if (!a) return vai('#/');
-  intestazione(a.icona + ' ' + a.nome, '#/');
+  intestazione(a.colori ? a.nome : a.icona + ' ' + a.nome, '#/');
   const sue = dati.scadenze.filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
     ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza in quest'area.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Metti tutte nel calendario</button>' : ''}
+    ${a.colori ? `<div class="scheda" style="margin-top:18px"><h2>Colore della scheda in home</h2>
+      <div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === (a.colore || '#d64545') ? 'scelto' : ''}" data-colore-area="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div></div>` : ''}
     ${!a.base ? '<button class="btn pericolo" id="elimina-area">Elimina quest\'area</button>' : ''}`;
+  document.querySelectorAll('[data-colore-area]').forEach(b => b.onclick = () => {
+    a.colore = b.dataset.coloreArea; salva(); toast('Colore cambiato'); schermataArea(id);
+  });
   collegaVoci();
   $('#aggiungi').onclick = () => vai('#/nuova/' + id);
   if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'scadenze-' + a.nome.toLowerCase().replace(/\W+/g, '-') + '.ics');
@@ -356,6 +404,11 @@ function schermataModulo(areaId, scadenzaId) {
           <option value="__nuovo">➕ ${esc(a.rifNuovo)}…</option>
         </select>` : ''}
       <input id="rif" value="${giaUsati.length ? '' : esc(s.rif)}" placeholder="${esc(a.rifEs)}" ${giaUsati.length ? 'hidden style="margin-top:8px"' : ''}>
+      ${a.colori ? `<label>Colore dell'auto</label>
+      <div class="colori" id="colori-auto">${COLORI_AUTO.map(([c, n]) => `<button type="button" data-colore="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div>` : ''}
+      ${a.numDoc ? `<label for="numdoc">Num. Documento</label>
+      <div class="campo-copia"><input id="numdoc" value="${esc(s.numDoc || '')}" placeholder="es. CA12345AB" autocapitalize="characters">
+        <button type="button" class="btn-copia" id="copia-numdoc" aria-label="Copia numero documento">${SVG_COPIA}</button></div>` : ''}
       <label for="data">Data di scadenza</label>
       <input id="data" type="date" value="${esc(s.data)}" required>
       <label for="ripeti">Si ripete</label>
@@ -384,9 +437,22 @@ function schermataModulo(areaId, scadenzaId) {
       <button class="btn verde" id="fatto">✓ Fatto / pagato</button>
       <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
 
+  let coloreScelto = null;
+  const segnaColore = c => {
+    coloreScelto = c;
+    document.querySelectorAll('[data-colore]').forEach(b => b.classList.toggle('scelto', b.dataset.colore === c));
+  };
+  if (a.colori) {
+    document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => segnaColore(b.dataset.colore));
+    segnaColore(s.rif ? coloreAuto(s.rif) : '#d64545');
+  }
+  if ($('#copia-numdoc')) $('#copia-numdoc').onclick = () => {
+    const v = $('#numdoc').value.trim(); if (v) copia(v); else toast('Il numero è vuoto');
+  };
   if ($('#rif-scelta')) $('#rif-scelta').onchange = e => {
     const nuovo = e.target.value === '__nuovo';
     $('#rif').hidden = !nuovo; if (nuovo) $('#rif').focus();
+    if (a.colori && !nuovo && e.target.value) segnaColore(coloreAuto(e.target.value));
   };
   const leggiRif = () => {
     const sel = $('#rif-scelta');
@@ -417,11 +483,12 @@ function schermataModulo(areaId, scadenzaId) {
     const n = {
       id: esistente ? esistente.id : nuovoId(), areaId: a.id,
       tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
-      rif: leggiRif(), data: $('#data').value,
+      rif: leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
       ripeti: Number($('#ripeti').value), importo: a.importo ? $('#importo').value.trim() : '', note: $('#note').value.trim(),
       avvisi: [...document.querySelectorAll('[name=avviso]:checked')].map(c => Number(c.value)),
     };
     if (!n.data) return toast('Inserisci la data di scadenza');
+    if (a.colori && n.rif && coloreScelto) { dati.coloriAuto = dati.coloriAuto || {}; dati.coloriAuto[n.rif] = coloreScelto; }
     try {
       for (const [lato, src] of Object.entries(fotoNuove)) {
         if (src) await fotoScrivi(n.id + '-' + lato, src); else await fotoCancella(n.id + '-' + lato);
@@ -514,7 +581,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.2<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.3<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
