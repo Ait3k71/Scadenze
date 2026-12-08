@@ -174,8 +174,9 @@ async function scaricaFile(nomeFile, contenuto, tipo) {
   }
   const file = new File([contenuto], nomeFile, { type: tipo });
   const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  // Nell'app installata su iPhone il download normale non sempre funziona: usiamo "Condividi".
-  if (standalone && navigator.canShare && navigator.canShare({ files: [file] })) {
+  // Il backup si condivide (Salva su File / iCloud). Il calendario invece si apre direttamente,
+  // così l'iPhone mostra la schermata degli eventi con la spunta blu per aggiungerli.
+  if (tipo !== 'text/calendar' && standalone && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: nomeFile }); return; }
     catch (e) { if (e.name === 'AbortError') return; }
   }
@@ -186,22 +187,11 @@ async function scaricaFile(nomeFile, contenuto, tipo) {
 }
 // Ogni file ha un nome diverso: l'iPhone altrimenti riapre un file vecchio con lo stesso nome.
 const pulisciNome = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
-const IPHONE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const STANDALONE = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 function aggiungiACalendario(lista, nome) {
   if (!lista.length) return toast('Nessuna scadenza da aggiungere');
   const ora = new Date(); const orario = String(ora.getHours()).padStart(2, '0') + String(ora.getMinutes()).padStart(2, '0') + String(ora.getSeconds()).padStart(2, '0');
   const nomeFile = pulisciNome(nome) + '-' + orario + '.ics'; const ics = creaIcs(lista);
-  // iPhone con l'app sulla schermata Home: apriamo il file come un link, così compare "Aggiungi tutti".
-  if (!NATIVO && IPHONE && STANDALONE) {
-    const w = window.open('data:text/calendar;charset=utf-8,' + encodeURIComponent(ics), '_blank');
-    if (w) { toast('Se non si apre il calendario, usa "Salva file" qui sotto'); return; }
-  }
   scaricaFile(nomeFile, ics, 'text/calendar');
-}
-function salvaFileCalendario(lista, nome) {
-  if (!lista.length) return toast('Nessuna scadenza da salvare');
-  scaricaFile(pulisciNome(nome) + '.ics', creaIcs(lista), 'text/calendar');
 }
 function linkGoogle(s) {
   const ora = dati.impostazioni.ora || '09:00';
@@ -448,7 +438,6 @@ function schermataModulo(areaId, scadenzaId) {
     ${esistente ? `
       ${NATIVO ? '<p class="nota" style="text-align:center">🔔 Riceverai le notifiche sul telefono nei giorni scelti.</p>' : `
       <button class="btn secondario" id="cal">📅 Aggiungi al calendario del telefono</button>
-      ${IPHONE ? '<button class="btn secondario" id="cal-file" style="font-weight:400">Salva file del calendario (se il pulsante sopra non va)</button>' : ''}
       <a class="btn secondario" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(linkGoogle(esistente))}">Google Calendar (Android)</a>`}
       <button class="btn verde" id="fatto">✓ Fatto / pagato</button>
       <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
@@ -522,7 +511,6 @@ function schermataModulo(areaId, scadenzaId) {
   };
   if (!esistente) return;
   if ($('#cal')) $('#cal').onclick = () => aggiungiACalendario([esistente], titoloScadenza(esistente) + '-' + esistente.data);
-  if ($('#cal-file')) $('#cal-file').onclick = () => salvaFileCalendario([esistente], titoloScadenza(esistente) + '-' + esistente.data);
   $('#fatto').onclick = () => {
     if (esistente.ripeti) {
       esistente.data = aggiungiMesi(esistente.data, esistente.ripeti);
@@ -591,7 +579,6 @@ function schermataImpostazioni() {
     </div>` : `<div class="scheda"><h2>Calendario</h2>
       <p class="nota">Mette tutte le scadenze nel calendario del telefono, con i loro avvisi.</p>
       <button class="btn secondario" id="cal-tutte">📅 Metti tutte nel calendario</button>
-      ${IPHONE ? '<button class="btn secondario" id="cal-tutte-file" style="font-weight:400">Salva file del calendario (riserva)</button>' : ''}
     </div>`}
     <div class="scheda"><h2>Backup</h2>
       <p class="nota">Salva un file con tutte le scadenze e le foto (es. su iCloud o Google Drive). Ti serve se cambi telefono.</p>
@@ -599,7 +586,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.4 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.4.1 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
@@ -622,7 +609,6 @@ function schermataImpostazioni() {
     toast('Tra 5 secondi arriva la notifica di prova');
   };
   if ($('#cal-tutte')) $('#cal-tutte').onclick = () => aggiungiACalendario(dati.scadenze, 'Tutte-le-scadenze');
-  if ($('#cal-tutte-file')) $('#cal-tutte-file').onclick = () => salvaFileCalendario(dati.scadenze, 'Tutte-le-scadenze');
   $('#esporta').onclick = async () => {
     const copia = JSON.parse(JSON.stringify(dati)); delete copia.impostazioni.pin;
     try { copia.foto = await fotoTutte(); } catch { copia.foto = {}; }
