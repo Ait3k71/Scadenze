@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Le mie Scadenze</title>
+  <meta name="theme-color" content="#1f4e79">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Scadenze">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="barra">
+    <button id="btn-indietro" class="btn-icona" aria-label="Indietro" hidden>‹</button>
+    <h1 id="titolo">Le mie Scadenze</h1>
+    <button id="btn-impostazioni" class="btn-icona" aria-label="Impostazioni">⚙️</button>
+  </header>
+  <main id="contenuto"></main>
+  <div id="blocco" hidden>
+    <div class="blocco-box">
+      <div style="font-size:48px">🔒</div>
+      <h2>Le mie Scadenze</h2>
+      <p id="blocco-msg">Inserisci il PIN</p>
+      <input id="blocco-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="8" autocomplete="off">
+      <button class="btn" id="blocco-ok">Sblocca</button>
+      <button class="btn secondario" id="blocco-dimenticato">Ho dimenticato il PIN</button>
+    </div>
+  </div>
+  <div id="avviso-rapido" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>

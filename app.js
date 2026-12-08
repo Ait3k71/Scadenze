@@ -1,0 +1,429 @@
+'use strict';
+// ============================================================
+//  Le mie Scadenze - app web installabile (PWA)
+//  I dati restano sul telefono (localStorage). Nessun server.
+// ============================================================
+
+const CHIAVE = 'scadenze-dati-v1';
+
+const AREE_BASE = [
+  { id: 'auto', nome: 'AUTO', icona: '🚗', veicolo: true, base: true,
+    tipi: ['Revisione', 'Bollo', 'Assicurazione', 'Tagliando', 'Altro'] },
+  { id: 'documenti', nome: 'DOCUMENTI', icona: '📄', base: true,
+    tipi: ["Carta d'identità", 'Patente', 'Passaporto', 'Tessera sanitaria', 'Altro'] },
+  { id: 'pagamenti', nome: 'ALTRI PAGAMENTI', icona: '💶', base: true,
+    tipi: ['Bolletta', 'Abbonamento', 'Rata', 'Tassa', 'Altro'] },
+];
+
+const RIPETIZIONI = [
+  [0, 'Nessuna'], [1, 'Ogni mese'], [3, 'Ogni 3 mesi'], [6, 'Ogni 6 mesi'],
+  [12, 'Ogni anno'], [24, 'Ogni 2 anni'], [60, 'Ogni 5 anni'], [120, 'Ogni 10 anni'],
+];
+const AVVISI_POSSIBILI = [60, 30, 15, 7, 3, 1, 0];
+const ICONE = ['🏠', '💊', '🐶', '🎓', '💳', '📱', '🏍️', '⚽', '🏦', '🔧', '✈️', '📦'];
+
+// ---------- Dati ----------
+function caricaDati() {
+  try {
+    const d = JSON.parse(localStorage.getItem(CHIAVE));
+    if (d && d.aree && d.scadenze) return d;
+  } catch (e) { /* dati assenti o rovinati: si riparte */ }
+  return { aree: AREE_BASE.map(a => ({ ...a })), scadenze: [],
+    impostazioni: { avvisi: [30, 7, 0], ora: '09:00' } };
+}
+let dati = caricaDati();
+function salva() { localStorage.setItem(CHIAVE, JSON.stringify(dati)); }
+const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const trovaArea = id => dati.aree.find(a => a.id === id);
+const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
+
+// ---------- Date ----------
+function oggi() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
+function daTesto(t) { const [a, m, g] = t.split('-').map(Number); return new Date(a, m - 1, g); }
+function aTesto(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function giorniMancanti(t) { return Math.round((daTesto(t) - oggi()) / 86400000); }
+function dataBella(t) {
+  return daTesto(t).toLocaleDateString('it-IT', { day: 'numeric', month: 'long', year: 'numeric' });
+}
+function aggiungiMesi(t, mesi) {
+  const d = daTesto(t); const giorno = d.getDate();
+  d.setDate(1); d.setMonth(d.getMonth() + mesi);
+  const ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(giorno, ultimo));
+  return aTesto(d);
+}
+function colore(giorni) { return giorni <= 7 ? 'rosso' : giorni <= 30 ? 'giallo' : 'verde'; }
+function testoGiorni(g) {
+  if (g < 0) return g === -1 ? 'scaduta ieri' : `scaduta da ${-g} giorni`;
+  if (g === 0) return 'scade oggi';
+  if (g === 1) return 'domani';
+  return `tra ${g} giorni`;
+}
+function testoAvviso(g) { return g === 0 ? 'il giorno stesso' : g === 1 ? '1 giorno prima' : `${g} giorni prima`; }
+
+// ---------- Utilità ----------
+function esc(t) {
+  return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function titoloScadenza(s) {
+  let t = s.nome || s.tipo || 'Scadenza';
+  if (s.nome && s.tipo && s.tipo !== 'Altro' && !s.nome.toLowerCase().includes(s.tipo.toLowerCase())) t = s.tipo + ' – ' + s.nome;
+  if (s.veicolo) t += ' (' + s.veicolo + ')';
+  return t;
+}
+function toast(msg) {
+  const el = document.getElementById('avviso-rapido');
+  el.textContent = msg; el.hidden = false;
+  clearTimeout(toast.t); toast.t = setTimeout(() => { el.hidden = true; }, 3500);
+}
+const $ = sel => document.querySelector(sel);
+const vai = h => { location.hash = h; };
+
+// ---------- Calendario (.ics) ----------
+function icsTesto(t) { return String(t).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+function icsData(t, ora) { return t.replace(/-/g, '') + 'T' + ora.replace(':', '') + '00'; }
+function icsFine(t, ora) {
+  const [h, m] = ora.split(':').map(Number); const tot = h * 60 + m + 15;
+  return icsData(t, String(Math.floor(tot / 60) % 24).padStart(2, '0') + ':' + String(tot % 60).padStart(2, '0'));
+}
+// Ogni avviso diventa un piccolo evento nel calendario con il suo promemoria.
+// (L'iPhone tiene al massimo 2 promemoria per evento: così non se ne perde nessuno.)
+function eventiScadenza(s) {
+  const ora = dati.impostazioni.ora || '09:00';
+  const area = trovaArea(s.areaId);
+  const titolo = titoloScadenza(s);
+  const ripeti = s.ripeti ? `RRULE:FREQ=MONTHLY;INTERVAL=${s.ripeti}\r\n` : '';
+  const timbro = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
+  const dettagli = [area ? area.nome : '', 'Scadenza: ' + dataBella(s.data),
+    s.importo ? 'Importo: € ' + s.importo : '', s.note || ''].filter(Boolean).join('\n');
+  return (s.avvisi || []).map(g => {
+    const d = daTesto(s.data); d.setDate(d.getDate() - g); const giorno = aTesto(d);
+    const nome = g === 0 ? `📅 Scade oggi: ${titolo}` : `⏰ ${titolo}: scade tra ${g} giorni`;
+    return 'BEGIN:VEVENT\r\n' +
+      `UID:${s.id}-${g}@le-mie-scadenze\r\nDTSTAMP:${timbro}\r\n` +
+      `DTSTART:${icsData(giorno, ora)}\r\nDTEND:${icsFine(giorno, ora)}\r\n` + ripeti +
+      `SUMMARY:${icsTesto(nome)}\r\nDESCRIPTION:${icsTesto(dettagli)}\r\n` +
+      'BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:PT0M\r\n' + `DESCRIPTION:${icsTesto(nome)}\r\n` + 'END:VALARM\r\n' +
+      'END:VEVENT\r\n';
+  }).join('');
+}
+function creaIcs(lista) {
+  return 'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Le mie Scadenze//IT\r\nCALSCALE:GREGORIAN\r\n' +
+    lista.map(eventiScadenza).join('') + 'END:VCALENDAR\r\n';
+}
+async function scaricaFile(nomeFile, contenuto, tipo) {
+  const file = new File([contenuto], nomeFile, { type: tipo });
+  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  // Nell'app installata su iPhone il download normale non sempre funziona: usiamo "Condividi".
+  if (standalone && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: nomeFile }); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a'); a.href = url; a.download = nomeFile;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+}
+function aggiungiACalendario(lista, nomeFile) {
+  if (!lista.length) return toast('Nessuna scadenza da aggiungere');
+  scaricaFile(nomeFile, creaIcs(lista), 'text/calendar');
+}
+function linkGoogle(s) {
+  const ora = dati.impostazioni.ora || '09:00';
+  const p = new URLSearchParams({ action: 'TEMPLATE', text: '📅 Scade oggi: ' + titoloScadenza(s),
+    dates: icsData(s.data, ora) + '/' + icsFine(s.data, ora), details: s.note || '' });
+  if (s.ripeti) p.set('recur', `RRULE:FREQ=MONTHLY;INTERVAL=${s.ripeti}`);
+  return 'https://calendar.google.com/calendar/render?' + p.toString();
+}
+
+// ---------- Schermate ----------
+function intestazione(titolo, indietro) {
+  $('#titolo').textContent = titolo;
+  $('#btn-indietro').hidden = !indietro;
+  $('#btn-indietro').onclick = () => vai(indietro);
+  $('#btn-impostazioni').hidden = location.hash === '#/impostazioni';
+  document.title = titolo;
+}
+
+function schermataHome() {
+  intestazione('Le mie Scadenze', null);
+  const urgenti = dati.scadenze.filter(s => giorniMancanti(s.data) <= 7).length;
+  const vicine = dati.scadenze.filter(s => { const g = giorniMancanti(s.data); return g > 7 && g <= 30; }).length;
+  let riep;
+  if (!dati.scadenze.length) riep = 'Benvenuto! Tocca un\'area per aggiungere la tua prima scadenza.';
+  else if (urgenti) riep = `⚠️ <b>${urgenti}</b> ${urgenti === 1 ? 'scadenza' : 'scadenze'} entro 7 giorni o già ${urgenti === 1 ? 'scaduta' : 'scadute'}.`;
+  else if (vicine) riep = `🟡 <b>${vicine}</b> ${vicine === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
+  else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
+
+  const riquadri = dati.aree.map(a => {
+    const sue = dati.scadenze.filter(s => s.areaId === a.id);
+    const urg = sue.filter(s => giorniMancanti(s.data) <= 7).length;
+    const conta = !sue.length ? 'vuota' : urg ? `${urg} urgenti` : `${sue.length} ${sue.length === 1 ? 'scadenza' : 'scadenze'}`;
+    return `<button class="area" data-area="${esc(a.id)}"><span class="ico">${esc(a.icona)}</span>
+      <span class="nome">${esc(a.nome)}</span><span class="conta ${urg ? 'urgente' : ''}">${conta}</span></button>`;
+  }).join('');
+
+  const prossime = [...dati.scadenze].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5);
+  $('#contenuto').innerHTML = `
+    <div class="riepilogo ${urgenti ? 'attenzione' : ''}">${riep}</div>
+    <div class="griglia">${riquadri}
+      <button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova area</span></button>
+    </div>
+    ${prossime.length ? `<h2 style="font-size:18px;margin:22px 0 10px">Prossime scadenze</h2>
+      <ul class="lista">${prossime.map(voceLista).join('')}</ul>` : ''}`;
+  document.querySelectorAll('[data-area]').forEach(b => b.onclick = () => vai('#/area/' + b.dataset.area));
+  $('#nuova-area').onclick = () => vai('#/nuova-area');
+  collegaVoci();
+}
+
+function voceLista(s) {
+  const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
+  return `<li class="voce" data-id="${esc(s.id)}"><span class="pallino ${colore(g)}"></span>
+    <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
+    <div class="sotto">${a ? esc(a.icona) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div></span>
+    <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}</span></li>`;
+}
+function collegaVoci() {
+  document.querySelectorAll('.voce').forEach(v => v.onclick = () => vai('#/modifica/' + v.dataset.id));
+}
+
+function schermataArea(id) {
+  const a = trovaArea(id); if (!a) return vai('#/');
+  intestazione(a.icona + ' ' + a.nome, '#/');
+  const sue = dati.scadenze.filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
+  $('#contenuto').innerHTML = `
+    ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
+      : `<div class="vuoto">Nessuna scadenza in quest'area.<br>Aggiungi la prima qui sotto.</div>`}
+    <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
+    ${sue.length ? '<button class="btn secondario" id="cal-area">📅 Metti tutte nel calendario</button>' : ''}
+    ${!a.base ? '<button class="btn pericolo" id="elimina-area">Elimina quest\'area</button>' : ''}`;
+  collegaVoci();
+  $('#aggiungi').onclick = () => vai('#/nuova/' + id);
+  if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'scadenze-' + a.nome.toLowerCase().replace(/\W+/g, '-') + '.ics');
+  if ($('#elimina-area')) $('#elimina-area').onclick = () => {
+    const msg = sue.length ? `Eliminare l'area "${a.nome}" e le sue ${sue.length} scadenze?` : `Eliminare l'area "${a.nome}"?`;
+    if (!confirm(msg)) return;
+    dati.aree = dati.aree.filter(x => x.id !== id);
+    dati.scadenze = dati.scadenze.filter(s => s.areaId !== id);
+    salva(); toast('Area eliminata'); vai('#/');
+  };
+}
+
+function schermataModulo(areaId, scadenzaId) {
+  const esistente = scadenzaId ? trovaScadenza(scadenzaId) : null;
+  if (scadenzaId && !esistente) return vai('#/');
+  const s = esistente || { areaId, tipo: '', nome: '', veicolo: '', data: '', ripeti: 0, importo: '', note: '',
+    avvisi: [...dati.impostazioni.avvisi] };
+  const a = trovaArea(s.areaId); if (!a) return vai('#/');
+  intestazione(esistente ? 'Modifica' : 'Nuova scadenza', '#/area/' + a.id);
+  const tipi = a.tipi && a.tipi.length > 1 ? a.tipi : null;
+  const veicoli = [...new Set(dati.scadenze.filter(x => x.veicolo).map(x => x.veicolo))];
+
+  $('#contenuto').innerHTML = `
+    <form id="modulo" autocomplete="off">
+      ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
+        ${tipi.map(t => `<option ${t === s.tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      <label for="nome">Descrizione ${tipi ? '<span class="nota">(facoltativa)</span>' : ''}</label>
+      <input id="nome" value="${esc(s.nome)}" placeholder="${a.veicolo ? 'es. scadenza tagliando 30.000 km' : 'es. Carta d\'identità di Ale'}" ${tipi ? '' : 'required'}>
+      ${a.veicolo ? `<label for="veicolo">Auto / moto</label>
+        <input id="veicolo" list="lista-veicoli" value="${esc(s.veicolo)}" placeholder="es. Panda AB123CD">
+        <datalist id="lista-veicoli">${veicoli.map(v => `<option value="${esc(v)}">`).join('')}</datalist>` : ''}
+      <label for="data">Data di scadenza</label>
+      <input id="data" type="date" value="${esc(s.data)}" required>
+      <label for="ripeti">Si ripete</label>
+      <select id="ripeti">${RIPETIZIONI.map(([m, t]) => `<option value="${m}" ${m === Number(s.ripeti) ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <label for="importo">Importo € <span class="nota">(facoltativo)</span></label>
+      <input id="importo" inputmode="decimal" value="${esc(s.importo)}" placeholder="es. 120,50">
+      <label>Avvisami</label>
+      <div class="spunte">${AVVISI_POSSIBILI.map(g => `<label><input type="checkbox" name="avviso" value="${g}"
+        ${s.avvisi.includes(g) ? 'checked' : ''}> ${testoAvviso(g)}</label>`).join('')}</div>
+      <label for="note">Note <span class="nota">(facoltative)</span></label>
+      <textarea id="note">${esc(s.note)}</textarea>
+      <button class="btn" type="submit">💾 Salva</button>
+    </form>
+    ${esistente ? `
+      <button class="btn secondario" id="cal">📅 Aggiungi al calendario del telefono</button>
+      <a class="btn secondario" style="text-align:center;text-decoration:none" target="_blank" rel="noopener" href="${esc(linkGoogle(esistente))}">Google Calendar (Android)</a>
+      <button class="btn verde" id="fatto">✓ Fatto / pagato</button>
+      <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
+
+  $('#modulo').onsubmit = e => {
+    e.preventDefault();
+    const n = {
+      id: esistente ? esistente.id : nuovoId(), areaId: a.id,
+      tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
+      veicolo: a.veicolo ? $('#veicolo').value.trim() : '', data: $('#data').value,
+      ripeti: Number($('#ripeti').value), importo: $('#importo').value.trim(), note: $('#note').value.trim(),
+      avvisi: [...document.querySelectorAll('[name=avviso]:checked')].map(c => Number(c.value)),
+    };
+    if (!n.data) return toast('Inserisci la data di scadenza');
+    if (esistente) Object.assign(esistente, n); else dati.scadenze.push(n);
+    salva();
+    if (!esistente) {
+      vai('#/modifica/' + n.id);
+      toast('Salvata! Ora tocca "Aggiungi al calendario" per ricevere gli avvisi.');
+    } else {
+      toast('Modifiche salvate. Se avevi già messo gli avvisi nel calendario, aggiungili di nuovo.');
+      vai('#/area/' + a.id);
+    }
+  };
+  if (!esistente) return;
+  $('#cal').onclick = () => aggiungiACalendario([esistente], 'scadenza.ics');
+  $('#fatto').onclick = () => {
+    if (esistente.ripeti) {
+      esistente.data = aggiungiMesi(esistente.data, esistente.ripeti);
+      salva(); toast('Rinnovata: prossima scadenza ' + dataBella(esistente.data));
+      schermataModulo(null, esistente.id);
+    } else if (confirm('Fatto! Vuoi togliere questa scadenza dall\'elenco?')) {
+      dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
+      salva(); toast('Scadenza completata ✓'); vai('#/area/' + a.id);
+    }
+  };
+  $('#elimina').onclick = () => {
+    if (!confirm('Eliminare questa scadenza?')) return;
+    dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
+    salva(); toast('Scadenza eliminata. Ricordati di toglierla anche dal calendario.'); vai('#/area/' + a.id);
+  };
+}
+
+function schermataNuovaArea() {
+  intestazione('Nuova area', '#/');
+  let icona = ICONE[0];
+  $('#contenuto').innerHTML = `
+    <form id="modulo">
+      <label for="nome">Nome dell'area</label>
+      <input id="nome" required placeholder="es. CASA, SALUTE, ANIMALI">
+      <label>Icona</label>
+      <div class="icone">${ICONE.map((i, n) => `<button type="button" data-i="${i}" class="${n ? '' : 'scelta'}">${i}</button>`).join('')}</div>
+      <label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
+      <input id="tipi" placeholder="es. Affitto, Condominio, Caldaia">
+      <button class="btn" type="submit">Crea area</button>
+    </form>`;
+  document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-i]').forEach(x => x.classList.remove('scelta'));
+    b.classList.add('scelta'); icona = b.dataset.i;
+  });
+  $('#modulo').onsubmit = e => {
+    e.preventDefault();
+    const tipi = $('#tipi').value.split(',').map(t => t.trim()).filter(Boolean);
+    const area = { id: nuovoId(), nome: $('#nome').value.trim().toUpperCase(), icona,
+      tipi: tipi.length ? [...tipi, 'Altro'] : [] };
+    dati.aree.push(area); salva(); toast('Area creata'); vai('#/area/' + area.id);
+  };
+}
+
+function schermataImpostazioni() {
+  intestazione('Impostazioni', '#/');
+  const imp = dati.impostazioni;
+  $('#contenuto').innerHTML = `
+    <div class="scheda"><h2>Avvisi predefiniti</h2>
+      <p class="nota">Valgono per le nuove scadenze. Puoi cambiarli per ognuna.</p>
+      <div class="spunte">${AVVISI_POSSIBILI.map(g => `<label><input type="checkbox" name="avviso" value="${g}"
+        ${imp.avvisi.includes(g) ? 'checked' : ''}> ${testoAvviso(g)}</label>`).join('')}</div>
+      <label for="ora">Ora dell'avviso</label>
+      <input id="ora" type="time" value="${esc(imp.ora)}">
+    </div>
+    <div class="scheda"><h2>🔒 Blocco con PIN</h2>
+      <p class="nota">Chiede un PIN ogni volta che apri l'app.</p>
+      ${imp.pin ? `<p>✅ PIN attivo</p><button class="btn secondario" id="pin-cambia">Cambia PIN</button>
+        <button class="btn pericolo" id="pin-togli">Togli il PIN</button>`
+        : `<button class="btn secondario" id="pin-cambia">Imposta un PIN</button>`}
+    </div>
+    <div class="scheda"><h2>Calendario</h2>
+      <p class="nota">Mette tutte le scadenze nel calendario del telefono, con i loro avvisi.</p>
+      <button class="btn secondario" id="cal-tutte">📅 Metti tutte nel calendario</button>
+    </div>
+    <div class="scheda"><h2>Backup</h2>
+      <p class="nota">Salva un file con tutte le scadenze (es. su iCloud o Google Drive). Ti serve se cambi telefono.</p>
+      <button class="btn secondario" id="esporta">⬇️ Salva backup</button>
+      <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
+      <input type="file" id="file-backup" accept=".json,application/json" hidden>
+    </div>
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.1<br>I dati restano solo su questo telefono.</p>`;
+  document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
+    imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
+  });
+  $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };
+  $('#pin-cambia').onclick = async () => {
+    const p1 = prompt('Scegli un PIN di 4-8 cifre'); if (p1 === null) return;
+    if (!/^\d{4,8}$/.test(p1)) return toast('Il PIN deve avere da 4 a 8 cifre');
+    const p2 = prompt('Scrivi di nuovo il PIN per conferma'); if (p2 !== p1) return toast('I due PIN non coincidono');
+    imp.pin = await impronta(p1); salva(); toast('PIN impostato'); schermataImpostazioni();
+  };
+  if ($('#pin-togli')) $('#pin-togli').onclick = async () => {
+    const p = prompt('Scrivi il PIN attuale'); if (p === null) return;
+    if (await impronta(p) !== imp.pin) return toast('PIN sbagliato');
+    delete imp.pin; salva(); toast('PIN tolto'); schermataImpostazioni();
+  };
+  $('#cal-tutte').onclick = () => aggiungiACalendario(dati.scadenze, 'tutte-le-scadenze.ics');
+  $('#esporta').onclick = () => scaricaFile('backup-scadenze-' + aTesto(new Date()) + '.json',
+    JSON.stringify(dati, null, 2), 'application/json');
+  $('#importa').onclick = () => $('#file-backup').click();
+  $('#file-backup').onchange = async e => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!d.aree || !d.scadenze) throw new Error();
+      if (!confirm(`Ripristinare ${d.scadenze.length} scadenze? Quelle attuali verranno sostituite.`)) return;
+      const pin = dati.impostazioni.pin;
+      dati = { ...d, impostazioni: { ...(d.impostazioni || dati.impostazioni) } };
+      if (pin) dati.impostazioni.pin = pin; else delete dati.impostazioni.pin;
+      salva();
+      toast('Backup ripristinato'); vai('#/');
+    } catch { toast('Questo file non è un backup valido'); }
+  };
+}
+
+// ---------- Blocco con PIN ----------
+// Il PIN non viene mai salvato in chiaro: si salva solo la sua "impronta" (hash).
+async function impronta(pin) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('scadenze:' + pin));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+let sbloccata = false;
+function mostraBlocco() {
+  if (!dati.impostazioni.pin) { sbloccata = true; return; }
+  sbloccata = false;
+  $('#blocco').hidden = false; $('#blocco-pin').value = ''; $('#blocco-msg').textContent = 'Inserisci il PIN';
+  setTimeout(() => $('#blocco-pin').focus(), 100);
+}
+async function provaSblocco() {
+  if (await impronta($('#blocco-pin').value) === dati.impostazioni.pin) {
+    sbloccata = true; $('#blocco').hidden = true; mostra();
+  } else { $('#blocco-msg').textContent = 'PIN sbagliato, riprova'; $('#blocco-pin').value = ''; }
+}
+$('#blocco-ok').onclick = provaSblocco;
+$('#blocco-pin').onkeydown = e => { if (e.key === 'Enter') provaSblocco(); };
+$('#blocco-dimenticato').onclick = () => {
+  if (!confirm('Senza PIN l\'unico modo è cancellare tutte le scadenze da questo telefono (potrai ripristinarle da un backup). Cancellare tutto?')) return;
+  localStorage.removeItem(CHIAVE); dati = caricaDati(); salva();
+  sbloccata = true; $('#blocco').hidden = true; vai('#/'); mostra();
+};
+// Si richiude se l'app resta in sottofondo più di 1 minuto.
+let nascostaDa = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) nascostaDa = Date.now();
+  else if (dati.impostazioni.pin && Date.now() - nascostaDa > 60000) mostraBlocco();
+});
+
+// ---------- Navigazione ----------
+function mostra() {
+  if (!sbloccata) return;
+  const [, pagina, id] = (location.hash || '#/').split('/');
+  window.scrollTo(0, 0);
+  if (pagina === 'area') schermataArea(id);
+  else if (pagina === 'nuova') schermataModulo(id, null);
+  else if (pagina === 'modifica') schermataModulo(null, id);
+  else if (pagina === 'nuova-area') schermataNuovaArea();
+  else if (pagina === 'impostazioni') schermataImpostazioni();
+  else schermataHome();
+}
+$('#btn-impostazioni').onclick = () => vai('#/impostazioni');
+window.addEventListener('hashchange', mostra);
+mostraBlocco();
+mostra();
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
