@@ -184,9 +184,12 @@ async function scaricaFile(nomeFile, contenuto, tipo) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-function aggiungiACalendario(lista, nomeFile) {
+// Ogni file ha un nome diverso: l'iPhone altrimenti riapre un file vecchio con lo stesso nome.
+const pulisciNome = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+function aggiungiACalendario(lista, nome) {
   if (!lista.length) return toast('Nessuna scadenza da aggiungere');
-  scaricaFile(nomeFile, creaIcs(lista), 'text/calendar');
+  const ora = new Date(); const orario = String(ora.getHours()).padStart(2, '0') + String(ora.getMinutes()).padStart(2, '0') + String(ora.getSeconds()).padStart(2, '0');
+  scaricaFile(pulisciNome(nome) + '-' + orario + '.ics', creaIcs(lista), 'text/calendar');
 }
 function linkGoogle(s) {
   const ora = dati.impostazioni.ora || '09:00';
@@ -368,7 +371,7 @@ function schermataArea(id) {
   });
   collegaVoci();
   $('#aggiungi').onclick = () => vai('#/nuova/' + id);
-  if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'scadenze-' + a.nome.toLowerCase().replace(/\W+/g, '-') + '.ics');
+  if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + a.nome);
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
     const msg = sue.length ? `Eliminare l'area "${a.nome}" e le sue ${sue.length} scadenze?` : `Eliminare l'area "${a.nome}"?`;
     if (!confirm(msg)) return;
@@ -505,7 +508,7 @@ function schermataModulo(areaId, scadenzaId) {
     }
   };
   if (!esistente) return;
-  if ($('#cal')) $('#cal').onclick = () => aggiungiACalendario([esistente], 'scadenza.ics');
+  if ($('#cal')) $('#cal').onclick = () => aggiungiACalendario([esistente], titoloScadenza(esistente) + '-' + esistente.data);
   $('#fatto').onclick = () => {
     if (esistente.ripeti) {
       esistente.data = aggiungiMesi(esistente.data, esistente.ripeti);
@@ -581,7 +584,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.3<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.3.1<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
@@ -603,7 +606,7 @@ function schermataImpostazioni() {
       body: 'Le notifiche funzionano!', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
     toast('Tra 5 secondi arriva la notifica di prova');
   };
-  if ($('#cal-tutte')) $('#cal-tutte').onclick = () => aggiungiACalendario(dati.scadenze, 'tutte-le-scadenze.ics');
+  if ($('#cal-tutte')) $('#cal-tutte').onclick = () => aggiungiACalendario(dati.scadenze, 'Tutte-le-scadenze');
   $('#esporta').onclick = async () => {
     const copia = JSON.parse(JSON.stringify(dati)); delete copia.impostazioni.pin;
     try { copia.foto = await fotoTutte(); } catch { copia.foto = {}; }
