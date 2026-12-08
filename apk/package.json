@@ -1,0 +1,21 @@
+{
+  "name": "le-mie-scadenze-android",
+  "version": "1.2.0",
+  "private": true,
+  "description": "App Android (APK) di Le mie Scadenze: usa gli stessi file della versione web",
+  "scripts": {
+    "copia-web": "node copia-web.js",
+    "sync": "node copia-web.js && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.1.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "@capacitor/share": "^9.0.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.1.1"
+  }
+}

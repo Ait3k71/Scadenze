@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Le mie Scadenze</string>
+    <string name="title_activity_main">Le mie Scadenze</string>
+    <string name="package_name">it.lemiescadenze.app</string>
+    <string name="custom_url_scheme">it.lemiescadenze.app</string>
+</resources>

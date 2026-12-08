@@ -1,0 +1,8 @@
+{
+  "appId": "it.lemiescadenze.app",
+  "appName": "Le mie Scadenze",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_stat_scadenze", "iconColor": "#1f4e79" }
+  }
+}
