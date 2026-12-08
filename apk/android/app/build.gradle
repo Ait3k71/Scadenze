@@ -15,7 +15,7 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         // Ogni nuova versione ha un numero più alto, così si installa sopra la precedente senza perdere i dati.
         versionCode((System.getenv("NUMERO_VERSIONE") ?: "1") as Integer)
-        versionName "1.3." + (System.getenv("NUMERO_VERSIONE") ?: "0")
+        versionName "1.4." + (System.getenv("NUMERO_VERSIONE") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
