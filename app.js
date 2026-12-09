@@ -22,9 +22,11 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Lamborghini', 'Lancia', 'Land Rover', 'Lexus', 'Lynk & Co', 'Maserati', 'Mazda', 'Mercedes-Benz', 'MG', 'Mini',
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
+// 190000 -> 190.000
+const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
   'Candele', 'Cinghia di distribuzione', 'Cinghia dei servizi', 'Liquido freni', 'Liquido di raffreddamento',
-  'Pastiglie davanti', 'Pastiglie dietro', 'Dischi davanti', 'Dischi dietro', 'Ganasce', 'Pneumatici', 'Batteria', 'Spazzole tergicristallo'];
+  'Pastiglie davanti', 'Pastiglie dietro', 'Dischi davanti', 'Dischi dietro', 'Ganasce', 'Pneumatici inversione', 'Batteria', 'Spazzole tergicristallo'];
 const testoPezzi = s => [...(s.pezzi || []), s.pezziAltro].filter(Boolean).join(', ');
 const COLORI_AUTO = [
   ['#f4f4f4', 'Bianco'], ['#222222', 'Nero'], ['#7f8c8d', 'Grigio'], ['#c0c6cc', 'Argento'],
@@ -379,7 +381,7 @@ async function diagnosi(extra = '') {
     if (att.notifications[0]) righe.push('Prossima: ' + JSON.stringify(att.notifications[0].schedule));
   } catch (e) { righe.push('Errore: ' + (e.message || e)); }
   if (extra) righe.push(extra);
-  righe.push('Versione app: 1.9');
+  righe.push('Versione app: 1.10');
   box.textContent = righe.join('\n');
 }
 // Quando torni nell'app dalle impostazioni del telefono, aggiorna il controllo.
@@ -627,7 +629,7 @@ function schermataAuto(autoId) {
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
       ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => riga(`data-tagliando="${esc(t.id)}"`, `
-        <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(Number(t.km).toLocaleString('it-IT')) + ' km' : ''}</div>
+        <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(kmBelli(t.km)) + ' km' : ''}</div>
         <div class="sotto">${esc(testoPezzi(t) || 'nessuna voce segnata')}${t.costo ? ' · € ' + esc(t.costo) : ''}</div></span>`)).join('')}</ul>`
         : '<p class="nota">Nessun tagliando registrato.</p>'}
       <button class="btn secondario" id="registra-tagliando">➕ Registra tagliando</button>
@@ -664,9 +666,9 @@ function schermataTagliando(autoId, tagliandoId) {
       <label for="t-data">Data del tagliando</label>
       <input id="t-data" type="date" value="${esc(t.data)}" required>
       <label for="t-km">Km <span class="nota">(facoltativi)</span></label>
-      <input id="t-km" inputmode="numeric" value="${esc(t.km)}" placeholder="es. 85000">
+      <input id="t-km" inputmode="numeric" pattern="[0-9.]*" value="${esc(kmBelli(t.km))}" placeholder="es. 85.000">
       <label>Cosa è stato cambiato</label>
-      <div class="spunte">${PEZZI_TAGLIANDO.map(z => `<label><input type="checkbox" name="pezzo" value="${esc(z)}" ${(t.pezzi || []).includes(z) ? 'checked' : ''}> ${esc(z)}</label>`).join('')}</div>
+      <div class="spunte">${[...PEZZI_TAGLIANDO, ...(t.pezzi || []).filter(z => !PEZZI_TAGLIANDO.includes(z))].map(z => `<label><input type="checkbox" name="pezzo" value="${esc(z)}" ${(t.pezzi || []).includes(z) ? 'checked' : ''}> ${esc(z)}</label>`).join('')}</div>
       <label for="t-altro">Altro <span class="nota">(facoltativo)</span></label>
       <input id="t-altro" value="${esc(t.pezziAltro || '')}" placeholder="es. ammortizzatori">
       <label for="t-costo">Costo € <span class="nota">(facoltativo)</span></label>
@@ -676,6 +678,13 @@ function schermataTagliando(autoId, tagliandoId) {
       <button class="btn" type="submit">💾 Salva tagliando</button>
     </form>
     ${esistente ? '<button class="btn pericolo" id="elimina-tagliando">Elimina tagliando</button>' : ''}`;
+  $('#t-km').oninput = e => {
+    const el = e.target, cifreDopo = el.value.slice(el.selectionStart).replace(/\D/g, '').length;
+    el.value = kmBelli(el.value);
+    let p = el.value.length, c = 0;
+    while (p > 0 && c < cifreDopo) { p--; if (/\d/.test(el.value[p])) c++; }
+    el.setSelectionRange(p, p);
+  };
   $('#modulo').onsubmit = e => {
     e.preventDefault();
     const n = { autoId, data: $('#t-data').value, km: $('#t-km').value.replace(/\D/g, ''),
@@ -955,7 +964,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.9 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.10 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
