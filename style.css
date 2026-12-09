@@ -166,3 +166,9 @@ form label.mini, .mini {
 
 .riga-stato { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordo); }
 .riga-stato .mini { flex: none; }
+
+.testata-auto { display: flex; align-items: center; gap: 14px; }
+.testata-auto .svg-auto { width: 70px; height: 44px; flex: none; }
+.testata-auto .nome { font-weight: 700; font-size: 18px; }
+.riquadro-auto .nome, .riquadro-doc .nome { font-size: 16px; }
+form .testata-auto { margin: 4px 0 6px; }

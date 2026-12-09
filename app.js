@@ -11,12 +11,17 @@ const AREE_BASE = [
     rif: 'Auto / moto', rifNuovo: 'Nuova auto', rifEs: 'es. Panda AB123CD',
     tipi: ['Revisione', 'Bollo', 'Assicurazione', 'Tagliando', 'Altro'] },
   { id: 'documenti', nome: 'DOCUMENTI', icona: '📄', base: true, importo: false, foto: true, numDoc: true,
-    rif: 'Di chi è', rifNuovo: 'Nuova persona', rifEs: 'es. Ale',
+    rif: 'Titolare', rifNuovo: 'Nuovo titolare', rifEs: 'es. Ale', rifObbligatorio: true, aggiungi: 'Nuovo Documento', aRiquadri: true,
     tipi: ["Carta d'identità", 'Patente', 'Passaporto', 'Tessera sanitaria', 'Altro'] },
   { id: 'pagamenti', nome: 'ALTRI PAGAMENTI', icona: '💶', base: true, importo: true,
-    rif: 'A chi pago', rifNuovo: 'Nuovo', rifEs: 'es. Enel, palestra',
+    rif: 'A chi pago', rifNuovo: 'Nuovo', rifEs: 'es. Enel, palestra', aggiungi: 'Aggiungi Pagamento',
     tipi: ['Bolletta', 'Abbonamento', 'Rata', 'Tassa', 'Altro'] },
 ];
+const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 'BMW', 'BYD', 'Chevrolet', 'Citroën',
+  'Cupra', 'Dacia', 'DR', 'DS', 'Ferrari', 'Fiat', 'Ford', 'Honda', 'Hyundai', 'Infiniti', 'Jaguar', 'Jeep', 'Kia',
+  'Lamborghini', 'Lancia', 'Land Rover', 'Lexus', 'Lynk & Co', 'Maserati', 'Mazda', 'Mercedes-Benz', 'MG', 'Mini',
+  'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
+  'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 const COLORI_AUTO = [
   ['#f4f4f4', 'Bianco'], ['#222222', 'Nero'], ['#7f8c8d', 'Grigio'], ['#c0c6cc', 'Argento'],
   ['#d64545', 'Rosso'], ['#7b1e3a', 'Bordeaux'], ['#2a6fdb', 'Blu'], ['#5dade2', 'Azzurro'],
@@ -31,7 +36,9 @@ function svgAuto(colore, classe = '') {
     <circle cx="48" cy="32" r="6" fill="#222"/><circle cx="48" cy="32" r="2.5" fill="#bbb"/></svg>`;
 }
 const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
-const coloreAuto = rif => (dati.coloriAuto || {})[rif] || '#d64545';
+const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
+const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || '#d64545'; };
+const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Auto' : 'Auto';
 function iconaArea(a, classe = '') {
   return a.colori ? svgAuto(a.colore || '#d64545', classe) : esc(a.icona);
 }
@@ -77,6 +84,18 @@ function aggiorna(d) {
     delete s.veicolo;
     if (s.rif === undefined) s.rif = '';
   });
+  // Le scadenze delle auto vanno sotto la loro auto (una scheda per ogni auto).
+  if (!d.auto) d.auto = [];
+  d.scadenze.filter(s => s.areaId === 'auto' && !s.autoId).forEach(s => {
+    const targa = (s.rif || '').trim();
+    let au = d.auto.find(x => (x.targa || '').toUpperCase() === targa.toUpperCase());
+    if (!au) {
+      au = { id: Math.random().toString(36).slice(2, 10), titolare: '', marca: '', targa: targa.toUpperCase(),
+        colore: (d.coloriAuto || {})[targa] || '#d64545' };
+      d.auto.push(au);
+    }
+    s.autoId = au.id;
+  });
   return d;
 }
 let dati = caricaDati();
@@ -119,6 +138,10 @@ function esc(t) {
   return String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 function titoloScadenza(s) {
+  if (s.autoId) {
+    const au = trovaAuto(s.autoId);
+    return (s.tipo || 'Scadenza') + (s.nome ? ' – ' + s.nome : '') + ' (' + nomeAuto(au) + ')';
+  }
   let t = s.nome || s.tipo || 'Scadenza';
   if (s.nome && s.tipo && s.tipo !== 'Altro' && !s.nome.toLowerCase().includes(s.tipo.toLowerCase())) t = s.tipo + ' – ' + s.nome;
   if (s.rif) t += ' (' + s.rif + ')';
@@ -424,7 +447,7 @@ function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return `<li class="voce" data-id="${esc(s.id)}"><span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
-    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAuto(s.rif), 'piccola') : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
+    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola') : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}</span>
     <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}
     ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span></li>`;
@@ -438,10 +461,35 @@ function schermataArea(id) {
   const a = trovaArea(id); if (!a) return vai('#/');
   intestazione(a.colori ? a.nome : a.icona + ' ' + a.nome, '#/');
   const sue = dati.scadenze.filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
-  $('#contenuto').innerHTML = `
-    ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
+  let elenco;
+  if (a.colori) {
+    // AUTO: un riquadro per ogni auto + "Nuova auto"
+    elenco = `<div class="griglia">${(dati.auto || []).map(au => {
+      const sueAu = sue.filter(x => x.autoId === au.id);
+      const urg = sueAu.filter(x => giorniMancanti(x.data) <= 7).length;
+      return `<div class="area riquadro-auto" data-auto="${esc(au.id)}" role="button" tabindex="0">
+        <span class="ico">${svgAuto(au.colore || '#d64545')}</span>
+        <span class="nome">${esc(nomeAuto(au))}</span>
+        ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
+        <span class="conta ${urg ? 'urgente' : ''}">${!sueAu.length ? 'nessuna scadenza' : urg ? urg + ' urgenti' : sueAu.length + (sueAu.length === 1 ? ' scadenza' : ' scadenze')}</span></div>`;
+    }).join('')}
+      <button class="area nuova" id="aggiungi"><span class="ico">➕</span><span class="nome">Nuova auto</span></button></div>`;
+  } else if (a.aRiquadri) {
+    // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
+    elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
+      <div class="area riquadro-doc" data-doc="${esc(x.id)}" role="button" tabindex="0">
+        <span class="ico">${esc(a.icona)}</span>
+        <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
+        <span class="conta">${esc(x.rif || '')}</span>
+        <span class="conta" style="color:var(--${colore(g)});font-weight:600">${testoGiorni(g)}</span></div>`; }).join('')}
+      <button class="area nuova" id="aggiungi"><span class="ico">➕</span><span class="nome">${esc(a.aggiungi)}</span></button></div>`;
+  } else {
+    elenco = `${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza in questa scheda.<br>Aggiungi la prima qui sotto.</div>`}
-    <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
+    <button class="btn" id="aggiungi">➕ ${esc(a.aggiungi || 'Aggiungi scadenza')}</button>`;
+  }
+  $('#contenuto').innerHTML = `
+    ${elenco}
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}
     ${a.colori ? `<div class="scheda" style="margin-top:18px"><h2>Colore della scheda in home</h2>
       <div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === (a.colore || '#d64545') ? 'scelto' : ''}" data-colore-area="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div></div>` : ''}
@@ -450,7 +498,9 @@ function schermataArea(id) {
     a.colore = b.dataset.coloreArea; salva(); toast('Colore cambiato'); schermataArea(id);
   });
   collegaVoci();
-  $('#aggiungi').onclick = () => vai('#/nuova/' + id);
+  document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
+  document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
+  $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto' : '#/nuova/' + id);
   if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + a.nome);
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
     const msg = sue.length ? `Eliminare la scheda "${a.nome}" e le sue ${sue.length} scadenze?` : `Eliminare la scheda "${a.nome}"?`;
@@ -462,13 +512,84 @@ function schermataArea(id) {
   };
 }
 
-function schermataModulo(areaId, scadenzaId) {
+function schermataAuto(autoId) {
+  const au = trovaAuto(autoId); if (!au) return vai('#/area/auto');
+  intestazione(nomeAuto(au), '#/area/auto');
+  const sue = dati.scadenze.filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
+  $('#contenuto').innerHTML = `
+    <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545')}
+      <div><div class="nome">${esc(nomeAuto(au))}</div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
+    ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
+      : `<div class="vuoto">Nessuna scadenza per quest'auto.<br>Aggiungi la prima qui sotto.</div>`}
+    <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
+    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
+    <button class="btn secondario" id="modifica-auto">✏️ Modifica auto</button>
+    <button class="btn pericolo" id="elimina-auto">Elimina auto</button>`;
+  collegaVoci();
+  $('#aggiungi').onclick = () => vai('#/nuova/auto/' + autoId);
+  if ($('#cal-auto')) $('#cal-auto').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeAuto(au));
+  $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
+  $('#elimina-auto').onclick = () => {
+    const msg = sue.length ? `Eliminare l'auto ${nomeAuto(au)} e le sue ${sue.length} scadenze?` : `Eliminare l'auto ${nomeAuto(au)}?`;
+    if (!confirm(msg)) return;
+    dati.auto = dati.auto.filter(x => x.id !== autoId);
+    dati.scadenze = dati.scadenze.filter(s => s.autoId !== autoId);
+    salva(); toast('Auto eliminata'); vai('#/area/auto');
+  };
+}
+
+function schermataModuloAuto(autoId) {
+  const esistente = autoId ? trovaAuto(autoId) : null;
+  if (autoId && !esistente) return vai('#/area/auto');
+  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#d64545' };
+  intestazione(esistente ? 'Modifica auto' : 'Nuova auto', esistente ? '#/auto/' + autoId : '#/area/auto');
+  const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
+  let colore = au.colore || '#d64545';
+  $('#contenuto').innerHTML = `
+    <form id="modulo" autocomplete="off">
+      <label for="titolare">Titolare</label>
+      <input id="titolare" list="lista-titolari" value="${esc(au.titolare)}" placeholder="es. Ale" required>
+      <datalist id="lista-titolari">${titolari.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+      <label for="marca">Marca</label>
+      <select id="marca" required>
+        <option value="">— scegli la marca —</option>
+        ${MARCHE_AUTO.map(m => `<option ${m === au.marca ? 'selected' : ''}>${esc(m)}</option>`).join('')}
+      </select>
+      <label for="targa">Targa Auto</label>
+      <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" required>
+      <label>Colore</label>
+      <div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" data-colore="${c}" title="${n}" class="${c === colore ? 'scelto' : ''}">${svgAuto(c)}</button>`).join('')}</div>
+      <button class="btn" type="submit">💾 Salva auto</button>
+    </form>`;
+  document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => {
+    colore = b.dataset.colore;
+    document.querySelectorAll('[data-colore]').forEach(x => x.classList.toggle('scelto', x === b));
+  });
+  $('#modulo').onsubmit = e => {
+    e.preventDefault();
+    const n = { titolare: $('#titolare').value.trim(), marca: $('#marca').value,
+      targa: $('#targa').value.trim().toUpperCase().replace(/\s+/g, ''), colore };
+    if (!n.titolare) return toast('Inserisci il titolare');
+    if (!n.marca) return toast('Scegli la marca');
+    if (!n.targa) return toast('Inserisci la targa');
+    if (esistente) Object.assign(esistente, n);
+    else { n.id = nuovoId(); dati.auto = dati.auto || []; dati.auto.push(n); }
+    salva(); toast(esistente ? 'Auto aggiornata' : 'Auto aggiunta');
+    vai('#/auto/' + (esistente ? esistente.id : n.id));
+  };
+}
+
+function schermataModulo(areaId, scadenzaId, autoId) {
   const esistente = scadenzaId ? trovaScadenza(scadenzaId) : null;
   if (scadenzaId && !esistente) return vai('#/');
-  const s = esistente || { areaId, tipo: '', nome: '', rif: '', data: '', ripeti: 0, importo: '', note: '',
+  const s = esistente || { areaId, autoId, tipo: '', nome: '', rif: '', data: '', ripeti: 0, importo: '', note: '',
     avvisi: [...dati.impostazioni.avvisi] };
   const a = trovaArea(s.areaId); if (!a) return vai('#/');
-  intestazione(esistente ? 'Modifica' : 'Nuova scadenza', '#/area/' + a.id);
+  const auto = a.colori ? trovaAuto(s.autoId) : null;
+  if (a.colori && !auto) return vai('#/area/auto');
+  const indietro = auto ? '#/auto/' + auto.id : '#/area/' + a.id;
+  const titoloNuovo = auto ? 'Nuova scadenza' : a.aRiquadri ? 'Nuovo Documento' : a.aggiungi === 'Aggiungi Pagamento' ? 'Nuovo pagamento' : 'Nuova scadenza';
+  intestazione(esistente ? 'Modifica' : titoloNuovo, indietro);
   const tipi = a.tipi && a.tipi.length > 1 ? a.tipi : null;
   // Elenco di auto / persone / ecc. già usate in quest'area, per sceglierle con un tocco.
   const giaUsati = [...new Set(dati.scadenze.filter(x => x.areaId === a.id && x.rif).map(x => x.rif))].sort();
@@ -478,17 +599,19 @@ function schermataModulo(areaId, scadenzaId) {
     <form id="modulo" autocomplete="off">
       ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === s.tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || '#d64545')}<div><div class="nome">${esc(nomeAuto(auto))}</div>
+        ${auto.titolare ? `<div class="nota">Titolare: ${esc(auto.titolare)}</div>` : ''}</div></div>` : ''}
+      <div ${auto ? 'hidden' : ''}>
       <label for="nome">Descrizione ${tipi ? '<span class="nota">(facoltativa)</span>' : ''}</label>
-      <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi" ${tipi ? '' : 'required'}>
-      <label for="rif-scelta">${esc(a.rif)}</label>
+      <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi" ${tipi || auto ? '' : 'required'}>
+      <label for="rif-scelta">${esc(a.rif)}${a.rifObbligatorio ? '' : ' <span class="nota">(facoltativo)</span>'}</label>
       ${giaUsati.length ? `<select id="rif-scelta">
-          <option value="">— nessuno —</option>
+          <option value="">${a.rifObbligatorio ? '— scegli —' : '— nessuno —'}</option>
           ${giaUsati.map(v => `<option ${v === s.rif ? 'selected' : ''}>${esc(v)}</option>`).join('')}
           <option value="__nuovo">➕ ${esc(a.rifNuovo)}…</option>
         </select>` : ''}
       <input id="rif" value="${giaUsati.length ? '' : esc(s.rif)}" placeholder="${esc(a.rifEs)}" ${giaUsati.length ? 'hidden style="margin-top:8px"' : ''}>
-      ${a.colori ? `<label>Colore dell'auto</label>
-      <div class="colori" id="colori-auto">${COLORI_AUTO.map(([c, n]) => `<button type="button" data-colore="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div>` : ''}
+      </div>
       ${a.numDoc ? `<label for="numdoc">Num. Documento</label>
       <div class="campo-copia"><input id="numdoc" value="${esc(s.numDoc || '')}" placeholder="es. CA12345AB" autocapitalize="characters">
         <button type="button" class="btn-copia" id="copia-numdoc" aria-label="Copia numero documento">${SVG_COPIA}</button></div>` : ''}
@@ -520,22 +643,12 @@ function schermataModulo(areaId, scadenzaId) {
       <button class="btn verde" id="fatto">✓ Fatto / pagato</button>
       <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
 
-  let coloreScelto = null;
-  const segnaColore = c => {
-    coloreScelto = c;
-    document.querySelectorAll('[data-colore]').forEach(b => b.classList.toggle('scelto', b.dataset.colore === c));
-  };
-  if (a.colori) {
-    document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => segnaColore(b.dataset.colore));
-    segnaColore(s.rif ? coloreAuto(s.rif) : '#d64545');
-  }
   if ($('#copia-numdoc')) $('#copia-numdoc').onclick = () => {
     const v = $('#numdoc').value.trim(); if (v) copia(v); else toast('Il numero è vuoto');
   };
   if ($('#rif-scelta')) $('#rif-scelta').onchange = e => {
     const nuovo = e.target.value === '__nuovo';
     $('#rif').hidden = !nuovo; if (nuovo) $('#rif').focus();
-    if (a.colori && !nuovo && e.target.value) segnaColore(coloreAuto(e.target.value));
   };
   const leggiRif = () => {
     const sel = $('#rif-scelta');
@@ -564,14 +677,14 @@ function schermataModulo(areaId, scadenzaId) {
   $('#modulo').onsubmit = async e => {
     e.preventDefault();
     const n = {
-      id: esistente ? esistente.id : nuovoId(), areaId: a.id,
+      id: esistente ? esistente.id : nuovoId(), areaId: a.id, autoId: auto ? auto.id : undefined,
       tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
-      rif: leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
+      rif: auto ? '' : leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
       ripeti: Number($('#ripeti').value), importo: a.importo ? $('#importo').value.trim() : '', note: $('#note').value.trim(),
       avvisi: [...document.querySelectorAll('[name=avviso]:checked')].map(c => Number(c.value)),
     };
     if (!n.data) return toast('Inserisci la data di scadenza');
-    if (a.colori && n.rif && coloreScelto) { dati.coloriAuto = dati.coloriAuto || {}; dati.coloriAuto[n.rif] = coloreScelto; }
+    if (a.rifObbligatorio && !n.rif) return toast('Inserisci il ' + a.rif.toLowerCase());
     try {
       for (const [lato, src] of Object.entries(fotoNuove)) {
         if (src) await fotoScrivi(n.id + '-' + lato, src); else await fotoCancella(n.id + '-' + lato);
@@ -584,7 +697,7 @@ function schermataModulo(areaId, scadenzaId) {
       toast(NATIVO ? 'Salvata! Riceverai le notifiche nei giorni scelti.' : 'Salvata! Ora tocca "Aggiungi al calendario" per ricevere gli avvisi.');
     } else {
       toast(NATIVO ? 'Modifiche salvate' : 'Modifiche salvate. Se avevi già messo gli avvisi nel calendario, aggiungili di nuovo.');
-      vai('#/area/' + a.id);
+      vai(indietro);
     }
   };
   if (!esistente) return;
@@ -597,14 +710,14 @@ function schermataModulo(areaId, scadenzaId) {
     } else if (confirm('Fatto! Vuoi togliere questa scadenza dall\'elenco?')) {
       cancellaFotoDi(esistente.id);
       dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
-      salva(); toast('Scadenza completata ✓'); vai('#/area/' + a.id);
+      salva(); toast('Scadenza completata ✓'); vai(indietro);
     }
   };
   $('#elimina').onclick = () => {
     if (!confirm('Eliminare questa scadenza?')) return;
     cancellaFotoDi(esistente.id);
     dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
-    salva(); toast(NATIVO ? 'Scadenza eliminata' : 'Scadenza eliminata. Ricordati di toglierla anche dal calendario.'); vai('#/area/' + a.id);
+    salva(); toast(NATIVO ? 'Scadenza eliminata' : 'Scadenza eliminata. Ricordati di toglierla anche dal calendario.'); vai(indietro);
   };
 }
 
@@ -665,7 +778,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.5 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.6 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
@@ -752,10 +865,13 @@ document.addEventListener('visibilitychange', () => {
 function mostra() {
   if (!sbloccata) return;
   modoSposta = false; $('#contenuto').onclick = null;
-  const [, pagina, id] = (location.hash || '#/').split('/');
+  const [, pagina, id, terzo] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
   if (pagina === 'area') schermataArea(id);
-  else if (pagina === 'nuova') schermataModulo(id, null);
+  else if (pagina === 'nuova') schermataModulo(id, null, terzo);
+  else if (pagina === 'auto') schermataAuto(id);
+  else if (pagina === 'nuova-auto') schermataModuloAuto(null);
+  else if (pagina === 'modifica-auto') schermataModuloAuto(id);
   else if (pagina === 'modifica') schermataModulo(null, id);
   else if (pagina === 'nuova-area') schermataNuovaArea();
   else if (pagina === 'impostazioni') schermataImpostazioni();
