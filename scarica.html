@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Scarica Le mie Scadenze</title>
+  <meta name="theme-color" content="#1f4e79">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #1f4e79; color: #1d2430; font-size: 17px; line-height: 1.45;
+      min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px;
+    }
+    .box { background: #fff; border-radius: 22px; padding: 26px 22px; max-width: 420px; width: 100%; text-align: center; }
+    .logo { width: 96px; height: 96px; border-radius: 22px; }
+    h1 { margin: 12px 0 4px; font-size: 26px; }
+    .sotto { color: #6b7280; margin: 0 0 22px; }
+    .btn {
+      display: block; width: 100%; padding: 16px; margin-top: 12px; border: 0; border-radius: 14px;
+      font: inherit; font-weight: 700; font-size: 18px; text-decoration: none; cursor: pointer; text-align: center;
+      background: #e6ecf3; color: #1f4e79;
+    }
+    .btn.principale { background: #1f4e79; color: #fff; }
+    .passi { text-align: left; background: #f4f6f9; border-radius: 14px; padding: 14px 16px; margin-top: 14px; display: none; }
+    .passi.aperti { display: block; }
+    .passi ol { margin: 6px 0 0; padding-left: 20px; }
+    .passi li { margin: 6px 0; }
+    .piede { color: #6b7280; font-size: 13px; margin-top: 22px; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <img class="logo" src="icons/icon-192.png" alt="">
+    <h1>Le mie Scadenze</h1>
+    <p class="sotto">Promemoria per auto, documenti e pagamenti.<br>Gratis, i dati restano sul tuo telefono.</p>
+
+    <button class="btn" id="b-iphone">📱 iPhone</button>
+    <div class="passi" id="p-iphone">
+      <b>Su iPhone (usa Safari):</b>
+      <ol>
+        <li>Tocca il pulsante qui sotto: si apre l'app</li>
+        <li>Tocca il tasto <b>Condividi</b> (il quadrato con la freccia in su)</li>
+        <li>Scegli <b>Aggiungi alla schermata Home</b> e poi <b>Aggiungi</b></li>
+        <li>Apri l'app dall'icona sulla schermata Home</li>
+      </ol>
+      <a class="btn principale" href="./index.html">Apri l'app</a>
+    </div>
+
+    <button class="btn" id="b-android">🤖 Android</button>
+    <div class="passi" id="p-android">
+      <b>Su Android:</b>
+      <ol>
+        <li>Tocca il pulsante qui sotto per scaricare l'app (file APK)</li>
+        <li>Apri il file scaricato</li>
+        <li>Se il telefono lo blocca: <b>Impostazioni</b> → attiva <b>Consenti da questa fonte</b> → torna indietro → <b>Installa</b></li>
+        <li>Al primo avvio tocca <b>Consenti</b> sulle notifiche</li>
+      </ol>
+      <a class="btn principale" href="https://github.com/Ait3k71/Scadenze/releases/latest/download/LeMieScadenze.apk">Scarica per Android</a>
+    </div>
+
+    <p class="piede">by Ale</p>
+  </div>
+  <script>
+    const apri = (q) => {
+      for (const k of ['iphone', 'android']) {
+        document.getElementById('p-' + k).classList.toggle('aperti', k === q);
+        document.getElementById('b-' + k).classList.toggle('principale', k === q);
+      }
+    };
+    document.getElementById('b-iphone').onclick = () => apri('iphone');
+    document.getElementById('b-android').onclick = () => apri('android');
+    // Apre già la parte giusta per il telefono che si sta usando.
+    const ua = navigator.userAgent;
+    if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) apri('iphone');
+    else if (/Android/.test(ua)) apri('android');
+  </script>
+</body>
+</html>

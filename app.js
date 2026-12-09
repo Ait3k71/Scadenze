@@ -289,6 +289,29 @@ async function programmaNotifiche() {
   } catch (e) { console.error('notifiche', e); }
 }
 
+// Mostra in ⚙️ cosa serve ad Android per far arrivare le notifiche, con i pulsanti per sistemarlo.
+async function mostraStatoNotifiche() {
+  const box = $('#stato-notifiche'); if (!box) return;
+  const I = PLUGIN.Impostazioni;
+  if (!I) { box.innerHTML = '<p class="nota">Controllo non disponibile su questa versione.</p>'; return; }
+  try {
+    const st = await I.stato();
+    const riga = (ok, testo, id, pulsante) => `<div class="riga-stato"><span>${ok ? '✅' : '⚠️'} ${testo}</span>
+      ${ok ? '' : `<button type="button" class="mini" id="${id}">${pulsante}</button>`}</div>`;
+    box.innerHTML = riga(st.notifiche, 'Notifiche permesse', 'apri-notifiche', 'Attiva') +
+      riga(st.svegliePrecise, 'Avvisi all\'ora giusta', 'apri-sveglie', 'Attiva') +
+      riga(st.batteriaLibera, 'Nessun blocco del risparmio batteria', 'apri-batteria', 'Sistema') +
+      (/samsung|xiaomi|redmi|huawei|honor|oppo|vivo|realme|oneplus/i.test(st.marca || '') ?
+        `<p class="nota">Sul tuo telefono (${esc(st.marca)}) controlla anche: Impostazioni → App → Le mie Scadenze → Batteria → "Senza restrizioni".</p>` : '');
+    const azione = (id, fn) => { if ($('#' + id)) $('#' + id).onclick = async () => { try { await fn(); } catch (e) { toast('Apri le impostazioni del telefono a mano'); } }; };
+    azione('apri-notifiche', async () => { const ok = await permessoNotifiche(); if (!ok) await I.apriNotifiche(); });
+    azione('apri-sveglie', () => I.apriSveglie());
+    azione('apri-batteria', () => I.apriBatteria());
+  } catch (e) { box.innerHTML = '<p class="nota">Non riesco a controllare le impostazioni.</p>'; }
+}
+// Quando torni nell'app dalle impostazioni del telefono, aggiorna il controllo.
+document.addEventListener('visibilitychange', () => { if (!document.hidden && NATIVO) { mostraStatoNotifiche(); programmaNotifiche(); } });
+
 // ---------- Schermate ----------
 function intestazione(titolo, indietro) {
   $('#titolo').textContent = titolo;
@@ -304,7 +327,7 @@ function schermataHome() {
   const urgenti = dati.scadenze.filter(s => giorniMancanti(s.data) <= 7).length;
   const vicine = dati.scadenze.filter(s => { const g = giorniMancanti(s.data); return g > 7 && g <= 30; }).length;
   let riep;
-  if (!dati.scadenze.length) riep = 'Benvenuto! Tocca un\'area per aggiungere la tua prima scadenza.';
+  if (!dati.scadenze.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
   else if (urgenti) riep = `⚠️ <b>${urgenti}</b> ${urgenti === 1 ? 'scadenza' : 'scadenze'} entro 7 giorni o già ${urgenti === 1 ? 'scaduta' : 'scadute'}.`;
   else if (vicine) riep = `🟡 <b>${vicine}</b> ${vicine === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
@@ -313,33 +336,88 @@ function schermataHome() {
     const sue = dati.scadenze.filter(s => s.areaId === a.id);
     const urg = sue.filter(s => giorniMancanti(s.data) <= 7).length;
     const conta = !sue.length ? 'vuota' : urg ? `${urg} urgenti` : `${sue.length} ${sue.length === 1 ? 'scadenza' : 'scadenze'}`;
-    const frecce = modoSposta ? `<span class="frecce">
-        <button type="button" data-sposta="${i}" data-verso="-1" ${i === 0 ? 'disabled' : ''} aria-label="Sposta prima">◀</button>
-        <button type="button" data-sposta="${i}" data-verso="1" ${i === dati.aree.length - 1 ? 'disabled' : ''} aria-label="Sposta dopo">▶</button></span>` : '';
-    return `<div class="area ${modoSposta ? 'sposta' : ''}" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
-      <span class="nome">${esc(a.nome)}</span><span class="conta ${urg ? 'urgente' : ''}">${conta}</span>${frecce}</div>`;
+    return `<div class="area ${modoSposta ? 'tremola' : ''}" data-area="${esc(a.id)}" role="button" tabindex="0" style="animation-delay:-${(i % 3) * 0.09}s"><span class="ico">${iconaArea(a)}</span>
+      <span class="nome">${esc(a.nome)}</span><span class="conta ${urg ? 'urgente' : ''}">${conta}</span></div>`;
   }).join('');
 
   const prossime = [...dati.scadenze].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5);
   $('#contenuto').innerHTML = `
     <div class="riepilogo ${urgenti ? 'attenzione' : ''}">${riep}</div>
-    <div class="griglia">${riquadri}
-      ${modoSposta ? '' : '<button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova area</span></button>'}
+    ${modoSposta ? '<p class="nota" style="text-align:center;margin:0 0 10px">Trascina le schede per cambiare l\'ordine</p>' : ''}
+    <div class="griglia" id="griglia">${riquadri}
+      ${modoSposta ? '' : '<button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova scheda</span></button>'}
     </div>
-    <button class="btn ${modoSposta ? 'verde' : 'secondario'}" id="btn-sposta">${modoSposta ? '✓ Fatto' : '↔️ Sposta schede'}</button>
+    ${modoSposta ? '<button class="btn verde" id="btn-fatto">✓ Fatto</button>' : '<p class="nota" style="text-align:center;margin-top:10px">Tieni premuta una scheda per spostarla</p>'}
     ${prossime.length ? `<h2 style="font-size:18px;margin:22px 0 10px">Prossime scadenze</h2>
       <ul class="lista">${prossime.map(voceLista).join('')}</ul>` : ''}`;
-  document.querySelectorAll('[data-area]').forEach(b => b.onclick = () => { if (!modoSposta) vai('#/area/' + b.dataset.area); });
   if ($('#nuova-area')) $('#nuova-area').onclick = () => vai('#/nuova-area');
-  $('#btn-sposta').onclick = () => { modoSposta = !modoSposta; schermataHome(); };
-  document.querySelectorAll('[data-sposta]').forEach(b => b.onclick = e => {
-    e.stopPropagation();
-    const i = Number(b.dataset.sposta), j = i + Number(b.dataset.verso);
-    if (j < 0 || j >= dati.aree.length) return;
-    [dati.aree[i], dati.aree[j]] = [dati.aree[j], dati.aree[i]];
-    salva(); schermataHome();
-  });
+  if ($('#btn-fatto')) $('#btn-fatto').onclick = () => { modoSposta = false; schermataHome(); };
+  collegaSchede();
   collegaVoci();
+}
+
+// Tocco lungo su una scheda: le schede tremano e si possono trascinare.
+function collegaSchede() {
+  const griglia = $('#griglia');
+  let timer = null, inizio = null, appenaAttivato = false, trascina = null;
+  const annulla = () => { clearTimeout(timer); timer = null; };
+  griglia.querySelectorAll('[data-area]').forEach(el => {
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.onclick = () => {
+      if (appenaAttivato) { appenaAttivato = false; return; }
+      if (!modoSposta) vai('#/area/' + el.dataset.area);
+    };
+    el.addEventListener('pointerdown', e => {
+      inizio = { x: e.clientX, y: e.clientY };
+      if (modoSposta) { iniziaTrascina(el, e); return; }
+      timer = setTimeout(() => {
+        timer = null; appenaAttivato = true; modoSposta = true;
+        if (navigator.vibrate) navigator.vibrate(30);
+        schermataHome();
+      }, 500);
+    });
+    el.addEventListener('pointermove', e => {
+      if (timer && inizio && Math.hypot(e.clientX - inizio.x, e.clientY - inizio.y) > 10) annulla();
+    });
+    el.addEventListener('pointerup', annulla);
+    el.addEventListener('pointercancel', annulla);
+  });
+  function iniziaTrascina(el, e) {
+    e.preventDefault();
+    const r = el.getBoundingClientRect();
+    trascina = { el, dx: e.clientX - r.left, dy: e.clientY - r.top };
+    el.classList.add('trascinata');
+    el.setPointerCapture(e.pointerId);
+    el.onpointermove = ev => {
+      if (!trascina) return;
+      // trova la scheda sotto il dito e sposta lì quella trascinata
+      el.style.visibility = 'hidden';
+      const sotto = document.elementFromPoint(ev.clientX, ev.clientY);
+      el.style.visibility = '';
+      const bersaglio = sotto && sotto.closest('[data-area]');
+      if (bersaglio && bersaglio !== el && griglia.contains(bersaglio)) {
+        const schede = [...griglia.querySelectorAll('[data-area]')];
+        const prima = schede.indexOf(el) > schede.indexOf(bersaglio);
+        griglia.insertBefore(el, prima ? bersaglio : bersaglio.nextSibling);
+      }
+      // la scheda segue il dito
+      el.style.transform = '';
+      const base = el.getBoundingClientRect();
+      el.style.transform = `translate(${ev.clientX - trascina.dx - base.left}px, ${ev.clientY - trascina.dy - base.top}px) scale(1.06)`;
+    };
+    const fine = () => {
+      if (!trascina) return;
+      trascina = null; el.onpointermove = null; el.classList.remove('trascinata'); el.style.transform = '';
+      const ordine = [...griglia.querySelectorAll('[data-area]')].map(x => x.dataset.area);
+      dati.aree.sort((a, b) => ordine.indexOf(a.id) - ordine.indexOf(b.id));
+      salva();
+    };
+    el.onpointerup = fine; el.onpointercancel = fine;
+  }
+  // Toccare uno spazio vuoto chiude la modalità "sposta".
+  $('#contenuto').onclick = e => {
+    if (modoSposta && !appenaAttivato && !e.target.closest('[data-area]') && !e.target.closest('button')) { modoSposta = false; schermataHome(); }
+  };
 }
 
 function voceLista(s) {
@@ -362,12 +440,12 @@ function schermataArea(id) {
   const sue = dati.scadenze.filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
     ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
-      : `<div class="vuoto">Nessuna scadenza in quest'area.<br>Aggiungi la prima qui sotto.</div>`}
+      : `<div class="vuoto">Nessuna scadenza in questa scheda.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
-    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Metti tutte nel calendario</button>' : ''}
+    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}
     ${a.colori ? `<div class="scheda" style="margin-top:18px"><h2>Colore della scheda in home</h2>
       <div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === (a.colore || '#d64545') ? 'scelto' : ''}" data-colore-area="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div></div>` : ''}
-    ${!a.base ? '<button class="btn pericolo" id="elimina-area">Elimina quest\'area</button>' : ''}`;
+    ${!a.base ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
   document.querySelectorAll('[data-colore-area]').forEach(b => b.onclick = () => {
     a.colore = b.dataset.coloreArea; salva(); toast('Colore cambiato'); schermataArea(id);
   });
@@ -375,12 +453,12 @@ function schermataArea(id) {
   $('#aggiungi').onclick = () => vai('#/nuova/' + id);
   if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + a.nome);
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
-    const msg = sue.length ? `Eliminare l'area "${a.nome}" e le sue ${sue.length} scadenze?` : `Eliminare l'area "${a.nome}"?`;
+    const msg = sue.length ? `Eliminare la scheda "${a.nome}" e le sue ${sue.length} scadenze?` : `Eliminare la scheda "${a.nome}"?`;
     if (!confirm(msg)) return;
     sue.forEach(x => cancellaFotoDi(x.id));
     dati.aree = dati.aree.filter(x => x.id !== id);
     dati.scadenze = dati.scadenze.filter(s => s.areaId !== id);
-    salva(); toast('Area eliminata'); vai('#/');
+    salva(); toast('Scheda eliminata'); vai('#/');
   };
 }
 
@@ -531,17 +609,17 @@ function schermataModulo(areaId, scadenzaId) {
 }
 
 function schermataNuovaArea() {
-  intestazione('Nuova area', '#/');
+  intestazione('Nuova scheda', '#/');
   let icona = ICONE[0];
   $('#contenuto').innerHTML = `
     <form id="modulo">
-      <label for="nome">Nome dell'area</label>
+      <label for="nome">Nome della scheda</label>
       <input id="nome" required placeholder="es. CASA, SALUTE, ANIMALI">
       <label>Icona</label>
       <div class="icone">${ICONE.map((i, n) => `<button type="button" data-i="${i}" class="${n ? '' : 'scelta'}">${i}</button>`).join('')}</div>
       <label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
       <input id="tipi" placeholder="es. Affitto, Condominio, Caldaia">
-      <button class="btn" type="submit">Crea area</button>
+      <button class="btn" type="submit">Crea scheda</button>
     </form>`;
   document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
     document.querySelectorAll('[data-i]').forEach(x => x.classList.remove('scelta'));
@@ -552,7 +630,7 @@ function schermataNuovaArea() {
     const tipi = $('#tipi').value.split(',').map(t => t.trim()).filter(Boolean);
     const area = { ...AREA_NUOVA, id: nuovoId(), nome: $('#nome').value.trim().toUpperCase(), icona,
       tipi: tipi.length ? [...tipi, 'Altro'] : [] };
-    dati.aree.push(area); salva(); toast('Area creata'); vai('#/area/' + area.id);
+    dati.aree.push(area); salva(); toast('Scheda creata'); vai('#/area/' + area.id);
   };
 }
 
@@ -574,11 +652,12 @@ function schermataImpostazioni() {
         : `<button class="btn secondario" id="pin-cambia">Imposta un PIN</button>`}
     </div>
     ${NATIVO ? `<div class="scheda"><h2>🔔 Notifiche</h2>
-      <p class="nota">L'app ti avvisa da sola nei giorni scelti, anche se è chiusa.</p>
+      <p class="nota">L'app ti avvisa da sola nei giorni scelti, anche se è chiusa. Perché funzioni, qui sotto devono esserci tre ✅.</p>
+      <div id="stato-notifiche"><p class="nota">Controllo in corso…</p></div>
       <button class="btn secondario" id="prova-notifica">Manda una notifica di prova</button>
     </div>` : `<div class="scheda"><h2>Calendario</h2>
       <p class="nota">Mette tutte le scadenze nel calendario del telefono, con i loro avvisi.</p>
-      <button class="btn secondario" id="cal-tutte">📅 Metti tutte nel calendario</button>
+      <button class="btn secondario" id="cal-tutte">📅 Aggiungi al Calendario</button>
     </div>`}
     <div class="scheda"><h2>Backup</h2>
       <p class="nota">Salva un file con tutte le scadenze e le foto (es. su iCloud o Google Drive). Ti serve se cambi telefono.</p>
@@ -586,7 +665,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.4.1 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.5 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
@@ -602,11 +681,16 @@ function schermataImpostazioni() {
     if (await impronta(p) !== imp.pin) return toast('PIN sbagliato');
     delete imp.pin; salva(); toast('PIN tolto'); schermataImpostazioni();
   };
+  if ($('#stato-notifiche')) mostraStatoNotifiche();
   if ($('#prova-notifica')) $('#prova-notifica').onclick = async () => {
-    if (!(await permessoNotifiche())) return toast('Permetti le notifiche nelle impostazioni del telefono');
-    await PLUGIN.LocalNotifications.schedule({ notifications: [{ id: 99999, title: '🔔 Prova riuscita',
-      body: 'Le notifiche funzionano!', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
-    toast('Tra 5 secondi arriva la notifica di prova');
+    try {
+      if (!PLUGIN.LocalNotifications) return toast('Errore: modulo notifiche non trovato');
+      if (!(await permessoNotifiche())) { mostraStatoNotifiche(); return toast('Permetti le notifiche: tocca il pulsante qui sopra'); }
+      await PLUGIN.LocalNotifications.schedule({ notifications: [{ id: 99999, title: '🔔 Prova riuscita',
+        body: 'Le notifiche funzionano!', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
+      toast('Tra 5 secondi arriva la notifica di prova (anche ad app chiusa)');
+      programmaNotifiche();
+    } catch (e) { toast('Errore notifiche: ' + (e.message || e)); }
   };
   if ($('#cal-tutte')) $('#cal-tutte').onclick = () => aggiungiACalendario(dati.scadenze, 'Tutte-le-scadenze');
   $('#esporta').onclick = async () => {
@@ -667,6 +751,7 @@ document.addEventListener('visibilitychange', () => {
 // ---------- Navigazione ----------
 function mostra() {
   if (!sbloccata) return;
+  modoSposta = false; $('#contenuto').onclick = null;
   const [, pagina, id] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
   if (pagina === 'area') schermataArea(id);

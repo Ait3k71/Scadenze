@@ -135,7 +135,7 @@ form label.mini, .mini {
 
 .area { position: relative; }
 .area .ico .svg-auto { width: 56px; height: 40px; }
-.area.sposta { outline: 2px dashed var(--blu); cursor: default; }
+
 .frecce { display: flex; justify-content: center; gap: 10px; margin-top: 10px; }
 .frecce button {
   width: 44px; height: 38px; border: 0; border-radius: 10px; font-size: 18px; cursor: pointer;
@@ -158,3 +158,11 @@ form label.mini, .mini {
   background: #e6ecf3; color: var(--blu); display: inline-flex; align-items: center; justify-content: center;
 }
 .voce .btn-copia { margin-top: 6px; }
+
+.area { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+@keyframes tremolio { 0% { transform: rotate(-1.6deg); } 50% { transform: rotate(1.6deg); } 100% { transform: rotate(-1.6deg); } }
+.area.tremola { animation: tremolio .28s ease-in-out infinite; touch-action: none; cursor: grab; }
+.area.trascinata { animation: none; z-index: 10; box-shadow: 0 10px 24px rgba(0,0,0,.25); cursor: grabbing; transition: none; }
+
+.riga-stato { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordo); }
+.riga-stato .mini { flex: none; }
