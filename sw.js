@@ -1,5 +1,5 @@
 // Fa funzionare l'app anche senza internet.
-const CACHE = 'scadenze-v11';
+const CACHE = 'scadenze-v12';
 const FILE = ['./', './index.html', './style.css', './app.js', './manifest.json',
   './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 

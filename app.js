@@ -24,7 +24,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
   'Candele', 'Cinghia di distribuzione', 'Cinghia dei servizi', 'Liquido freni', 'Liquido di raffreddamento',
-  'Pastiglie freni', 'Dischi freni', 'Pneumatici', 'Batteria', 'Spazzole tergicristallo'];
+  'Pastiglie davanti', 'Pastiglie dietro', 'Dischi davanti', 'Dischi dietro', 'Ganasce', 'Pneumatici', 'Batteria', 'Spazzole tergicristallo'];
 const testoPezzi = s => [...(s.pezzi || []), s.pezziAltro].filter(Boolean).join(', ');
 const COLORI_AUTO = [
   ['#f4f4f4', 'Bianco'], ['#222222', 'Nero'], ['#7f8c8d', 'Grigio'], ['#c0c6cc', 'Argento'],
@@ -71,6 +71,8 @@ async function copia(testo) {
   toast('Copiato! ' + testo);
 }
 
+const mioNome = () => (dati && dati.impostazioni && dati.impostazioni.nome) || '';
+const esempioNome = () => 'es. ' + (mioNome() || 'Mario');
 const AREA_NUOVA = { importo: true, rif: 'Riferimento', rifNuovo: 'Nuovo', rifEs: 'es. nome, luogo, persona' };
 
 // App Android (APK): stesse schermate, ma notifiche vere al posto del calendario.
@@ -79,7 +81,7 @@ const PLUGIN = NATIVO ? window.Capacitor.Plugins : {};
 
 const RIPETIZIONI = [
   [0, 'Nessuna'], [1, 'Ogni mese'], [3, 'Ogni 3 mesi'], [6, 'Ogni 6 mesi'],
-  [12, 'Ogni anno'], [24, 'Ogni 2 anni'], [60, 'Ogni 5 anni'], [120, 'Ogni 10 anni'],
+  [12, 'Ogni anno'], [24, 'Ogni 2 anni'], [60, 'Ogni 5 anni'],
 ];
 const AVVISI_POSSIBILI = [60, 30, 15, 7, 3, 1, 0];
 const ICONE = ['🏠', '💊', '🐶', '🎓', '💳', '📱', '🏍️', '⚽', '🏦', '🔧', '✈️', '📦'];
@@ -296,6 +298,16 @@ function mostraFotoGrande(src) {
 }
 
 // ---------- Notifiche vere (solo app Android) ----------
+const CANALE = 'scadenze';
+let canalePronto = false;
+async function preparaCanale() {
+  if (canalePronto || !NATIVO) return;
+  try {
+    await PLUGIN.LocalNotifications.createChannel({ id: CANALE, name: 'Scadenze', description: 'Avvisi delle scadenze',
+      importance: 5, visibility: 1, vibration: true, lights: true });
+    canalePronto = true;
+  } catch (e) { console.error('canale', e); }
+}
 async function permessoNotifiche() {
   const N = PLUGIN.LocalNotifications;
   let p = await N.checkPermissions();
@@ -307,6 +319,7 @@ async function programmaNotifiche() {
   try {
     const N = PLUGIN.LocalNotifications;
     if (!(await permessoNotifiche())) return;
+    await preparaCanale();
     const attese = await N.getPending();
     if (attese.notifications.length) await N.cancel({ notifications: attese.notifications.map(n => ({ id: n.id })) });
     const [hh, mm] = (dati.impostazioni.ora || '09:00').split(':').map(Number);
@@ -326,7 +339,7 @@ async function programmaNotifiche() {
       }
     }
     lista.sort((a, b) => a.quando - b.quando);
-    const notifiche = lista.slice(0, 400).map((n, i) => ({ id: i + 1, title: n.titolo, body: n.testo,
+    const notifiche = lista.slice(0, 400).map((n, i) => ({ id: i + 1, title: n.titolo, body: n.testo, channelId: CANALE,
       schedule: { at: n.quando, allowWhileIdle: true } }));
     if (notifiche.length) await N.schedule({ notifications: notifiche });
   } catch (e) { console.error('notifiche', e); }
@@ -351,6 +364,23 @@ async function mostraStatoNotifiche() {
     azione('apri-sveglie', () => I.apriSveglie());
     azione('apri-batteria', () => I.apriBatteria());
   } catch (e) { box.innerHTML = '<p class="nota">Non riesco a controllare le impostazioni.</p>'; }
+}
+// Riepilogo tecnico delle notifiche, utile per capire cosa non va.
+async function diagnosi(extra = '') {
+  const box = $('#diagnosi'); if (!box || !NATIVO) return;
+  const righe = [];
+  try {
+    const N = PLUGIN.LocalNotifications;
+    righe.push('Permesso: ' + JSON.stringify(await N.checkPermissions()));
+    if (PLUGIN.Impostazioni) righe.push('Telefono: ' + JSON.stringify(await PLUGIN.Impostazioni.stato()));
+    try { const c = await N.listChannels(); righe.push('Canali: ' + c.channels.map(x => x.id + '(' + x.importance + ')').join(', ')); } catch {}
+    try { const pr = await N.checkExactNotificationSetting(); righe.push('Sveglie precise: ' + JSON.stringify(pr)); } catch {}
+    const att = await N.getPending(); righe.push('Notifiche in attesa: ' + att.notifications.length);
+    if (att.notifications[0]) righe.push('Prossima: ' + JSON.stringify(att.notifications[0].schedule));
+  } catch (e) { righe.push('Errore: ' + (e.message || e)); }
+  if (extra) righe.push(extra);
+  righe.push('Versione app: 1.9');
+  box.textContent = righe.join('\n');
 }
 // Quando torni nell'app dalle impostazioni del telefono, aggiorna il controllo.
 document.addEventListener('visibilitychange', () => { if (!document.hidden && NATIVO) { mostraStatoNotifiche(); programmaNotifiche(); } });
@@ -385,7 +415,7 @@ function schermataHome() {
 
   const prossime = [...dati.scadenze].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5);
   $('#contenuto').innerHTML = `
-    <div class="riepilogo ${urgenti ? 'attenzione' : ''}">${riep}</div>
+    <div class="riepilogo ${urgenti ? 'attenzione' : ''}" id="riepilogo" ${urgenti || vicine ? 'role="button" style="cursor:pointer"' : ''}>${riep}${urgenti || vicine ? ' <span class="nota">Tocca per aprirla ›</span>' : ''}</div>
     ${modoSposta ? '<p class="nota" style="text-align:center;margin:0 0 10px">Trascina le schede per cambiare l\'ordine</p>' : ''}
     <div class="griglia" id="griglia">${riquadri}
       ${modoSposta ? '' : '<button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova scheda</span></button>'}
@@ -394,6 +424,10 @@ function schermataHome() {
     ${prossime.length ? `<h2 style="font-size:18px;margin:22px 0 10px">Prossime scadenze</h2>
       <ul class="lista">${prossime.map(voceLista).join('')}</ul>` : ''}`;
   if ($('#nuova-area')) $('#nuova-area').onclick = () => vai('#/nuova-area');
+  if (urgenti || vicine) $('#riepilogo').onclick = () => {
+    const prima = [...dati.scadenze].filter(x => giorniMancanti(x.data) <= 30).sort((x, y) => x.data.localeCompare(y.data))[0];
+    if (prima) vai('#/modifica/' + prima.id);
+  };
   if ($('#btn-fatto')) $('#btn-fatto').onclick = () => { modoSposta = false; schermataHome(); };
   collegaSchede();
   collegaVoci();
@@ -463,19 +497,65 @@ function collegaSchede() {
   };
 }
 
+const riga = (attributi, dentro) => `<li class="voce" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
 function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
-  return `<li class="voce" data-id="${esc(s.id)}"><span class="pallino ${colore(g)}"></span>
+  return riga(`data-id="${esc(s.id)}"`, `<span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
     <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
     <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}
-    ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span></li>`;
+    ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span>`);
 }
 function collegaVoci() {
-  document.querySelectorAll('.voce').forEach(v => v.onclick = () => vai('#/modifica/' + v.dataset.id));
+  document.querySelectorAll('.voce[data-id]').forEach(v => v.onclick = () => { if (!v.dataset.scorsa) vai('#/modifica/' + v.dataset.id); });
   document.querySelectorAll('[data-copia]').forEach(b => b.onclick = e => { e.stopPropagation(); copia(b.dataset.copia); });
+  document.querySelectorAll('.voce').forEach(attivaScorrimento);
+}
+// Scorri a sinistra una riga: compare "Elimina" in rosso. A destra non succede niente.
+function attivaScorrimento(v) {
+  const c = v.querySelector('.voce-contenuto'); if (!c || v.dataset.swipe) return;
+  v.dataset.swipe = '1';
+  const LARG = 96; let x0 = null, y0 = 0, base = 0, dx = 0, oriz = null;
+  const chiudiAltre = () => document.querySelectorAll('.voce.aperta').forEach(o => { if (o !== v) { o.classList.remove('aperta'); o.querySelector('.voce-contenuto').style.transform = ''; } });
+  c.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; base = v.classList.contains('aperta') ? -LARG : 0; dx = 0; oriz = null; c.style.transition = 'none'; });
+  c.addEventListener('pointermove', e => {
+    if (x0 === null) return;
+    const mx = e.clientX - x0, my = e.clientY - y0;
+    if (oriz === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { oriz = Math.abs(mx) > Math.abs(my); if (oriz) { chiudiAltre(); try { c.setPointerCapture(e.pointerId); } catch {} } }
+    if (!oriz) return;
+    dx = Math.min(0, Math.max(-LARG * 1.3, base + mx));
+    c.style.transform = `translateX(${dx}px)`;
+  });
+  const fine = () => {
+    if (x0 === null) return;
+    c.style.transition = '';
+    if (oriz) {
+      const apri = dx < -LARG / 2;
+      v.classList.toggle('aperta', apri);
+      c.style.transform = apri ? `translateX(${-LARG}px)` : '';
+      v.dataset.scorsa = '1'; setTimeout(() => { delete v.dataset.scorsa; }, 300);
+    }
+    x0 = null;
+  };
+  c.addEventListener('pointerup', fine); c.addEventListener('pointercancel', fine);
+  // tocco su una riga aperta: la richiude invece di aprirla
+  c.addEventListener('click', e => { if (v.dataset.scorsa) { e.stopPropagation(); return; } if (v.classList.contains('aperta')) { e.stopPropagation(); v.classList.remove('aperta'); c.style.transform = ''; } }, true);
+  v.querySelector('.swipe-elimina').onclick = e => {
+    e.stopPropagation();
+    if (v.dataset.id) {
+      const x = trovaScadenza(v.dataset.id); if (!x) return;
+      if (!confirm(`Eliminare "${titoloScadenza(x)}"?`)) return;
+      cancellaFotoDi(x.id); dati.scadenze = dati.scadenze.filter(y => y.id !== x.id);
+      salva(); toast('Scadenza eliminata');
+    } else if (v.dataset.tagliando) {
+      if (!confirm('Eliminare questo tagliando dallo storico?')) return;
+      dati.tagliandi = (dati.tagliandi || []).filter(y => y.id !== v.dataset.tagliando);
+      salva(); toast('Tagliando eliminato');
+    }
+    mostra();
+  };
 }
 
 function schermataArea(id) {
@@ -490,7 +570,8 @@ function schermataArea(id) {
       const urg = sueAu.filter(x => giorniMancanti(x.data) <= 7).length;
       return `<div class="area riquadro-auto" data-auto="${esc(au.id)}" role="button" tabindex="0">
         <span class="ico">${svgAuto(au.colore || '#d64545', '', au.forma)}</span>
-        <span class="nome">${esc(nomeAuto(au))}</span>
+        <span class="nome">${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span>
+        <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
         <span class="conta ${urg ? 'urgente' : ''}">${!sueAu.length ? 'nessuna scadenza' : urg ? urg + ' urgenti' : sueAu.length + (sueAu.length === 1 ? ' scadenza' : ' scadenze')}</span></div>`;
     }).join('')}
@@ -545,9 +626,9 @@ function schermataAuto(autoId) {
     <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
-      ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => `<li class="voce" data-tagliando="${esc(t.id)}">
+      ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => riga(`data-tagliando="${esc(t.id)}"`, `
         <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(Number(t.km).toLocaleString('it-IT')) + ' km' : ''}</div>
-        <div class="sotto">${esc(testoPezzi(t) || 'nessuna voce segnata')}${t.costo ? ' · € ' + esc(t.costo) : ''}</div></span></li>`).join('')}</ul>`
+        <div class="sotto">${esc(testoPezzi(t) || 'nessuna voce segnata')}${t.costo ? ' · € ' + esc(t.costo) : ''}</div></span>`)).join('')}</ul>`
         : '<p class="nota">Nessun tagliando registrato.</p>'}
       <button class="btn secondario" id="registra-tagliando">➕ Registra tagliando</button>
     </div>
@@ -558,7 +639,7 @@ function schermataAuto(autoId) {
   if ($('#cal-auto')) $('#cal-auto').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeAuto(au));
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
   $('#registra-tagliando').onclick = () => vai('#/tagliando/' + autoId);
-  document.querySelectorAll('[data-tagliando]').forEach(el => el.onclick = () => vai('#/tagliando/' + autoId + '/' + el.dataset.tagliando));
+  document.querySelectorAll('[data-tagliando]').forEach(el => el.onclick = () => { if (!el.dataset.scorsa) vai('#/tagliando/' + autoId + '/' + el.dataset.tagliando); });
   $('#elimina-auto').onclick = () => {
     const msg = sue.length ? `Eliminare l'auto ${nomeAuto(au)} e le sue ${sue.length} scadenze?` : `Eliminare l'auto ${nomeAuto(au)}?`;
     if (!confirm(msg)) return;
@@ -623,7 +704,7 @@ function schermataModuloAuto(autoId) {
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       <label for="titolare">Titolare</label>
-      <input id="titolare" list="lista-titolari" value="${esc(au.titolare)}" placeholder="es. Ale" required>
+      <input id="titolare" list="lista-titolari" value="${esc(esistente ? au.titolare : mioNome())}" placeholder="${esc(esempioNome())}" required>
       <datalist id="lista-titolari">${titolari.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
       <label for="marca">Marca</label>
       <select id="marca" required>
@@ -631,13 +712,14 @@ function schermataModuloAuto(autoId) {
         ${MARCHE_AUTO.map(m => `<option ${m === au.marca ? 'selected' : ''}>${esc(m)}</option>`).join('')}
       </select>
       <label for="targa">Targa Auto</label>
-      <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" required>
+      <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" required>
       <label>Tipo di auto</label>
       <div class="forme" id="forme"></div>
       <label>Colore</label>
       <div class="colori" id="colori"></div>
       <button class="btn" type="submit">💾 Salva auto</button>
     </form>`;
+  $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
   // Le anteprime si aggiornano: forme nel colore scelto, colori nella forma scelta.
   const disegna = () => {
     $('#forme').innerHTML = Object.entries(FORME_AUTO).map(([k, f]) => `<button type="button" data-forma="${k}" class="${k === forma ? 'scelto' : ''}">${svgAuto(colore, '', k)}<span>${f.nome}</span></button>`).join('');
@@ -673,7 +755,9 @@ function schermataModulo(areaId, scadenzaId, autoId) {
   intestazione(esistente ? 'Modifica' : titoloNuovo, indietro);
   const tipi = a.tipi && a.tipi.length > 1 ? a.tipi : null;
   // Elenco di auto / persone / ecc. già usate in quest'area, per sceglierle con un tocco.
-  const giaUsati = [...new Set(dati.scadenze.filter(x => x.areaId === a.id && x.rif).map(x => x.rif))].sort();
+  const giaUsati = [...new Set([...dati.scadenze.filter(x => x.areaId === a.id && x.rif).map(x => x.rif),
+    ...(a.rifObbligatorio && mioNome() ? [mioNome()] : [])])].sort();
+  if (!esistente && a.rifObbligatorio && mioNome()) s.rif = mioNome();
   const fotoNuove = {}; // lato -> nuova foto (testo) oppure null = da eliminare
 
   $('#contenuto').innerHTML = `
@@ -691,7 +775,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
           ${giaUsati.map(v => `<option ${v === s.rif ? 'selected' : ''}>${esc(v)}</option>`).join('')}
           <option value="__nuovo">➕ ${esc(a.rifNuovo)}…</option>
         </select>` : ''}
-      <input id="rif" value="${giaUsati.length ? '' : esc(s.rif)}" placeholder="${esc(a.rifEs)}" ${giaUsati.length ? 'hidden style="margin-top:8px"' : ''}>
+      <input id="rif" value="${giaUsati.length ? '' : esc(s.rif)}" placeholder="${esc(a.rifObbligatorio ? esempioNome() : a.rifEs)}" ${giaUsati.length ? 'hidden style="margin-top:8px"' : ''}>
       </div>
       ${a.numDoc ? `<label for="numdoc">Num. Documento</label>
       <div class="campo-copia"><input id="numdoc" value="${esc(s.numDoc || '')}" placeholder="es. CA12345AB" autocapitalize="characters">
@@ -699,7 +783,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       <label for="data">Data di scadenza</label>
       <input id="data" type="date" value="${esc(s.data)}" required>
       <label for="ripeti">Si ripete</label>
-      <select id="ripeti">${RIPETIZIONI.map(([m, t]) => `<option value="${m}" ${m === Number(s.ripeti) ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <select id="ripeti">${[...RIPETIZIONI, ...(Number(s.ripeti) === 120 ? [[120, 'Ogni 10 anni']] : [])].map(([m, t]) => `<option value="${m}" ${m === Number(s.ripeti) ? 'selected' : ''}>${t}</option>`).join('')}</select>
       ${a.importo ? `<label for="importo">Importo € <span class="nota">(facoltativo)</span></label>
       <input id="importo" inputmode="decimal" value="${esc(s.importo)}" placeholder="es. 120,50">` : ''}
       ${a.foto ? `<label>Foto del documento</label>
@@ -844,6 +928,10 @@ function schermataImpostazioni() {
       <label for="ora">Ora dell'avviso</label>
       <input id="ora" type="time" value="${esc(imp.ora)}">
     </div>
+    <div class="scheda"><h2>👤 Il tuo nome</h2>
+      <p class="nota">Viene scritto in automatico come titolare di documenti e auto nuovi.</p>
+      <input id="mio-nome" value="${esc(imp.nome || '')}" placeholder="es. Mario">
+    </div>
     <div class="scheda"><h2>🔒 Blocco con PIN</h2>
       <p class="nota">Chiede un PIN ogni volta che apri l'app.</p>
       ${imp.pin ? `<p>✅ PIN attivo</p><button class="btn secondario" id="pin-cambia">Cambia PIN</button>
@@ -853,7 +941,10 @@ function schermataImpostazioni() {
     ${NATIVO ? `<div class="scheda"><h2>🔔 Notifiche</h2>
       <p class="nota">L'app ti avvisa da sola nei giorni scelti, anche se è chiusa. Perché funzioni, qui sotto devono esserci tre ✅.</p>
       <div id="stato-notifiche"><p class="nota">Controllo in corso…</p></div>
-      <button class="btn secondario" id="prova-notifica">Manda una notifica di prova</button>
+      <button class="btn secondario" id="prova-subito">🔔 Prova: notifica subito</button>
+      <button class="btn secondario" id="prova-notifica">⏱️ Prova: notifica tra 5 secondi</button>
+      <p class="nota">Per la seconda prova, dopo averla toccata chiudi l'app.</p>
+      <details style="margin-top:10px"><summary class="nota">Dettagli tecnici (da mandare in caso di problemi)</summary><pre id="diagnosi" class="nota" style="white-space:pre-wrap"></pre></details>
     </div>` : `<div class="scheda"><h2>Calendario</h2>
       <p class="nota">Mette tutte le scadenze nel calendario del telefono, con i loro avvisi.</p>
       <button class="btn secondario" id="cal-tutte">📅 Aggiungi al Calendario</button>
@@ -864,10 +955,11 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.8 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.9 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
+  $('#mio-nome').onchange = e => { imp.nome = e.target.value.trim(); salva(); toast('Nome salvato'); };
   $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };
   $('#pin-cambia').onclick = async () => {
     const p1 = prompt('Scegli un PIN di 4-8 cifre'); if (p1 === null) return;
@@ -881,16 +973,21 @@ function schermataImpostazioni() {
     delete imp.pin; salva(); toast('PIN tolto'); schermataImpostazioni();
   };
   if ($('#stato-notifiche')) mostraStatoNotifiche();
-  if ($('#prova-notifica')) $('#prova-notifica').onclick = async () => {
+  const prova = async (traSecondi) => {
     try {
       if (!PLUGIN.LocalNotifications) return toast('Errore: modulo notifiche non trovato');
       if (!(await permessoNotifiche())) { mostraStatoNotifiche(); return toast('Permetti le notifiche: tocca il pulsante qui sopra'); }
-      await PLUGIN.LocalNotifications.schedule({ notifications: [{ id: 99999, title: '🔔 Prova riuscita',
-        body: 'Le notifiche funzionano!', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }] });
-      toast('Tra 5 secondi arriva la notifica di prova (anche ad app chiusa)');
-      programmaNotifiche();
-    } catch (e) { toast('Errore notifiche: ' + (e.message || e)); }
+      await preparaCanale();
+      const n = { id: traSecondi ? 99999 : 99998, title: '🔔 Prova riuscita', body: 'Le notifiche di Le mie Scadenze funzionano!', channelId: CANALE };
+      if (traSecondi) n.schedule = { at: new Date(Date.now() + traSecondi * 1000), allowWhileIdle: true };
+      await PLUGIN.LocalNotifications.schedule({ notifications: [n] });
+      toast(traSecondi ? 'Ora chiudi l\'app: tra 5 secondi arriva la notifica' : 'Notifica inviata: guarda in alto');
+      diagnosi();
+    } catch (e) { toast('Errore notifiche: ' + (e.message || e)); diagnosi('Errore: ' + (e.message || e)); }
   };
+  if ($('#prova-subito')) $('#prova-subito').onclick = () => prova(0);
+  if ($('#prova-notifica')) $('#prova-notifica').onclick = () => prova(5);
+  if ($('#diagnosi')) diagnosi();
   if ($('#cal-tutte')) $('#cal-tutte').onclick = () => aggiungiACalendario(dati.scadenze, 'Tutte-le-scadenze');
   $('#esporta').onclick = async () => {
     const copia = JSON.parse(JSON.stringify(dati)); delete copia.impostazioni.pin;
@@ -928,9 +1025,17 @@ function mostraBlocco() {
   $('#blocco').hidden = false; $('#blocco-pin').value = ''; $('#blocco-msg').textContent = 'Inserisci il PIN';
   setTimeout(() => $('#blocco-pin').focus(), 100);
 }
+function chiediNome() {
+  const imp = dati.impostazioni;
+  if (imp.nome || imp.nomeChiesto) return;
+  imp.nomeChiesto = true;
+  const n = prompt('Benvenuto! Come ti chiami?\n(Lo useremo come titolare di documenti e auto. Puoi cambiarlo in ⚙️)');
+  if (n && n.trim()) { imp.nome = n.trim(); toast('Ciao ' + imp.nome + '!'); }
+  salva();
+}
 async function provaSblocco() {
   if (await impronta($('#blocco-pin').value) === dati.impostazioni.pin) {
-    sbloccata = true; $('#blocco').hidden = true; mostra();
+    sbloccata = true; $('#blocco').hidden = true; mostra(); setTimeout(chiediNome, 400);
   } else { $('#blocco-msg').textContent = 'PIN sbagliato, riprova'; $('#blocco-pin').value = ''; }
 }
 $('#blocco-ok').onclick = provaSblocco;
@@ -968,6 +1073,8 @@ $('#btn-impostazioni').onclick = () => vai('#/impostazioni');
 window.addEventListener('hashchange', mostra);
 mostraBlocco();
 mostra();
+if (sbloccata) setTimeout(chiediNome, 600);
+if (NATIVO) preparaCanale();
 
 if (!NATIVO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (NATIVO) {
