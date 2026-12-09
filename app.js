@@ -22,6 +22,10 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Lamborghini', 'Lancia', 'Land Rover', 'Lexus', 'Lynk & Co', 'Maserati', 'Mazda', 'Mercedes-Benz', 'MG', 'Mini',
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
+const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
+  'Candele', 'Cinghia di distribuzione', 'Cinghia dei servizi', 'Liquido freni', 'Liquido di raffreddamento',
+  'Pastiglie freni', 'Dischi freni', 'Pneumatici', 'Batteria', 'Spazzole tergicristallo'];
+const testoPezzi = s => [...(s.pezzi || []), s.pezziAltro].filter(Boolean).join(', ');
 const COLORI_AUTO = [
   ['#f4f4f4', 'Bianco'], ['#222222', 'Nero'], ['#7f8c8d', 'Grigio'], ['#c0c6cc', 'Argento'],
   ['#d64545', 'Rosso'], ['#7b1e3a', 'Bordeaux'], ['#2a6fdb', 'Blu'], ['#5dade2', 'Azzurro'],
@@ -171,7 +175,7 @@ function eventiScadenza(s) {
   const ripeti = s.ripeti ? `RRULE:FREQ=MONTHLY;INTERVAL=${s.ripeti}\r\n` : '';
   const timbro = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
   const dettagli = [area ? area.nome : '', 'Scadenza: ' + dataBella(s.data),
-    s.importo ? 'Importo: € ' + s.importo : '', s.note || ''].filter(Boolean).join('\n');
+    s.importo ? 'Importo: € ' + s.importo : '', testoPezzi(s) ? 'Da cambiare: ' + testoPezzi(s) : '', s.note || ''].filter(Boolean).join('\n');
   return (s.avvisi || []).map(g => {
     const d = daTesto(s.data); d.setDate(d.getDate() - g); const giorno = aTesto(d);
     const nome = g === 0 ? `📅 Scade oggi: ${titolo}` : `⏰ ${titolo}: scade tra ${g} giorni`;
@@ -448,7 +452,8 @@ function voceLista(s) {
   return `<li class="voce" data-id="${esc(s.id)}"><span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
     <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola') : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
-    ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}</span>
+    ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
+    ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
     <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}
     ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span></li>`;
 }
@@ -597,10 +602,16 @@ function schermataModulo(areaId, scadenzaId, autoId) {
 
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
-        ${tipi.map(t => `<option ${t === s.tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || '#d64545')}<div><div class="nome">${esc(nomeAuto(auto))}</div>
         ${auto.titolare ? `<div class="nota">Titolare: ${esc(auto.titolare)}</div>` : ''}</div></div>` : ''}
+      ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
+        ${tipi.map(t => `<option ${t === s.tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      ${auto ? `<div id="sezione-pezzi" ${s.tipo === 'Tagliando' ? '' : 'hidden'}>
+        <label>Cosa cambiare nel tagliando</label>
+        <div class="spunte">${PEZZI_TAGLIANDO.map(z => `<label><input type="checkbox" name="pezzo" value="${esc(z)}" ${(s.pezzi || []).includes(z) ? 'checked' : ''}> ${esc(z)}</label>`).join('')}</div>
+        <label for="pezzi-altro">Altro <span class="nota">(facoltativo)</span></label>
+        <input id="pezzi-altro" value="${esc(s.pezziAltro || '')}" placeholder="es. ammortizzatori">
+      </div>` : ''}
       <div ${auto ? 'hidden' : ''}>
       <label for="nome">Descrizione ${tipi ? '<span class="nota">(facoltativa)</span>' : ''}</label>
       <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi" ${tipi || auto ? '' : 'required'}>
@@ -643,6 +654,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       <button class="btn verde" id="fatto">✓ Fatto / pagato</button>
       <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
 
+  if ($('#sezione-pezzi') && $('#tipo')) $('#tipo').onchange = e => { $('#sezione-pezzi').hidden = e.target.value !== 'Tagliando'; };
   if ($('#copia-numdoc')) $('#copia-numdoc').onclick = () => {
     const v = $('#numdoc').value.trim(); if (v) copia(v); else toast('Il numero è vuoto');
   };
@@ -679,6 +691,8 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     const n = {
       id: esistente ? esistente.id : nuovoId(), areaId: a.id, autoId: auto ? auto.id : undefined,
       tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
+      pezzi: auto && $('#tipo').value === 'Tagliando' ? [...document.querySelectorAll('[name=pezzo]:checked')].map(c => c.value) : [],
+      pezziAltro: auto && $('#tipo').value === 'Tagliando' ? $('#pezzi-altro').value.trim() : '',
       rif: auto ? '' : leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
       ripeti: Number($('#ripeti').value), importo: a.importo ? $('#importo').value.trim() : '', note: $('#note').value.trim(),
       avvisi: [...document.querySelectorAll('[name=avviso]:checked')].map(c => Number(c.value)),
@@ -778,7 +792,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.6 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.7 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
