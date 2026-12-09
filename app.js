@@ -32,16 +32,32 @@ const COLORI_AUTO = [
   ['#2e9e5b', 'Verde'], ['#f1c40f', 'Giallo'], ['#e67e22', 'Arancione'], ['#8e5b3a', 'Marrone'],
 ];
 // Disegno di un'auto che si può colorare (al posto dell'emoji sempre rossa).
-function svgAuto(colore, classe = '') {
+// Forme delle auto (vista di lato, muso a destra): carrozzeria, vetri, ruote [x, y, raggio].
+const FORME_AUTO = {
+  citycar: { nome: 'Citycar', corpo: 'M8 27 Q8 22 12 21 L16 13 Q18 9 23 9 H42 Q47 9 50 14 L54 21 Q58 22 58 27 V30 Q58 32 56 32 H10 Q8 32 8 30Z',
+    vetri: 'M18.5 14 Q20 11 23 11 H31 V20 H16Z M33 11 H41 Q45 11 47.5 15 L50 20 H33Z', ruote: [[18, 32, 6], [48, 32, 6]] },
+  berlina: { nome: 'Berlina', corpo: 'M3 27 Q3 23 7 22 L15 21 L21 13 Q23 11 27 11 H39 Q43 11 46 14 L51 21 L58 22 Q62 23 62 27 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
+    vetri: 'M22.5 14 Q24 12.5 27 12.5 H32 V20.5 H17.5Z M34 12.5 H39 Q42 12.5 44.5 15 L48.5 20.5 H34Z', ruote: [[15, 32, 6], [49, 32, 6]] },
+  station: { nome: 'Station wagon', corpo: 'M3 30 V14 Q3 11 6 11 H40 Q45 11 49 16 L54 21 H58 Q62 21 62 26 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
+    vetri: 'M6 14 H19 V21 H6Z M21 14 H28 V21 H21Z M30 14 H39 Q43 14 46 18 L48 21 H30Z', ruote: [[15, 32, 6], [49, 32, 6]] },
+  suv: { nome: 'SUV', corpo: 'M3 28 V14 Q3 9 8 9 H40 Q45 9 49 14 L53 19 H58 Q62 19 62 24 V29 Q62 31 60 31 H5 Q3 31 3 29Z',
+    vetri: 'M7 12 H22 V19 H7Z M24 12 H38 Q42 12 45 15 L48 19 H24Z', ruote: [[15, 31, 7], [49, 31, 7]] },
+  monovolume: { nome: 'Monovolume', corpo: 'M3 29 V12 Q3 7 9 7 H34 Q40 7 46 13 L56 21 Q62 22 62 26 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
+    vetri: 'M7 10 H20 V20 H7Z M22 10 H33 Q38 10 42 14 L48 20 H22Z', ruote: [[15, 32, 6], [49, 32, 6]] },
+  furgone: { nome: 'Furgone', corpo: 'M3 30 V8 Q3 5 6 5 H44 Q47 5 49 8 L54 18 H59 Q62 18 62 22 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
+    vetri: 'M36 9 H43 V18 H36Z M45 9 H47 Q48 9 48.5 10 L52 18 H45Z', ruote: [[14, 32, 6], [50, 32, 6]] },
+};
+function svgAuto(colore, classe = '', forma = 'berlina') {
+  const f = FORME_AUTO[forma] || FORME_AUTO.berlina;
   return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">
-    <path d="M6 26 L10 16 Q12 11 18 11 H40 Q45 11 49 16 L54 21 H58 Q62 21 62 26 V30 Q62 32 60 32 H4 Q2 32 2 30 V28 Q2 26 6 26Z" fill="${colore}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
-    <path d="M15 17 Q16 14 19 14 H28 V21 H13Z M31 14 H39 Q43 14 46 18 L48 21 H31Z" fill="#cfe6f5"/>
-    <circle cx="16" cy="32" r="6" fill="#222"/><circle cx="16" cy="32" r="2.5" fill="#bbb"/>
-    <circle cx="48" cy="32" r="6" fill="#222"/><circle cx="48" cy="32" r="2.5" fill="#bbb"/></svg>`;
+    <path d="${f.corpo}" fill="${colore}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
+    <path d="${f.vetri}" fill="#cfe6f5"/>
+    ${f.ruote.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222"/><circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="#bbb"/>`).join('')}</svg>`;
 }
 const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
 const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || '#d64545'; };
+const formaAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.forma) || 'berlina'; };
 const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Auto' : 'Auto';
 function iconaArea(a, classe = '') {
   return a.colori ? svgAuto(a.colore || '#d64545', classe) : esc(a.icona);
@@ -451,7 +467,7 @@ function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return `<li class="voce" data-id="${esc(s.id)}"><span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
-    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola') : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
+    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
     <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}
@@ -473,7 +489,7 @@ function schermataArea(id) {
       const sueAu = sue.filter(x => x.autoId === au.id);
       const urg = sueAu.filter(x => giorniMancanti(x.data) <= 7).length;
       return `<div class="area riquadro-auto" data-auto="${esc(au.id)}" role="button" tabindex="0">
-        <span class="ico">${svgAuto(au.colore || '#d64545')}</span>
+        <span class="ico">${svgAuto(au.colore || '#d64545', '', au.forma)}</span>
         <span class="nome">${esc(nomeAuto(au))}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
         <span class="conta ${urg ? 'urgente' : ''}">${!sueAu.length ? 'nessuna scadenza' : urg ? urg + ' urgenti' : sueAu.length + (sueAu.length === 1 ? ' scadenza' : ' scadenze')}</span></div>`;
@@ -522,31 +538,85 @@ function schermataAuto(autoId) {
   intestazione(nomeAuto(au), '#/area/auto');
   const sue = dati.scadenze.filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
-    <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545')}
+    <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545', '', au.forma)}
       <div><div class="nome">${esc(nomeAuto(au))}</div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
     ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per quest'auto.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
+    <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
+      ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => `<li class="voce" data-tagliando="${esc(t.id)}">
+        <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(Number(t.km).toLocaleString('it-IT')) + ' km' : ''}</div>
+        <div class="sotto">${esc(testoPezzi(t) || 'nessuna voce segnata')}${t.costo ? ' · € ' + esc(t.costo) : ''}</div></span></li>`).join('')}</ul>`
+        : '<p class="nota">Nessun tagliando registrato.</p>'}
+      <button class="btn secondario" id="registra-tagliando">➕ Registra tagliando</button>
+    </div>
     <button class="btn secondario" id="modifica-auto">✏️ Modifica auto</button>
     <button class="btn pericolo" id="elimina-auto">Elimina auto</button>`;
   collegaVoci();
   $('#aggiungi').onclick = () => vai('#/nuova/auto/' + autoId);
   if ($('#cal-auto')) $('#cal-auto').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeAuto(au));
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
+  $('#registra-tagliando').onclick = () => vai('#/tagliando/' + autoId);
+  document.querySelectorAll('[data-tagliando]').forEach(el => el.onclick = () => vai('#/tagliando/' + autoId + '/' + el.dataset.tagliando));
   $('#elimina-auto').onclick = () => {
     const msg = sue.length ? `Eliminare l'auto ${nomeAuto(au)} e le sue ${sue.length} scadenze?` : `Eliminare l'auto ${nomeAuto(au)}?`;
     if (!confirm(msg)) return;
     dati.auto = dati.auto.filter(x => x.id !== autoId);
     dati.scadenze = dati.scadenze.filter(s => s.autoId !== autoId);
+    dati.tagliandi = (dati.tagliandi || []).filter(t => t.autoId !== autoId);
     salva(); toast('Auto eliminata'); vai('#/area/auto');
+  };
+}
+
+const tagliandiDi = autoId => (dati.tagliandi || []).filter(t => t.autoId === autoId).sort((a, b) => b.data.localeCompare(a.data));
+function schermataTagliando(autoId, tagliandoId) {
+  const au = trovaAuto(autoId); if (!au) return vai('#/area/auto');
+  const esistente = tagliandoId ? (dati.tagliandi || []).find(t => t.id === tagliandoId) : null;
+  if (tagliandoId && !esistente) return vai('#/auto/' + autoId);
+  const t = esistente || { data: aTesto(new Date()), km: '', pezzi: [], pezziAltro: '', costo: '', note: '' };
+  intestazione(esistente ? 'Tagliando' : 'Registra tagliando', '#/auto/' + autoId);
+  $('#contenuto').innerHTML = `
+    <form id="modulo" autocomplete="off">
+      <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545', '', au.forma)}<div><div class="nome">${esc(nomeAuto(au))}</div>
+        ${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
+      <label for="t-data">Data del tagliando</label>
+      <input id="t-data" type="date" value="${esc(t.data)}" required>
+      <label for="t-km">Km <span class="nota">(facoltativi)</span></label>
+      <input id="t-km" inputmode="numeric" value="${esc(t.km)}" placeholder="es. 85000">
+      <label>Cosa è stato cambiato</label>
+      <div class="spunte">${PEZZI_TAGLIANDO.map(z => `<label><input type="checkbox" name="pezzo" value="${esc(z)}" ${(t.pezzi || []).includes(z) ? 'checked' : ''}> ${esc(z)}</label>`).join('')}</div>
+      <label for="t-altro">Altro <span class="nota">(facoltativo)</span></label>
+      <input id="t-altro" value="${esc(t.pezziAltro || '')}" placeholder="es. ammortizzatori">
+      <label for="t-costo">Costo € <span class="nota">(facoltativo)</span></label>
+      <input id="t-costo" inputmode="decimal" value="${esc(t.costo)}" placeholder="es. 250">
+      <label for="t-note">Note <span class="nota">(facoltative)</span></label>
+      <textarea id="t-note">${esc(t.note)}</textarea>
+      <button class="btn" type="submit">💾 Salva tagliando</button>
+    </form>
+    ${esistente ? '<button class="btn pericolo" id="elimina-tagliando">Elimina tagliando</button>' : ''}`;
+  $('#modulo').onsubmit = e => {
+    e.preventDefault();
+    const n = { autoId, data: $('#t-data').value, km: $('#t-km').value.replace(/\D/g, ''),
+      pezzi: [...document.querySelectorAll('[name=pezzo]:checked')].map(c => c.value),
+      pezziAltro: $('#t-altro').value.trim(), costo: $('#t-costo').value.trim(), note: $('#t-note').value.trim() };
+    if (!n.data) return toast('Inserisci la data');
+    if (esistente) Object.assign(esistente, n);
+    else { n.id = nuovoId(); dati.tagliandi = dati.tagliandi || []; dati.tagliandi.push(n); }
+    salva(); toast('Tagliando salvato'); vai('#/auto/' + autoId);
+  };
+  if ($('#elimina-tagliando')) $('#elimina-tagliando').onclick = () => {
+    if (!confirm('Eliminare questo tagliando dallo storico?')) return;
+    dati.tagliandi = dati.tagliandi.filter(x => x.id !== esistente.id);
+    salva(); toast('Tagliando eliminato'); vai('#/auto/' + autoId);
   };
 }
 
 function schermataModuloAuto(autoId) {
   const esistente = autoId ? trovaAuto(autoId) : null;
   if (autoId && !esistente) return vai('#/area/auto');
-  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#d64545' };
+  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#d64545', forma: 'berlina' };
+  let forma = au.forma || 'berlina';
   intestazione(esistente ? 'Modifica auto' : 'Nuova auto', esistente ? '#/auto/' + autoId : '#/area/auto');
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
   let colore = au.colore || '#d64545';
@@ -562,18 +632,24 @@ function schermataModuloAuto(autoId) {
       </select>
       <label for="targa">Targa Auto</label>
       <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" required>
+      <label>Tipo di auto</label>
+      <div class="forme" id="forme"></div>
       <label>Colore</label>
-      <div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" data-colore="${c}" title="${n}" class="${c === colore ? 'scelto' : ''}">${svgAuto(c)}</button>`).join('')}</div>
+      <div class="colori" id="colori"></div>
       <button class="btn" type="submit">💾 Salva auto</button>
     </form>`;
-  document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => {
-    colore = b.dataset.colore;
-    document.querySelectorAll('[data-colore]').forEach(x => x.classList.toggle('scelto', x === b));
-  });
+  // Le anteprime si aggiornano: forme nel colore scelto, colori nella forma scelta.
+  const disegna = () => {
+    $('#forme').innerHTML = Object.entries(FORME_AUTO).map(([k, f]) => `<button type="button" data-forma="${k}" class="${k === forma ? 'scelto' : ''}">${svgAuto(colore, '', k)}<span>${f.nome}</span></button>`).join('');
+    $('#colori').innerHTML = COLORI_AUTO.map(([c, n]) => `<button type="button" data-colore="${c}" title="${n}" class="${c === colore ? 'scelto' : ''}">${svgAuto(c, '', forma)}</button>`).join('');
+    document.querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { forma = b.dataset.forma; disegna(); });
+    document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => { colore = b.dataset.colore; disegna(); });
+  };
+  disegna();
   $('#modulo').onsubmit = e => {
     e.preventDefault();
     const n = { titolare: $('#titolare').value.trim(), marca: $('#marca').value,
-      targa: $('#targa').value.trim().toUpperCase().replace(/\s+/g, ''), colore };
+      targa: $('#targa').value.trim().toUpperCase().replace(/\s+/g, ''), colore, forma };
     if (!n.titolare) return toast('Inserisci il titolare');
     if (!n.marca) return toast('Scegli la marca');
     if (!n.targa) return toast('Inserisci la targa');
@@ -602,16 +678,10 @@ function schermataModulo(areaId, scadenzaId, autoId) {
 
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || '#d64545')}<div><div class="nome">${esc(nomeAuto(auto))}</div>
+      ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || '#d64545', '', auto.forma)}<div><div class="nome">${esc(nomeAuto(auto))}</div>
         ${auto.titolare ? `<div class="nota">Titolare: ${esc(auto.titolare)}</div>` : ''}</div></div>` : ''}
       ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === s.tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
-      ${auto ? `<div id="sezione-pezzi" ${s.tipo === 'Tagliando' ? '' : 'hidden'}>
-        <label>Cosa cambiare nel tagliando</label>
-        <div class="spunte">${PEZZI_TAGLIANDO.map(z => `<label><input type="checkbox" name="pezzo" value="${esc(z)}" ${(s.pezzi || []).includes(z) ? 'checked' : ''}> ${esc(z)}</label>`).join('')}</div>
-        <label for="pezzi-altro">Altro <span class="nota">(facoltativo)</span></label>
-        <input id="pezzi-altro" value="${esc(s.pezziAltro || '')}" placeholder="es. ammortizzatori">
-      </div>` : ''}
       <div ${auto ? 'hidden' : ''}>
       <label for="nome">Descrizione ${tipi ? '<span class="nota">(facoltativa)</span>' : ''}</label>
       <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi" ${tipi || auto ? '' : 'required'}>
@@ -654,7 +724,6 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       <button class="btn verde" id="fatto">✓ Fatto / pagato</button>
       <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
 
-  if ($('#sezione-pezzi') && $('#tipo')) $('#tipo').onchange = e => { $('#sezione-pezzi').hidden = e.target.value !== 'Tagliando'; };
   if ($('#copia-numdoc')) $('#copia-numdoc').onclick = () => {
     const v = $('#numdoc').value.trim(); if (v) copia(v); else toast('Il numero è vuoto');
   };
@@ -691,8 +760,6 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     const n = {
       id: esistente ? esistente.id : nuovoId(), areaId: a.id, autoId: auto ? auto.id : undefined,
       tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
-      pezzi: auto && $('#tipo').value === 'Tagliando' ? [...document.querySelectorAll('[name=pezzo]:checked')].map(c => c.value) : [],
-      pezziAltro: auto && $('#tipo').value === 'Tagliando' ? $('#pezzi-altro').value.trim() : '',
       rif: auto ? '' : leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
       ripeti: Number($('#ripeti').value), importo: a.importo ? $('#importo').value.trim() : '', note: $('#note').value.trim(),
       avvisi: [...document.querySelectorAll('[name=avviso]:checked')].map(c => Number(c.value)),
@@ -717,14 +784,19 @@ function schermataModulo(areaId, scadenzaId, autoId) {
   if (!esistente) return;
   if ($('#cal')) $('#cal').onclick = () => aggiungiACalendario([esistente], titoloScadenza(esistente) + '-' + esistente.data);
   $('#fatto').onclick = () => {
+    const eTagliando = auto && esistente.tipo === 'Tagliando';
+    const chiediTagliando = () => eTagliando && confirm('Vuoi registrare ora cosa è stato cambiato in questo tagliando?');
     if (esistente.ripeti) {
       esistente.data = aggiungiMesi(esistente.data, esistente.ripeti);
       salva(); toast('Rinnovata: prossima scadenza ' + dataBella(esistente.data));
+      if (chiediTagliando()) return vai('#/tagliando/' + auto.id);
       schermataModulo(null, esistente.id);
     } else if (confirm('Fatto! Vuoi togliere questa scadenza dall\'elenco?')) {
       cancellaFotoDi(esistente.id);
       dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
-      salva(); toast('Scadenza completata ✓'); vai(indietro);
+      salva(); toast('Scadenza completata ✓');
+      if (chiediTagliando()) return vai('#/tagliando/' + auto.id);
+      vai(indietro);
     }
   };
   $('#elimina').onclick = () => {
@@ -792,7 +864,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.7 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.8 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
@@ -886,6 +958,7 @@ function mostra() {
   else if (pagina === 'auto') schermataAuto(id);
   else if (pagina === 'nuova-auto') schermataModuloAuto(null);
   else if (pagina === 'modifica-auto') schermataModuloAuto(id);
+  else if (pagina === 'tagliando') schermataTagliando(id, terzo);
   else if (pagina === 'modifica') schermataModulo(null, id);
   else if (pagina === 'nuova-area') schermataNuovaArea();
   else if (pagina === 'impostazioni') schermataImpostazioni();

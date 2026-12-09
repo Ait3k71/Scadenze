@@ -172,3 +172,11 @@ form label.mini, .mini {
 .testata-auto .nome { font-weight: 700; font-size: 18px; }
 .riquadro-auto .nome, .riquadro-doc .nome { font-size: 16px; }
 form .testata-auto { margin: 4px 0 6px; }
+
+.forme { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.forme button {
+  padding: 6px 4px 8px; border-radius: 12px; cursor: pointer; border: 2px solid var(--bordo);
+  background: var(--carta); font: inherit; font-size: 13px; color: var(--testo);
+}
+.forme button .svg-auto { width: 100%; height: 44px; display: block; }
+.forme button.scelto { border-color: var(--blu); background: #e6ecf3; box-shadow: 0 0 0 2px var(--blu); }

@@ -1,6 +1,6 @@
 {
   "name": "le-mie-scadenze-android",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "App Android (APK) di Le mie Scadenze: usa gli stessi file della versione web",
   "scripts": {
