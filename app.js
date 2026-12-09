@@ -381,7 +381,7 @@ async function diagnosi(extra = '') {
     if (att.notifications[0]) righe.push('Prossima: ' + JSON.stringify(att.notifications[0].schedule));
   } catch (e) { righe.push('Errore: ' + (e.message || e)); }
   if (extra) righe.push(extra);
-  righe.push('Versione app: 1.10');
+  righe.push('Versione app: 1.11');
   box.textContent = righe.join('\n');
 }
 // Quando torni nell'app dalle impostazioni del telefono, aggiorna il controllo.
@@ -634,9 +634,11 @@ function schermataAuto(autoId) {
         : '<p class="nota">Nessun tagliando registrato.</p>'}
       <button class="btn secondario" id="registra-tagliando">➕ Registra tagliando</button>
     </div>
+    ${schedaRicambi(au)}
     <button class="btn secondario" id="modifica-auto">✏️ Modifica auto</button>
     <button class="btn pericolo" id="elimina-auto">Elimina auto</button>`;
   collegaVoci();
+  collegaRicambi(au);
   $('#aggiungi').onclick = () => vai('#/nuova/auto/' + autoId);
   if ($('#cal-auto')) $('#cal-auto').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeAuto(au));
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
@@ -649,6 +651,37 @@ function schermataAuto(autoId) {
     dati.scadenze = dati.scadenze.filter(s => s.autoId !== autoId);
     dati.tagliandi = (dati.tagliandi || []).filter(t => t.autoId !== autoId);
     salva(); toast('Auto eliminata'); vai('#/area/auto');
+  };
+}
+
+// ---------- Ricambi (Autodoc) ----------
+const AUTODOC = 'https://www.auto-doc.it/ricambi-auto';
+const linkValido = t => /^https:\/\/(www\.)?auto-doc\.it\//i.test((t || '').trim());
+function schedaRicambi(au) {
+  if (au.ricambi) return `<button class="btn verde" id="apri-ricambi">🛒 Apri ricambi su Autodoc</button>`;
+  return `<div class="scheda ricambi"><h2>🛒 Ricambi</h2>
+      <p class="nota">Salva una volta il link di Autodoc della tua auto: poi si apre con un tocco.</p>
+      <ol class="passi">
+        <li>Tocca <b>Apri Autodoc</b> (la targa${au.targa ? ' <b>' + esc(au.targa) + '</b>' : ''} viene copiata).</li>
+        <li><b>Incolla la targa su Autodoc</b>.</li>
+        <li>Quando vedi i ricambi della tua auto, copia il link dalla barra in alto.</li>
+        <li>Torna qui e tocca <b>Incolla link ricambi</b>.</li>
+        <li>Dopodiché avrai sempre a disposizione i tuoi ricambi.</li>
+      </ol>
+      <button class="btn secondario" id="apri-autodoc">🌐 Apri Autodoc</button>
+      <button class="btn" id="incolla-ricambi">📋 Incolla link ricambi</button></div>`;
+}
+function collegaRicambi(au) {
+  // Sull'APK un indirizzo esterno viene aperto da Capacitor nel browser del telefono.
+  const apri = url => { if (NATIVO) location.href = url; else window.open(url, '_blank'); };
+  if ($('#apri-ricambi')) $('#apri-ricambi').onclick = () => apri(au.ricambi);
+  if ($('#apri-autodoc')) $('#apri-autodoc').onclick = () => { if (au.targa) copia(au.targa); apri(AUTODOC); };
+  if ($('#incolla-ricambi')) $('#incolla-ricambi').onclick = async () => {
+    let t = '';
+    try { t = await navigator.clipboard.readText(); } catch {}
+    if (!linkValido(t)) t = prompt('Incolla qui il link di Autodoc') || '';
+    if (!linkValido(t)) return toast('Non è un link di Autodoc');
+    au.ricambi = t.trim(); salva(); toast('Link ricambi salvato'); mostra();
   };
 }
 
@@ -726,6 +759,8 @@ function schermataModuloAuto(autoId) {
       <div class="forme" id="forme"></div>
       <label>Colore</label>
       <div class="colori" id="colori"></div>
+      <label for="ricambi">Link ricambi (Autodoc) <span class="nota">(facoltativo)</span></label>
+      <input id="ricambi" type="url" inputmode="url" value="${esc(au.ricambi || '')}" placeholder="https://www.auto-doc.it/ricambi-auto/...">
       <button class="btn" type="submit">💾 Salva auto</button>
     </form>`;
   $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
@@ -744,6 +779,8 @@ function schermataModuloAuto(autoId) {
     if (!n.titolare) return toast('Inserisci il titolare');
     if (!n.marca) return toast('Scegli la marca');
     if (!n.targa) return toast('Inserisci la targa');
+    n.ricambi = $('#ricambi').value.trim();
+    if (n.ricambi && !linkValido(n.ricambi)) return toast('Il link ricambi deve essere di auto-doc.it');
     if (esistente) Object.assign(esistente, n);
     else { n.id = nuovoId(); dati.auto = dati.auto || []; dati.auto.push(n); }
     salva(); toast(esistente ? 'Auto aggiornata' : 'Auto aggiunta');
@@ -964,7 +1001,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.10 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.11 · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
@@ -1037,10 +1074,18 @@ function mostraBlocco() {
 function chiediNome() {
   const imp = dati.impostazioni;
   if (imp.nome || imp.nomeChiesto) return;
-  imp.nomeChiesto = true;
-  const n = prompt('Benvenuto! Come ti chiami?\n(Lo useremo come titolare di documenti e auto. Puoi cambiarlo in ⚙️)');
-  if (n && n.trim()) { imp.nome = n.trim(); toast('Ciao ' + imp.nome + '!'); }
-  salva();
+  const box = document.createElement('div');
+  box.className = 'chiedi-nome';
+  box.innerHTML = `<form class="chiedi-nome-box"><label for="nome-nuovo">Inserisci il tuo Nome</label>
+    <input id="nome-nuovo" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"><button class="btn" type="submit">OK</button></form>`;
+  document.body.appendChild(box);
+  box.querySelector('form').onsubmit = e => {
+    e.preventDefault();
+    const n = box.querySelector('input').value.trim();
+    if (!n) return box.querySelector('input').focus();
+    imp.nome = n; imp.nomeChiesto = true; salva(); box.remove(); mostra();
+  };
+  setTimeout(() => box.querySelector('input').focus(), 50);
 }
 async function provaSblocco() {
   if (await impronta($('#blocco-pin').value) === dati.impostazioni.pin) {
