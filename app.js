@@ -22,6 +22,8 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Lamborghini', 'Lancia', 'Land Rover', 'Lexus', 'Lynk & Co', 'Maserati', 'Mazda', 'Mercedes-Benz', 'MG', 'Mini',
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
+// Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
+const VERSIONE = '1.12';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -381,7 +383,7 @@ async function diagnosi(extra = '') {
     if (att.notifications[0]) righe.push('Prossima: ' + JSON.stringify(att.notifications[0].schedule));
   } catch (e) { righe.push('Errore: ' + (e.message || e)); }
   if (extra) righe.push(extra);
-  righe.push('Versione app: 1.11');
+  righe.push('Versione app: ' + VERSIONE);
   box.textContent = righe.join('\n');
 }
 // Quando torni nell'app dalle impostazioni del telefono, aggiorna il controllo.
@@ -424,7 +426,8 @@ function schermataHome() {
     </div>
     ${modoSposta ? '<button class="btn verde" id="btn-fatto">✓ Fatto</button>' : '<p class="nota" style="text-align:center;margin-top:10px">Tieni premuta una scheda per spostarla</p>'}
     ${prossime.length ? `<h2 style="font-size:18px;margin:22px 0 10px">Prossime scadenze</h2>
-      <ul class="lista">${prossime.map(voceLista).join('')}</ul>` : ''}`;
+      <ul class="lista">${prossime.map(voceLista).join('')}</ul>` : ''}
+    <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   if ($('#nuova-area')) $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (urgenti || vicine) $('#riepilogo').onclick = () => {
     const prima = [...dati.scadenze].filter(x => giorniMancanti(x.data) <= 30).sort((x, y) => x.data.localeCompare(y.data))[0];
@@ -1001,7 +1004,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
-    <p class="nota" style="text-align:center">Le mie Scadenze · versione 1.11 · by Ale<br>I dati restano solo su questo telefono.</p>`;
+    <p class="nota" style="text-align:center">Le mie Scadenze · versione ${VERSIONE} · by Ale<br>I dati restano solo su questo telefono.</p>`;
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
