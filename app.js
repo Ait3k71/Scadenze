@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.13';
+const VERSIONE = '1.14';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -103,7 +103,7 @@ function caricaDati() {
 function aggiorna(d) {
   d.aree = d.aree.map(a => {
     const base = AREE_BASE.find(b => b.id === a.id && a.base);
-    return base ? { ...a, ...base } : { ...AREA_NUOVA, ...a };
+    return base ? { ...a, ...base, ...(a.nomeMio ? { nome: a.nomeMio } : {}) } : { ...AREA_NUOVA, ...a };
   });
   d.scadenze.forEach(s => {
     if (s.veicolo && !s.rif) s.rif = s.veicolo;
@@ -176,6 +176,69 @@ function titoloScadenza(s) {
   if (s.rif) t += ' (' + s.rif + ')';
   return t;
 }
+// ---------- Menu a ruota (come la sveglia dell'iPhone) ----------
+const ALTEZZA_VOCE = 40;
+// colonne: [{ voci: [testo...], indice }] -> Promise con gli indici scelti (o null se annullato)
+function apriRuota(titolo, colonne) {
+  return new Promise(fine => {
+    const sfondo = document.createElement('div'); sfondo.className = 'ruota-sfondo';
+    sfondo.innerHTML = `<div class="ruota-box">
+      <div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>${esc(titolo)}</b><button type="button" class="ruota-ok">Fatto</button></div>
+      <div class="ruota-colonne"><div class="ruota-lente"></div>${colonne.map(c => `<div class="ruota">${c.voci.map(v => `<div class="ruota-voce">${esc(v)}</div>`).join('')}</div>`).join('')}</div></div>`;
+    document.body.appendChild(sfondo);
+    const ruote = [...sfondo.querySelectorAll('.ruota')];
+    ruote.forEach((r, i) => {
+      r.scrollTop = colonne[i].indice * ALTEZZA_VOCE;
+      r.querySelectorAll('.ruota-voce').forEach((v, k) => v.onclick = () => r.scrollTo({ top: k * ALTEZZA_VOCE, behavior: 'smooth' }));
+    });
+    const chiudi = val => { sfondo.remove(); fine(val); };
+    sfondo.querySelector('.ruota-annulla').onclick = () => chiudi(null);
+    sfondo.onclick = e => { if (e.target === sfondo) chiudi(null); };
+    sfondo.querySelector('.ruota-ok').onclick = () => chiudi(ruote.map((r, i) =>
+      Math.max(0, Math.min(colonne[i].voci.length - 1, Math.round(r.scrollTop / ALTEZZA_VOCE)))));
+  });
+}
+const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
+// Campo data: un tasto che apre le ruote giorno / mese / anno. Il valore sta in un campo nascosto con lo stesso id.
+const campoData = (id, valore) => `<input type="hidden" id="${id}" value="${esc(valore || '')}">
+  <button type="button" class="campo-data" data-per="${id}">${valore ? dataBella(valore) : 'Scegli la data'}</button>`;
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.campo-data'); if (!b) return;
+  const inp = document.getElementById(b.dataset.per);
+  const d = inp.value ? daTesto(inp.value) : new Date();
+  const primoAnno = Math.min(2000, d.getFullYear()); const anni = [];
+  for (let y = primoAnno; y <= new Date().getFullYear() + 30; y++) anni.push(String(y));
+  const giorni = Array.from({ length: 31 }, (_, i) => String(i + 1));
+  const r = await apriRuota('Scegli la data', [
+    { voci: giorni, indice: d.getDate() - 1 }, { voci: MESI, indice: d.getMonth() }, { voci: anni, indice: anni.indexOf(String(d.getFullYear())) }]);
+  if (!r) return;
+  const anno = Number(anni[r[2]]); const mese = r[1];
+  const giorno = Math.min(r[0] + 1, new Date(anno, mese + 1, 0).getDate());
+  inp.value = aTesto(new Date(anno, mese, giorno));
+  b.textContent = dataBella(inp.value);
+});
+// Avvisi: elenco di "pastiglie" + tasto che apre la ruota per aggiungerne uno.
+const campoAvvisi = lista => `<div class="avvisi-scelti" id="avvisi-box" data-valori="${[...lista].sort((a, b) => b - a).join(',')}"></div>`;
+const leggiAvvisi = () => ($('#avvisi-box').dataset.valori || '').split(',').filter(x => x !== '').map(Number);
+function attivaAvvisi(quandoCambia) {
+  const box = $('#avvisi-box');
+  const disegna = () => {
+    const v = leggiAvvisi();
+    box.innerHTML = v.map(g => `<span class="pastiglia">🔔 ${testoAvviso(g)}<button type="button" data-via="${g}" aria-label="Togli">✕</button></span>`).join('') +
+      (v.length < AVVISI_POSSIBILI.length ? '<button type="button" class="mini aggiungi-avviso">➕ Aggiungi avviso</button>' : '') +
+      (v.length ? '' : '<p class="nota" style="margin:4px 0">Nessun avviso</p>');
+    box.querySelectorAll('[data-via]').forEach(x => x.onclick = () => imposta(v.filter(g => g !== Number(x.dataset.via))));
+    const agg = box.querySelector('.aggiungi-avviso');
+    if (agg) agg.onclick = async () => {
+      const liberi = AVVISI_POSSIBILI.filter(g => !v.includes(g));
+      const r = await apriRuota('Avvisami', [{ voci: liberi.map(testoAvviso), indice: 0 }]);
+      if (r) imposta([...v, liberi[r[0]]]);
+    };
+  };
+  const imposta = nuovi => { box.dataset.valori = [...nuovi].sort((a, b) => b - a).join(','); disegna(); if (quandoCambia) quandoCambia(leggiAvvisi()); };
+  disegna();
+}
+
 function toast(msg) {
   const el = document.getElementById('avviso-rapido');
   el.textContent = msg; el.hidden = false;
@@ -334,6 +397,13 @@ function stampaFoto(foto, nome) {
     PLUGIN.Impostazioni.stampa({ html, nome }).catch(() => toast('Non riesco ad aprire la stampa'));
     return;
   }
+  // iPhone: l'app sulla home non può aprire la stampa da sola. Metto le foto su un foglio A4
+  // e apro il menu Condividi, dove c'è "Stampa".
+  if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.jpg', { type: 'image/jpeg' })] })) {
+    foglioA4(foto).then(blob => navigator.share({ files: [new File([blob], nome + '-stampa.jpg', { type: 'image/jpeg' })], title: nome.replace(/-/g, ' ') }))
+      .catch(e => { if (e.name !== 'AbortError') toast('Non riesco a preparare la stampa'); });
+    return;
+  }
   let box = document.getElementById('area-stampa');
   if (!box) { box = document.createElement('div'); box.id = 'area-stampa'; document.body.appendChild(box); }
   box.innerHTML = dentro;
@@ -342,6 +412,19 @@ function stampaFoto(foto, nome) {
     document.body.classList.add('stampa');
     setTimeout(() => window.print(), 50);
   });
+}
+// Foglio A4 (150 dpi) con le foto alla misura vera di un documento (8,6 cm di larghezza), una sotto l'altra.
+async function foglioA4(foto) {
+  const mm = 1240 / 210; const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+  let y = 15 * mm;
+  for (const f of foto) {
+    const img = new Image(); img.src = f.src; await img.decode();
+    let w = 86 * mm; let h = w * img.height / img.width;
+    if (h > 120 * mm) { h = 120 * mm; w = h * img.width / img.height; }
+    x.drawImage(img, (c.width - w) / 2, y, w, h); y += h + 10 * mm;
+  }
+  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
 }
 window.addEventListener('afterprint', () => document.body.classList.remove('stampa'));
 
@@ -651,7 +734,14 @@ function schermataArea(id) {
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}
     ${a.colori ? `<div class="scheda" style="margin-top:18px"><h2>Colore della scheda in home</h2>
       <div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === (a.colore || '#d64545') ? 'scelto' : ''}" data-colore-area="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div></div>` : ''}
+    <button class="btn secondario" id="rinomina-area">✏️ Rinomina scheda</button>
     ${!a.base ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
+  $('#rinomina-area').onclick = () => {
+    const nuovo = prompt('Nuovo nome della scheda', a.nome); if (nuovo === null) return;
+    const n = nuovo.trim().toUpperCase(); if (!n) return toast('Scrivi un nome');
+    a.nome = n; if (a.base) a.nomeMio = n;
+    salva(); toast('Nome cambiato'); schermataArea(id);
+  };
   document.querySelectorAll('[data-colore-area]').forEach(b => b.onclick = () => {
     a.colore = b.dataset.coloreArea; salva(); toast('Colore cambiato'); schermataArea(id);
   });
@@ -751,7 +841,7 @@ function schermataTagliando(autoId, tagliandoId) {
       <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545', '', au.forma)}<div><div class="nome">${esc(nomeAuto(au))}</div>
         ${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
       <label for="t-data">Data del tagliando</label>
-      <input id="t-data" type="date" value="${esc(t.data)}" required>
+      ${campoData('t-data', t.data)}
       <label for="t-km">Km <span class="nota">(facoltativi)</span></label>
       <input id="t-km" inputmode="numeric" pattern="[0-9.]*" value="${esc(kmBelli(t.km))}" placeholder="es. 85.000">
       <label>Cosa è stato cambiato</label>
@@ -881,7 +971,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       <div class="campo-copia"><input id="numdoc" value="${esc(s.numDoc || '')}" placeholder="es. CA12345AB" autocapitalize="characters">
         <button type="button" class="btn-copia" id="copia-numdoc" aria-label="Copia numero documento">${SVG_COPIA}</button></div>` : ''}
       <label for="data">Data di scadenza</label>
-      <input id="data" type="date" value="${esc(s.data)}" required>
+      ${campoData('data', s.data)}
       <label for="ripeti">Si ripete</label>
       <select id="ripeti">${[...RIPETIZIONI, ...(Number(s.ripeti) === 120 ? [[120, 'Ogni 10 anni']] : [])].map(([m, t]) => `<option value="${m}" ${m === Number(s.ripeti) ? 'selected' : ''}>${t}</option>`).join('')}</select>
       ${a.importo ? `<label for="importo">Importo € <span class="nota">(facoltativo)</span></label>
@@ -900,8 +990,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
         <button type="button" class="btn secondario" id="foto-stampa">🖨️ Stampa</button>
       </div>` : ''}
       <label>Avvisami</label>
-      <div class="spunte">${AVVISI_POSSIBILI.map(g => `<label><input type="checkbox" name="avviso" value="${g}"
-        ${s.avvisi.includes(g) ? 'checked' : ''}> ${testoAvviso(g)}</label>`).join('')}</div>
+      ${campoAvvisi(s.avvisi)}
       <label for="note">Note <span class="nota">(facoltative)</span></label>
       <textarea id="note">${esc(s.note)}</textarea>
       <button class="btn" type="submit">💾 Salva</button>
@@ -913,6 +1002,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       <button class="btn verde" id="fatto">✓ Fatto / pagato</button>
       <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
 
+  attivaAvvisi();
   if ($('#copia-numdoc')) $('#copia-numdoc').onclick = () => {
     const v = $('#numdoc').value.trim(); if (v) copia(v); else toast('Il numero è vuoto');
   };
@@ -966,7 +1056,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
       rif: auto ? '' : leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
       ripeti: Number($('#ripeti').value), importo: a.importo ? $('#importo').value.trim() : '', note: $('#note').value.trim(),
-      avvisi: [...document.querySelectorAll('[name=avviso]:checked')].map(c => Number(c.value)),
+      avvisi: leggiAvvisi(),
     };
     if (!n.data) return toast('Inserisci la data di scadenza');
     if (a.rifObbligatorio && !n.rif) return toast('Inserisci il ' + a.rif.toLowerCase());
@@ -1060,8 +1150,7 @@ function schermataImpostazioni() {
   $('#contenuto').innerHTML = `
     <div class="scheda"><h2>Avvisi predefiniti</h2>
       <p class="nota">Valgono per le nuove scadenze. Puoi cambiarli per ognuna.</p>
-      <div class="spunte">${AVVISI_POSSIBILI.map(g => `<label><input type="checkbox" name="avviso" value="${g}"
-        ${imp.avvisi.includes(g) ? 'checked' : ''}> ${testoAvviso(g)}</label>`).join('')}</div>
+      ${campoAvvisi(imp.avvisi)}
       <label for="ora">Ora dell'avviso</label>
       <input id="ora" type="time" value="${esc(imp.ora)}">
     </div>
@@ -1097,9 +1186,7 @@ function schermataImpostazioni() {
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
     <p class="nota" style="text-align:center">Le mie Scadenze · versione ${VERSIONE} · by Ale<br>I dati restano solo su questo telefono.</p>`;
-  document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
-    imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
-  });
+  attivaAvvisi(v => { imp.avvisi = v; salva(); toast('Avvisi salvati'); });
   $('#apri-scadute').onclick = () => vai('#/scadute');
   $('#mio-nome').onchange = e => { imp.nome = e.target.value.trim(); salva(); toast('Nome salvato'); };
   $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };

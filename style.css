@@ -219,3 +219,25 @@ form .testata-auto { margin: 4px 0 6px; }
   #area-stampa .pagina-foto { margin: 0 auto 10mm; text-align: center; page-break-inside: avoid; }
   #area-stampa img { width: 86mm; max-width: 100%; height: auto; }
 }
+
+/* Data e avvisi con il menu a ruota */
+.campo-data {
+  display: block; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--bordo); border-radius: 10px;
+  background: var(--carta); font: inherit; font-size: 17px; color: inherit; cursor: pointer;
+}
+.campo-data::after { content: '📅'; float: right; }
+.avvisi-scelti { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pastiglia { display: inline-flex; align-items: center; gap: 6px; background: #e6ecf3; color: var(--blu); border-radius: 20px; padding: 6px 6px 6px 12px; font-size: 15px; font-weight: 600; }
+.pastiglia button { border: 0; background: #fff; color: var(--rosso); border-radius: 50%; width: 26px; height: 26px; font-size: 13px; cursor: pointer; }
+.avvisi-scelti .aggiungi-avviso { display: inline-block; padding: 8px 12px; }
+.ruota-sfondo { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 50; display: flex; align-items: flex-end; }
+.ruota-box { background: var(--carta); width: 100%; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
+.ruota-testa { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--bordo); }
+.ruota-testa button { border: 0; background: none; color: var(--blu); font: inherit; font-size: 17px; cursor: pointer; padding: 6px; }
+.ruota-ok { font-weight: 700 !important; }
+.ruota-colonne { position: relative; display: flex; height: 200px; overflow: hidden; }
+.ruota-lente { position: absolute; left: 10px; right: 10px; top: 80px; height: 40px; background: rgba(31,78,121,.09); border-radius: 10px; pointer-events: none; }
+.ruota { flex: 1; overflow-y: scroll; scroll-snap-type: y mandatory; padding: 80px 0; scrollbar-width: none;
+  -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
+.ruota::-webkit-scrollbar { display: none; }
+.ruota-voce { height: 40px; line-height: 40px; text-align: center; font-size: 20px; scroll-snap-align: center; cursor: pointer; }
