@@ -6,7 +6,12 @@ import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
 import android.os.PowerManager;
+import android.print.PrintAttributes;
+import android.print.PrintDocumentAdapter;
+import android.print.PrintManager;
 import android.provider.Settings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.Plugin;
@@ -74,5 +79,38 @@ public class ImpostazioniPlugin extends Plugin {
         apri(call,
             new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + pacchetto())),
             new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+    }
+
+    // Tiene viva la pagina da stampare finché la stampa non è partita.
+    private WebView paginaStampa;
+
+    /** Apre la schermata di stampa di Android con le foto del documento (fronte e/o retro). */
+    @PluginMethod
+    public void stampa(PluginCall call) {
+        String html = call.getString("html", "");
+        String nome = call.getString("nome", "Documento");
+        getActivity().runOnUiThread(() -> {
+            try {
+                WebView w = new WebView(getActivity());
+                paginaStampa = w;
+                w.setWebViewClient(new WebViewClient() {
+                    @Override
+                    public void onPageFinished(WebView view, String url) {
+                        try {
+                            PrintManager pm = (PrintManager) getActivity().getSystemService(Context.PRINT_SERVICE);
+                            PrintDocumentAdapter adapter = view.createPrintDocumentAdapter(nome);
+                            pm.print(nome, adapter, new PrintAttributes.Builder()
+                                .setMediaSize(PrintAttributes.MediaSize.ISO_A4).build());
+                            call.resolve();
+                        } catch (Exception e) {
+                            call.reject("Stampa non riuscita");
+                        }
+                    }
+                });
+                w.loadDataWithBaseURL(null, html, "text/html", "utf-8", null);
+            } catch (Exception e) {
+                call.reject("Stampa non riuscita");
+            }
+        });
     }
 }

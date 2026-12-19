@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.12';
+const VERSIONE = '1.13';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -132,6 +132,9 @@ function salva() {
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
+// Scadenze passate che non si ripetono: spariscono dall'app e finiscono nell'archivio "Scadute".
+const archiviata = s => !s.ripeti && giorniMancanti(s.data) < 0;
+const attive = () => dati.scadenze.filter(s => !archiviata(s));
 
 // ---------- Date ----------
 function oggi() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -295,6 +298,53 @@ function comprimiFoto(file) {
     img.src = url;
   });
 }
+// Manda le foto scelte (fronte/retro) col menu Condividi: lì si sceglie Mail o Gmail.
+async function condividiFoto(foto, nome) {
+  try {
+    if (NATIVO) {
+      const files = [];
+      for (const f of foto) {
+        const { uri } = await PLUGIN.Filesystem.writeFile({ path: `${nome}-${f.lato}.jpg`, data: f.src.split(',')[1], directory: 'CACHE' });
+        files.push(uri);
+      }
+      await PLUGIN.Share.share({ title: nome.replace(/-/g, ' '), dialogTitle: 'Invia con…', files });
+      return;
+    }
+    const files = await Promise.all(foto.map(async f => {
+      const blob = await (await fetch(f.src)).blob();
+      return new File([blob], `${nome}-${f.lato}.jpg`, { type: 'image/jpeg' });
+    }));
+    if (!navigator.canShare || !navigator.canShare({ files })) return toast('Questo telefono non permette di inviare le foto da qui');
+    await navigator.share({ files, title: nome.replace(/-/g, ' ') });
+  } catch (e) {
+    if (e.name === 'AbortError' || /cancel/i.test(e.message || '')) return;
+    toast('Non riesco a inviare le foto');
+  }
+}
+// Stampa le foto scelte sullo stesso foglio, una sotto l'altra.
+function stampaFoto(foto, nome) {
+  const dentro = foto.map(f => `<div class="pagina-foto"><img src="${f.src}" alt="${f.lato}"></div>`).join('');
+  if (NATIVO) {
+    if (!PLUGIN.Impostazioni || !PLUGIN.Impostazioni.stampa) return toast('Stampa non disponibile: aggiorna l\'app');
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+      @page { margin: 12mm; } body { margin: 0; }
+      .pagina-foto { margin: 0 auto 10mm; text-align: center; }
+      .pagina-foto img { width: 86mm; max-width: 100%; height: auto; }
+      </style></head><body>${dentro}</body></html>`;
+    PLUGIN.Impostazioni.stampa({ html, nome }).catch(() => toast('Non riesco ad aprire la stampa'));
+    return;
+  }
+  let box = document.getElementById('area-stampa');
+  if (!box) { box = document.createElement('div'); box.id = 'area-stampa'; document.body.appendChild(box); }
+  box.innerHTML = dentro;
+  const imgs = [...box.querySelectorAll('img')];
+  Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => {
+    document.body.classList.add('stampa');
+    setTimeout(() => window.print(), 50);
+  });
+}
+window.addEventListener('afterprint', () => document.body.classList.remove('stampa'));
+
 function mostraFotoGrande(src) {
   const v = document.getElementById('visore');
   v.querySelector('img').src = src; v.hidden = false;
@@ -401,23 +451,24 @@ function intestazione(titolo, indietro) {
 let modoSposta = false;
 function schermataHome() {
   intestazione('Le mie Scadenze', null);
-  const urgenti = dati.scadenze.filter(s => giorniMancanti(s.data) <= 7).length;
-  const vicine = dati.scadenze.filter(s => { const g = giorniMancanti(s.data); return g > 7 && g <= 30; }).length;
+  const att = attive();
+  const urgenti = att.filter(s => giorniMancanti(s.data) <= 7).length;
+  const vicine = att.filter(s => { const g = giorniMancanti(s.data); return g > 7 && g <= 30; }).length;
   let riep;
-  if (!dati.scadenze.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
+  if (!att.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
   else if (urgenti) riep = `⚠️ <b>${urgenti}</b> ${urgenti === 1 ? 'scadenza' : 'scadenze'} entro 7 giorni o già ${urgenti === 1 ? 'scaduta' : 'scadute'}.`;
   else if (vicine) riep = `🟡 <b>${vicine}</b> ${vicine === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
 
   const riquadri = dati.aree.map((a, i) => {
-    const sue = dati.scadenze.filter(s => s.areaId === a.id);
+    const sue = att.filter(s => s.areaId === a.id);
     const urg = sue.filter(s => giorniMancanti(s.data) <= 7).length;
     const conta = !sue.length ? 'vuota' : urg ? `${urg} urgenti` : `${sue.length} ${sue.length === 1 ? 'scadenza' : 'scadenze'}`;
     return `<div class="area ${modoSposta ? 'tremola' : ''}" data-area="${esc(a.id)}" role="button" tabindex="0" style="animation-delay:-${(i % 3) * 0.09}s"><span class="ico">${iconaArea(a)}</span>
       <span class="nome">${esc(a.nome)}</span><span class="conta ${urg ? 'urgente' : ''}">${conta}</span></div>`;
   }).join('');
 
-  const prossime = [...dati.scadenze].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5);
+  const prossime = [...att].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5);
   $('#contenuto').innerHTML = `
     <div class="riepilogo ${urgenti ? 'attenzione' : ''}" id="riepilogo" ${urgenti || vicine ? 'role="button" style="cursor:pointer"' : ''}>${riep}${urgenti || vicine ? ' <span class="nota">Tocca per aprirla ›</span>' : ''}</div>
     ${modoSposta ? '<p class="nota" style="text-align:center;margin:0 0 10px">Trascina le schede per cambiare l\'ordine</p>' : ''}
@@ -430,7 +481,7 @@ function schermataHome() {
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   if ($('#nuova-area')) $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (urgenti || vicine) $('#riepilogo').onclick = () => {
-    const prima = [...dati.scadenze].filter(x => giorniMancanti(x.data) <= 30).sort((x, y) => x.data.localeCompare(y.data))[0];
+    const prima = [...attive()].filter(x => giorniMancanti(x.data) <= 30).sort((x, y) => x.data.localeCompare(y.data))[0];
     if (prima) vai('#/modifica/' + prima.id);
   };
   if ($('#btn-fatto')) $('#btn-fatto').onclick = () => { modoSposta = false; schermataHome(); };
@@ -566,7 +617,7 @@ function attivaScorrimento(v) {
 function schermataArea(id) {
   const a = trovaArea(id); if (!a) return vai('#/');
   intestazione(a.colori ? a.nome : a.icona + ' ' + a.nome, '#/');
-  const sue = dati.scadenze.filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
+  const sue = attive().filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
   let elenco;
   if (a.colori) {
     // AUTO: un riquadro per ogni auto + "Nuova auto"
@@ -612,7 +663,7 @@ function schermataArea(id) {
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
     const msg = sue.length ? `Eliminare la scheda "${a.nome}" e le sue ${sue.length} scadenze?` : `Eliminare la scheda "${a.nome}"?`;
     if (!confirm(msg)) return;
-    sue.forEach(x => cancellaFotoDi(x.id));
+    dati.scadenze.filter(s => s.areaId === id).forEach(x => cancellaFotoDi(x.id));
     dati.aree = dati.aree.filter(x => x.id !== id);
     dati.scadenze = dati.scadenze.filter(s => s.areaId !== id);
     salva(); toast('Scheda eliminata'); vai('#/');
@@ -622,7 +673,7 @@ function schermataArea(id) {
 function schermataAuto(autoId) {
   const au = trovaAuto(autoId); if (!au) return vai('#/area/auto');
   intestazione(nomeAuto(au), '#/area/auto');
-  const sue = dati.scadenze.filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
+  const sue = attive().filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
     <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545', '', au.forma)}
       <div><div class="nome">${esc(nomeAuto(au))}</div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
@@ -842,7 +893,12 @@ function schermataModulo(areaId, scadenzaId, autoId) {
           <label class="mini">Scatta<input type="file" accept="image/*" capture="environment" hidden data-carica="${l}"></label>
           <label class="mini">Galleria<input type="file" accept="image/*" hidden data-carica="${l}"></label>
           <button type="button" class="mini rosso-t" data-togli="${l}" hidden>Elimina</button>
-        </div></div>`).join('')}</div>` : ''}
+        </div>
+        <label class="spunta-foto" id="spunta-${l}" hidden><input type="checkbox" data-scegli="${l}" checked> Seleziona</label></div>`).join('')}</div>
+      <div class="foto-azioni" id="foto-azioni" hidden>
+        <button type="button" class="btn secondario" id="foto-email">✉️ Invia via e-mail</button>
+        <button type="button" class="btn secondario" id="foto-stampa">🖨️ Stampa</button>
+      </div>` : ''}
       <label>Avvisami</label>
       <div class="spunte">${AVVISI_POSSIBILI.map(g => `<label><input type="checkbox" name="avviso" value="${g}"
         ${s.avvisi.includes(g) ? 'checked' : ''}> ${testoAvviso(g)}</label>`).join('')}</div>
@@ -869,8 +925,12 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     if (sel && sel.value !== '__nuovo') return sel.value;
     return $('#rif').value.trim();
   };
+  const fotoAttuali = {}; // lato -> foto che si vede adesso
   const mostraAnteprima = (lato, src) => {
     const box = $('#anteprima-' + lato); if (!box) return;
+    if (src) fotoAttuali[lato] = src; else delete fotoAttuali[lato];
+    $('#spunta-' + lato).hidden = !src;
+    $('#foto-azioni').hidden = !Object.keys(fotoAttuali).length;
     box.innerHTML = src ? `<img src="${src}" alt="">` : `<span>📷<br>${lato === 'fronte' ? 'Fronte' : 'Retro'}</span>`;
     box.onclick = src ? () => mostraFotoGrande(src) : null;
     $(`[data-togli="${lato}"]`).hidden = !src;
@@ -886,6 +946,17 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       if (!confirm('Eliminare questa foto?')) return;
       fotoNuove[b.dataset.togli] = null; mostraAnteprima(b.dataset.togli, null);
     });
+    const scelte = () => LATI.filter(([l]) => fotoAttuali[l] && $(`[data-scegli="${l}"]`).checked)
+      .map(([l, t]) => ({ lato: t, src: fotoAttuali[l] }));
+    const nomeDoc = () => pulisciNome([(tipi ? $('#tipo').value : ''), $('#nome').value, leggiRif()].filter(x => x && x !== 'Altro').join(' ') || 'Documento');
+    $('#foto-email').onclick = () => {
+      const f = scelte(); if (!f.length) return toast('Seleziona almeno una foto');
+      condividiFoto(f, nomeDoc());
+    };
+    $('#foto-stampa').onclick = () => {
+      const f = scelte(); if (!f.length) return toast('Seleziona almeno una foto');
+      stampaFoto(f, nomeDoc());
+    };
   }
 
   $('#modulo').onsubmit = async e => {
@@ -966,6 +1037,23 @@ function schermataNuovaArea() {
   };
 }
 
+function schermataScadute() {
+  intestazione('🗂️ Scadute', '#/impostazioni');
+  const lista = dati.scadenze.filter(archiviata).sort((x, y) => y.data.localeCompare(x.data));
+  $('#contenuto').innerHTML = lista.length ? `
+    <p class="nota">Scadenze già passate che non si ripetono. Tocca per aprirla (se cambi la data torna tra le scadenze), scorri a sinistra per eliminarla.</p>
+    <ul class="lista">${lista.map(voceLista).join('')}</ul>
+    <button class="btn pericolo" id="svuota-scadute">Elimina tutte le scadute</button>`
+    : '<div class="vuoto">Nessuna scadenza scaduta.</div>';
+  collegaVoci();
+  if ($('#svuota-scadute')) $('#svuota-scadute').onclick = () => {
+    if (!confirm(`Eliminare per sempre ${lista.length} ${lista.length === 1 ? 'scadenza scaduta' : 'scadenze scadute'} (foto comprese)?`)) return;
+    lista.forEach(x => cancellaFotoDi(x.id));
+    dati.scadenze = dati.scadenze.filter(x => !archiviata(x));
+    salva(); toast('Scadute eliminate'); schermataScadute();
+  };
+}
+
 function schermataImpostazioni() {
   intestazione('Impostazioni', '#/');
   const imp = dati.impostazioni;
@@ -998,6 +1086,10 @@ function schermataImpostazioni() {
       <p class="nota">Mette tutte le scadenze nel calendario del telefono, con i loro avvisi.</p>
       <button class="btn secondario" id="cal-tutte">📅 Aggiungi al Calendario</button>
     </div>`}
+    <div class="scheda"><h2>🗂️ Scadute</h2>
+      <p class="nota">Le scadenze già passate che non si ripetono spariscono dall'app e finiscono qui.</p>
+      <button class="btn secondario" id="apri-scadute">Vedi le scadute (${dati.scadenze.filter(archiviata).length})</button>
+    </div>
     <div class="scheda"><h2>Backup</h2>
       <p class="nota">Salva un file con tutte le scadenze e le foto (es. su iCloud o Google Drive). Ti serve se cambi telefono.</p>
       <button class="btn secondario" id="esporta">⬇️ Salva backup</button>
@@ -1008,6 +1100,7 @@ function schermataImpostazioni() {
   document.querySelectorAll('[name=avviso]').forEach(c => c.onchange = () => {
     imp.avvisi = [...document.querySelectorAll('[name=avviso]:checked')].map(x => Number(x.value)); salva();
   });
+  $('#apri-scadute').onclick = () => vai('#/scadute');
   $('#mio-nome').onchange = e => { imp.nome = e.target.value.trim(); salva(); toast('Nome salvato'); };
   $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };
   $('#pin-cambia').onclick = async () => {
@@ -1037,7 +1130,7 @@ function schermataImpostazioni() {
   if ($('#prova-subito')) $('#prova-subito').onclick = () => prova(0);
   if ($('#prova-notifica')) $('#prova-notifica').onclick = () => prova(5);
   if ($('#diagnosi')) diagnosi();
-  if ($('#cal-tutte')) $('#cal-tutte').onclick = () => aggiungiACalendario(dati.scadenze, 'Tutte-le-scadenze');
+  if ($('#cal-tutte')) $('#cal-tutte').onclick = () => aggiungiACalendario(attive(), 'Tutte-le-scadenze');
   $('#esporta').onclick = async () => {
     const copia = JSON.parse(JSON.stringify(dati)); delete copia.impostazioni.pin;
     try { copia.foto = await fotoTutte(); } catch { copia.foto = {}; }
@@ -1124,6 +1217,7 @@ function mostra() {
   else if (pagina === 'modifica') schermataModulo(null, id);
   else if (pagina === 'nuova-area') schermataNuovaArea();
   else if (pagina === 'impostazioni') schermataImpostazioni();
+  else if (pagina === 'scadute') schermataScadute();
   else schermataHome();
 }
 $('#btn-impostazioni').onclick = () => vai('#/impostazioni');
