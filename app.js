@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.14';
+const VERSIONE = '1.15';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -361,7 +361,7 @@ function comprimiFoto(file) {
     img.src = url;
   });
 }
-// Manda le foto scelte (fronte/retro) col menu Condividi: lì si sceglie Mail o Gmail.
+// Condivide le foto scelte (fronte/retro): nel menu del telefono si sceglie Mail, WhatsApp, Stampa…
 async function condividiFoto(foto, nome) {
   try {
     if (NATIVO) {
@@ -370,7 +370,7 @@ async function condividiFoto(foto, nome) {
         const { uri } = await PLUGIN.Filesystem.writeFile({ path: `${nome}-${f.lato}.jpg`, data: f.src.split(',')[1], directory: 'CACHE' });
         files.push(uri);
       }
-      await PLUGIN.Share.share({ title: nome.replace(/-/g, ' '), dialogTitle: 'Invia con…', files });
+      await PLUGIN.Share.share({ title: nome.replace(/-/g, ' '), dialogTitle: 'Condividi con…', files });
       return;
     }
     const files = await Promise.all(foto.map(async f => {
@@ -384,50 +384,6 @@ async function condividiFoto(foto, nome) {
     toast('Non riesco a inviare le foto');
   }
 }
-// Stampa le foto scelte sullo stesso foglio, una sotto l'altra.
-function stampaFoto(foto, nome) {
-  const dentro = foto.map(f => `<div class="pagina-foto"><img src="${f.src}" alt="${f.lato}"></div>`).join('');
-  if (NATIVO) {
-    if (!PLUGIN.Impostazioni || !PLUGIN.Impostazioni.stampa) return toast('Stampa non disponibile: aggiorna l\'app');
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-      @page { margin: 12mm; } body { margin: 0; }
-      .pagina-foto { margin: 0 auto 10mm; text-align: center; }
-      .pagina-foto img { width: 86mm; max-width: 100%; height: auto; }
-      </style></head><body>${dentro}</body></html>`;
-    PLUGIN.Impostazioni.stampa({ html, nome }).catch(() => toast('Non riesco ad aprire la stampa'));
-    return;
-  }
-  // iPhone: l'app sulla home non può aprire la stampa da sola. Metto le foto su un foglio A4
-  // e apro il menu Condividi, dove c'è "Stampa".
-  if (navigator.canShare && navigator.canShare({ files: [new File([''], 'x.jpg', { type: 'image/jpeg' })] })) {
-    foglioA4(foto).then(blob => navigator.share({ files: [new File([blob], nome + '-stampa.jpg', { type: 'image/jpeg' })], title: nome.replace(/-/g, ' ') }))
-      .catch(e => { if (e.name !== 'AbortError') toast('Non riesco a preparare la stampa'); });
-    return;
-  }
-  let box = document.getElementById('area-stampa');
-  if (!box) { box = document.createElement('div'); box.id = 'area-stampa'; document.body.appendChild(box); }
-  box.innerHTML = dentro;
-  const imgs = [...box.querySelectorAll('img')];
-  Promise.all(imgs.map(i => i.complete ? 0 : new Promise(r => { i.onload = i.onerror = r; }))).then(() => {
-    document.body.classList.add('stampa');
-    setTimeout(() => window.print(), 50);
-  });
-}
-// Foglio A4 (150 dpi) con le foto alla misura vera di un documento (8,6 cm di larghezza), una sotto l'altra.
-async function foglioA4(foto) {
-  const mm = 1240 / 210; const c = document.createElement('canvas'); c.width = 1240; c.height = 1754;
-  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
-  let y = 15 * mm;
-  for (const f of foto) {
-    const img = new Image(); img.src = f.src; await img.decode();
-    let w = 86 * mm; let h = w * img.height / img.width;
-    if (h > 120 * mm) { h = 120 * mm; w = h * img.width / img.height; }
-    x.drawImage(img, (c.width - w) / 2, y, w, h); y += h + 10 * mm;
-  }
-  return new Promise(ok => c.toBlob(ok, 'image/jpeg', 0.9));
-}
-window.addEventListener('afterprint', () => document.body.classList.remove('stampa'));
-
 function mostraFotoGrande(src) {
   const v = document.getElementById('visore');
   v.querySelector('img').src = src; v.hidden = false;
@@ -986,8 +942,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
         </div>
         <label class="spunta-foto" id="spunta-${l}" hidden><input type="checkbox" data-scegli="${l}" checked> Seleziona</label></div>`).join('')}</div>
       <div class="foto-azioni" id="foto-azioni" hidden>
-        <button type="button" class="btn secondario" id="foto-email">✉️ Invia via e-mail</button>
-        <button type="button" class="btn secondario" id="foto-stampa">🖨️ Stampa</button>
+        <button type="button" class="btn secondario" id="foto-condividi">📤 Condividi</button>
       </div>` : ''}
       <label>Avvisami</label>
       ${campoAvvisi(s.avvisi)}
@@ -1039,13 +994,9 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     const scelte = () => LATI.filter(([l]) => fotoAttuali[l] && $(`[data-scegli="${l}"]`).checked)
       .map(([l, t]) => ({ lato: t, src: fotoAttuali[l] }));
     const nomeDoc = () => pulisciNome([(tipi ? $('#tipo').value : ''), $('#nome').value, leggiRif()].filter(x => x && x !== 'Altro').join(' ') || 'Documento');
-    $('#foto-email').onclick = () => {
+    $('#foto-condividi').onclick = () => {
       const f = scelte(); if (!f.length) return toast('Seleziona almeno una foto');
       condividiFoto(f, nomeDoc());
-    };
-    $('#foto-stampa').onclick = () => {
-      const f = scelte(); if (!f.length) return toast('Seleziona almeno una foto');
-      stampaFoto(f, nomeDoc());
     };
   }
 

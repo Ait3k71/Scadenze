@@ -204,21 +204,12 @@ form .testata-auto { margin: 4px 0 6px; }
 
 .versione-home { text-align: center; font-size: 12px; color: var(--grigio); margin: 26px 0 6px; opacity: .8; }
 
-/* Foto documento: selezione, invio via e-mail e stampa */
+/* Foto documento: selezione e Condividi */
 .spunta-foto { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 6px; font-size: 14px; font-weight: 600; }
 .spunta-foto[hidden], .foto-azioni[hidden] { display: none; }
 .spunta-foto input { width: 20px; height: 20px; margin: 0; }
-.foto-azioni { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.foto-azioni { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
 .foto-azioni .btn { margin: 0; font-size: 15px; padding-left: 6px; padding-right: 6px; }
-#area-stampa { display: none; }
-@media print {
-  body.stampa > *:not(#area-stampa) { display: none !important; }
-  body.stampa #area-stampa { display: block; }
-  body.stampa { background: #fff; padding: 0; margin: 0; }
-  @page { margin: 12mm; }
-  #area-stampa .pagina-foto { margin: 0 auto 10mm; text-align: center; page-break-inside: avoid; }
-  #area-stampa img { width: 86mm; max-width: 100%; height: auto; }
-}
 
 /* Data e avvisi con il menu a ruota */
 .campo-data {
