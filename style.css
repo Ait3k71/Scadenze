@@ -217,10 +217,12 @@ form .testata-auto { margin: 4px 0 6px; }
   background: var(--carta); font: inherit; font-size: 17px; color: inherit; cursor: pointer;
 }
 .campo-data::after { content: '📅'; float: right; }
-.avvisi-scelti { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-.pastiglia { display: inline-flex; align-items: center; gap: 6px; background: #e6ecf3; color: var(--blu); border-radius: 20px; padding: 6px 6px 6px 12px; font-size: 15px; font-weight: 600; }
-.pastiglia button { border: 0; background: #fff; color: var(--rosso); border-radius: 50%; width: 26px; height: 26px; font-size: 13px; cursor: pointer; }
-.avvisi-scelti .aggiungi-avviso { display: inline-block; padding: 8px 12px; }
+.avvisi-scelti { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.avviso-scelta { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 22px;
+  background: var(--carta); font: inherit; font-size: 15px; color: #8a929c; text-align: left; cursor: pointer; }
+.avviso-scelta.si { color: #111; font-weight: 600; }
+.pallino-scelta { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #d5d9df; transition: background .15s; }
+.avviso-scelta.si .pallino-scelta { background: #111; }
 .ruota-sfondo { position: fixed; inset: 0; background: rgba(0,0,0,.4); z-index: 50; display: flex; align-items: flex-end; }
 .ruota-box { background: var(--carta); width: 100%; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
 .ruota-testa { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--bordo); }

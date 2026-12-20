@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.15';
+const VERSIONE = '1.16';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -217,23 +217,19 @@ document.addEventListener('click', async e => {
   inp.value = aTesto(new Date(anno, mese, giorno));
   b.textContent = dataBella(inp.value);
 });
-// Avvisi: elenco di "pastiglie" + tasto che apre la ruota per aggiungerne uno.
+// Avvisi: tutte le scelte in elenco, ognuna con un pallino (grigio = no, nero = sì).
 const campoAvvisi = lista => `<div class="avvisi-scelti" id="avvisi-box" data-valori="${[...lista].sort((a, b) => b - a).join(',')}"></div>`;
 const leggiAvvisi = () => ($('#avvisi-box').dataset.valori || '').split(',').filter(x => x !== '').map(Number);
 function attivaAvvisi(quandoCambia) {
   const box = $('#avvisi-box');
   const disegna = () => {
     const v = leggiAvvisi();
-    box.innerHTML = v.map(g => `<span class="pastiglia">🔔 ${testoAvviso(g)}<button type="button" data-via="${g}" aria-label="Togli">✕</button></span>`).join('') +
-      (v.length < AVVISI_POSSIBILI.length ? '<button type="button" class="mini aggiungi-avviso">➕ Aggiungi avviso</button>' : '') +
-      (v.length ? '' : '<p class="nota" style="margin:4px 0">Nessun avviso</p>');
-    box.querySelectorAll('[data-via]').forEach(x => x.onclick = () => imposta(v.filter(g => g !== Number(x.dataset.via))));
-    const agg = box.querySelector('.aggiungi-avviso');
-    if (agg) agg.onclick = async () => {
-      const liberi = AVVISI_POSSIBILI.filter(g => !v.includes(g));
-      const r = await apriRuota('Avvisami', [{ voci: liberi.map(testoAvviso), indice: 0 }]);
-      if (r) imposta([...v, liberi[r[0]]]);
-    };
+    box.innerHTML = AVVISI_POSSIBILI.map(g => `<button type="button" class="avviso-scelta ${v.includes(g) ? 'si' : ''}" data-g="${g}" aria-pressed="${v.includes(g)}">
+      <span class="pallino-scelta"></span>${testoAvviso(g)}</button>`).join('');
+    box.querySelectorAll('[data-g]').forEach(x => x.onclick = () => {
+      const g = Number(x.dataset.g);
+      imposta(v.includes(g) ? v.filter(y => y !== g) : [...v, g]);
+    });
   };
   const imposta = nuovi => { box.dataset.valori = [...nuovi].sort((a, b) => b - a).join(','); disegna(); if (quandoCambia) quandoCambia(leggiAvvisi()); };
   disegna();
