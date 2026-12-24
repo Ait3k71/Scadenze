@@ -516,7 +516,7 @@ function schermataHome() {
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
   $('#contenuto').innerHTML = `
-    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? ' <span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>' : ''}</div>
+    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? `<span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>` : ''}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
     </div>
