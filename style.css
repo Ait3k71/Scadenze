@@ -243,7 +243,13 @@ form .testata-auto { margin: 4px 0 6px; }
 .ruota::-webkit-scrollbar { display: none; }
 .ruota-voce { height: 40px; line-height: 40px; text-align: center; font-size: 20px; scroll-snap-align: center; cursor: pointer; }
 
-/* ---------- Aspetto scuro (attivo solo con la classe "scuro" su <html>) ---------- */
+/* Scelta dell'aspetto nelle Impostazioni */
+.scelta-tema { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.scelta-tema button { padding: 12px 8px; border: 2px solid var(--bordo); border-radius: 14px; background: var(--carta); color: var(--testo); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.scelta-tema button:last-child { grid-column: 1 / -1; }
+.scelta-tema button[aria-pressed="true"] { border-color: var(--blu); background: var(--blu-chiaro); }
+
+/* ---------- Aspetto scuro (classe "scuro" su <html>, messa da applicaTema) ---------- */
 html.scuro {
   color-scheme: dark;
   --blu: #8fc0f5; --blu-chiaro: #1f3149;

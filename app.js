@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.17';
+const VERSIONE = '1.18';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -133,6 +133,20 @@ function salva() {
   localStorage.setItem(CHIAVE, JSON.stringify(dati));
   if (NATIVO) { clearTimeout(salva.t); salva.t = setTimeout(programmaNotifiche, 500); }
 }
+// ---------- Aspetto: chiaro, scuro o come il telefono ----------
+// Se non si sceglie niente l'app è scura (voluto da Ale).
+const TEMI = [['chiaro', '☀️ Chiaro'], ['scuro', '🌙 Scuro'], ['telefono', '📱 Come il telefono']];
+const telefonoScuro = window.matchMedia('(prefers-color-scheme: dark)');
+function applicaTema() {
+  const tema = dati.impostazioni.tema || 'scuro';
+  const scuro = tema === 'scuro' || (tema === 'telefono' && telefonoScuro.matches);
+  document.documentElement.classList.toggle('scuro', scuro);
+  document.querySelector('meta[name="theme-color"]').content = scuro ? '#0f141c' : '#f2f4f8';
+  // Su Android anche ora, batteria ecc. in alto devono restare leggibili.
+  if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: scuro ? 'DARK' : 'LIGHT' }).catch(() => {});
+}
+telefonoScuro.addEventListener('change', applicaTema);
+applicaTema();
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
@@ -1075,6 +1089,9 @@ function schermataImpostazioni() {
   intestazione('Impostazioni', '#/');
   const imp = dati.impostazioni;
   $('#contenuto').innerHTML = `
+    <div class="scheda"><h2>🎨 Aspetto</h2>
+      <div class="scelta-tema">${TEMI.map(([k, n]) => `<button type="button" data-tema="${k}" aria-pressed="${k === (imp.tema || 'scuro')}">${n}</button>`).join('')}</div>
+    </div>
     <div class="scheda"><h2>Avvisi predefiniti</h2>
       <p class="nota">Valgono per le nuove scadenze. Puoi cambiarli per ognuna.</p>
       ${campoAvvisi(imp.avvisi)}
@@ -1114,6 +1131,10 @@ function schermataImpostazioni() {
     </div>
     <p class="nota" style="text-align:center">Le mie Scadenze · versione ${VERSIONE} · by Ale<br>I dati restano solo su questo telefono.</p>`;
   attivaAvvisi(v => { imp.avvisi = v; salva(); toast('Avvisi salvati'); });
+  document.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => {
+    imp.tema = b.dataset.tema; salva(); applicaTema();
+    document.querySelectorAll('[data-tema]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
   $('#apri-scadute').onclick = () => vai('#/scadute');
   $('#mio-nome').onchange = e => { imp.nome = e.target.value.trim(); salva(); toast('Nome salvato'); };
   $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };
@@ -1218,6 +1239,7 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Navigazione ----------
 function mostra() {
+  applicaTema();
   if (!sbloccata) return;
   const [, pagina, id, terzo] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
