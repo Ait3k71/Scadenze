@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.18';
+const VERSIONE = '1.19';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -1263,7 +1263,22 @@ mostra();
 if (sbloccata) setTimeout(chiediNome, 600);
 if (NATIVO) preparaCanale();
 
-if (!NATIVO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NATIVO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+// Versione web: all'apertura, e quando si torna nell'app, guarda se ne è uscita una nuova e in quel caso si ricarica.
+async function cercaAggiornamento() {
+  if (NATIVO || document.hidden) return;
+  try {
+    const r = await fetch('app.js', { cache: 'no-cache' }); if (!r.ok) return;
+    const nuova = ((await r.text()).match(/^const VERSIONE = '([^']+)'/m) || [])[1];
+    // Mai due volte per la stessa versione, e mai mentre si sta scrivendo qualcosa.
+    if (!nuova || nuova === VERSIONE || sessionStorage.getItem('aggiornata-a') === nuova) return;
+    if (document.querySelector('form, .ruota-sfondo') || location.hash === '#/impostazioni') return;
+    sessionStorage.setItem('aggiornata-a', nuova);
+    location.reload();
+  } catch { /* senza internet si usa la copia salvata */ }
+}
+document.addEventListener('visibilitychange', cercaAggiornamento);
+cercaAggiornamento();
 if (NATIVO) {
   programmaNotifiche();
   // Tasto "indietro" di Android: torna alla schermata precedente invece di chiudere l'app.
