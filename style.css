@@ -242,3 +242,37 @@ form .testata-auto { margin: 4px 0 6px; }
   -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
 .ruota::-webkit-scrollbar { display: none; }
 .ruota-voce { height: 40px; line-height: 40px; text-align: center; font-size: 20px; scroll-snap-align: center; cursor: pointer; }
+
+/* ---------- Aspetto scuro (attivo solo con la classe "scuro" su <html>) ---------- */
+html.scuro {
+  color-scheme: dark;
+  --blu: #8fc0f5; --blu-chiaro: #1f3149;
+  --sfondo: #0f141c; --carta: #1a212c; --testo: #eef2f8; --grigio: #9ca8b9; --bordo: #2e3848;
+  --rosso: #ff8080; --giallo: #f2bd3a; --verde: #57c785;
+  --ombra: 0 1px 2px rgba(0,0,0,.3);
+}
+html.scuro, .scuro body { background: var(--sfondo); }
+.scuro .barra { background: rgba(15,20,28,.88); }
+.scuro .riepilogo { background: #16291f; border-color: #28503a; }
+.scuro .riepilogo.attenzione { background: #2d2612; border-color: #64511b; }
+.scuro .riepilogo .nota { color: #d9c482; }
+.scuro .tinta-blu { --tinta: #2b4468; } .scuro .tinta-celeste { --tinta: #1f4a61; } .scuro .tinta-verde { --tinta: #22503a; }
+.scuro .tinta-viola { --tinta: #41366b; } .scuro .tinta-rosa { --tinta: #5b2f45; } .scuro .tinta-turchese { --tinta: #1d504c; } .scuro .tinta-arancio { --tinta: #5c3d25; }
+.scuro .et-rosso { background: #47232a; color: #ffa3a3; } .scuro .et-giallo { background: #443713; color: #ffd766; } .scuro .et-verde { background: #1c3f2c; color: #86dfa9; }
+.scuro .area.nuova { border-color: #475468; }
+.scuro .btn { background: #2f74bd; color: #fff; }
+.scuro .btn.secondario { background: var(--blu-chiaro); color: var(--blu); }
+.scuro .btn.verde { background: #27804b; color: #fff; }
+.scuro .btn.pericolo, .scuro .mini.rosso-t { background: #3a2026; color: #ff9c9c; }
+.scuro .swipe-elimina, .scuro .voce { background: #b93b3b; }
+.scuro .scheda .voce-contenuto { background: #222b38; }
+.scuro .colori button, .scuro .forme button { background: #37445a; }
+.scuro .colori button.scelto, .scuro .forme button.scelto { background: #48597a; }
+.scuro .avviso-scelta.si { color: var(--testo); }
+.scuro .pallino-scelta { background: #3b4657; }
+.scuro .avviso-scelta.si .pallino-scelta { background: #fff; }
+.scuro .chiedi-nome-box { background: var(--carta); }
+.scuro .toast { background: #eef2f8; color: #141a26; }
+.scuro .ruota-lente { background: rgba(143,192,245,.16); }
+.scuro #blocco { background: var(--sfondo); }
+.scuro .testata-auto .svg-auto { background: #37445a; border-radius: 12px; padding: 4px; }
