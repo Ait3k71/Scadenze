@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.16';
+const VERSIONE = '1.17';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -103,7 +103,7 @@ function caricaDati() {
 function aggiorna(d) {
   d.aree = d.aree.map(a => {
     const base = AREE_BASE.find(b => b.id === a.id && a.base);
-    return base ? { ...a, ...base, ...(a.nomeMio ? { nome: a.nomeMio } : {}) } : { ...AREA_NUOVA, ...a };
+    return base ? { ...a, ...base, ...(a.nomeMio ? { nome: a.nomeMio } : {}), ...(a.iconaMia ? { icona: a.iconaMia } : {}) } : { ...AREA_NUOVA, ...a };
   });
   d.scadenze.forEach(s => {
     if (s.veicolo && !s.rif) s.rif = s.veicolo;
@@ -135,6 +135,13 @@ const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
 // Scadenze passate che non si ripetono: spariscono dall'app e finiscono nell'archivio "Scadute".
 const archiviata = s => !s.ripeti && giorniMancanti(s.data) < 0;
 const attive = () => dati.scadenze.filter(s => !archiviata(s));
+// "Sta per scadere" = da oggi ai prossimi 30 giorni (le scadute non contano).
+const imminente = s => { const g = giorniMancanti(s.data); return g >= 0 && g <= 30; };
+const perData = (a, b) => a.data.localeCompare(b.data);
+const SVG_TRIANGOLO = '<svg class="triangolo" viewBox="0 0 24 24" role="img" aria-label="Sta per scadere"><path d="M12 3.2 22 20.5H2Z" fill="#ffc720" stroke="#e0a100" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#3a2c00" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#3a2c00"/></svg>';
+// "2 scadenze" e, se una sta per scadere, il triangolo giallo in fondo.
+const contaScadenze = (lista, vuoto) => (!lista.length ? vuoto : `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}`)
+  + (lista.some(imminente) ? ' ' + SVG_TRIANGOLO : '');
 
 // ---------- Date ----------
 function oggi() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -483,109 +490,69 @@ function intestazione(titolo, indietro) {
   document.title = titolo;
 }
 
-let modoSposta = false;
+const MAX_SCADUTE_HOME = 5;
 function schermataHome() {
   intestazione('Le mie Scadenze', null);
   const att = attive();
-  const urgenti = att.filter(s => giorniMancanti(s.data) <= 7).length;
-  const vicine = att.filter(s => { const g = giorniMancanti(s.data); return g > 7 && g <= 30; }).length;
+  const future = att.filter(s => giorniMancanti(s.data) >= 0).sort(perData);
+  const inArrivo = future.filter(imminente);
   let riep;
-  if (!att.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
-  else if (urgenti) riep = `⚠️ <b>${urgenti}</b> ${urgenti === 1 ? 'scadenza' : 'scadenze'} entro 7 giorni o già ${urgenti === 1 ? 'scaduta' : 'scadute'}.`;
-  else if (vicine) riep = `🟡 <b>${vicine}</b> ${vicine === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
+  if (!dati.scadenze.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
+  else if (inArrivo.length) riep = `${SVG_TRIANGOLO} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
 
-  const riquadri = dati.aree.map((a, i) => {
-    const sue = att.filter(s => s.areaId === a.id);
-    const urg = sue.filter(s => giorniMancanti(s.data) <= 7).length;
-    const conta = !sue.length ? 'vuota' : urg ? `${urg} urgenti` : `${sue.length} ${sue.length === 1 ? 'scadenza' : 'scadenze'}`;
-    return `<div class="area ${modoSposta ? 'tremola' : ''}" data-area="${esc(a.id)}" role="button" tabindex="0" style="animation-delay:-${(i % 3) * 0.09}s"><span class="ico">${iconaArea(a)}</span>
-      <span class="nome">${esc(a.nome)}</span><span class="conta ${urg ? 'urgente' : ''}">${conta}</span></div>`;
-  }).join('');
+  // Prima le schede con la scadenza più vicina; quelle senza scadenze in arrivo restano in fondo.
+  const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
+  const riquadri = [...dati.aree].sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
+    `<div class="area" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
+      <span class="nome">${esc(a.nome)}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
 
-  const prossime = [...att].sort((a, b) => a.data.localeCompare(b.data)).slice(0, 5);
+  // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
+  const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
+  const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
   $('#contenuto').innerHTML = `
-    <div class="riepilogo ${urgenti ? 'attenzione' : ''}" id="riepilogo" ${urgenti || vicine ? 'role="button" style="cursor:pointer"' : ''}>${riep}${urgenti || vicine ? ' <span class="nota">Tocca per aprirla ›</span>' : ''}</div>
-    ${modoSposta ? '<p class="nota" style="text-align:center;margin:0 0 10px">Trascina le schede per cambiare l\'ordine</p>' : ''}
+    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? ' <span class="nota">Tocca per aprirla ›</span>' : ''}</div>
     <div class="griglia" id="griglia">${riquadri}
-      ${modoSposta ? '' : '<button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova scheda</span></button>'}
+      <button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova scheda</span></button>
     </div>
-    ${modoSposta ? '<button class="btn verde" id="btn-fatto">✓ Fatto</button>' : '<p class="nota" style="text-align:center;margin-top:10px">Tieni premuta una scheda per spostarla</p>'}
-    ${prossime.length ? `<h2 style="font-size:18px;margin:22px 0 10px">Prossime scadenze</h2>
-      <ul class="lista">${prossime.map(voceLista).join('')}</ul>` : ''}
+    <p class="nota" style="text-align:center;margin:10px 0 0">Tieni premuta una scheda per modificarla</p>
+    ${future.length ? `<h2 class="titolo-sezione">Prossime scadenze</h2>
+      <ul class="lista">${future.slice(0, 5).map(voceLista).join('')}</ul>` : ''}
+    ${scadute.length ? `<h2 class="titolo-sezione">Scadute</h2>
+      <ul class="lista">${scadute.map(voceLista).join('')}</ul>` : ''}
+    ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le archiviate (${archivio.length})</button>` : ''}
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
-  if ($('#nuova-area')) $('#nuova-area').onclick = () => vai('#/nuova-area');
-  if (urgenti || vicine) $('#riepilogo').onclick = () => {
-    const prima = [...attive()].filter(x => giorniMancanti(x.data) <= 30).sort((x, y) => x.data.localeCompare(y.data))[0];
-    if (prima) vai('#/modifica/' + prima.id);
-  };
-  if ($('#btn-fatto')) $('#btn-fatto').onclick = () => { modoSposta = false; schermataHome(); };
+  $('#nuova-area').onclick = () => vai('#/nuova-area');
+  if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
+  if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   collegaSchede();
   collegaVoci();
 }
 
-// Tocco lungo su una scheda: le schede tremano e si possono trascinare.
+// Tocco = apre la scheda. Tocco lungo = modifica la scheda.
+let ignoraClic = false; // dopo un tocco lungo, alzare il dito non deve premere niente nella pagina nuova
+document.addEventListener('click', e => { if (ignoraClic) { e.preventDefault(); e.stopPropagation(); } }, true);
+['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { if (ignoraClic) setTimeout(() => { ignoraClic = false; }, 350); }, true));
 function collegaSchede() {
-  const griglia = $('#griglia');
-  let timer = null, inizio = null, appenaAttivato = false, trascina = null;
-  const annulla = () => { clearTimeout(timer); timer = null; };
-  griglia.querySelectorAll('[data-area]').forEach(el => {
+  document.querySelectorAll('#griglia [data-area]').forEach(el => {
+    let timer = null, inizio = null;
+    const annulla = () => { clearTimeout(timer); timer = null; };
     el.addEventListener('contextmenu', e => e.preventDefault());
-    el.onclick = () => {
-      if (appenaAttivato) { appenaAttivato = false; return; }
-      if (!modoSposta) vai('#/area/' + el.dataset.area);
-    };
+    el.onclick = () => vai('#/area/' + el.dataset.area);
     el.addEventListener('pointerdown', e => {
-      inizio = { x: e.clientX, y: e.clientY };
-      if (modoSposta) { iniziaTrascina(el, e); return; }
+      if (e.button) return;
+      annulla(); inizio = { x: e.clientX, y: e.clientY };
       timer = setTimeout(() => {
-        timer = null; appenaAttivato = true; modoSposta = true;
+        timer = null; ignoraClic = true;
         if (navigator.vibrate) navigator.vibrate(30);
-        schermataHome();
+        vai('#/modifica-scheda/' + el.dataset.area);
       }, 500);
     });
     el.addEventListener('pointermove', e => {
-      if (timer && inizio && Math.hypot(e.clientX - inizio.x, e.clientY - inizio.y) > 10) annulla();
+      if (timer && Math.hypot(e.clientX - inizio.x, e.clientY - inizio.y) > 10) annulla();
     });
-    el.addEventListener('pointerup', annulla);
-    el.addEventListener('pointercancel', annulla);
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(n => el.addEventListener(n, annulla));
   });
-  function iniziaTrascina(el, e) {
-    e.preventDefault();
-    const r = el.getBoundingClientRect();
-    trascina = { el, dx: e.clientX - r.left, dy: e.clientY - r.top };
-    el.classList.add('trascinata');
-    el.setPointerCapture(e.pointerId);
-    el.onpointermove = ev => {
-      if (!trascina) return;
-      // trova la scheda sotto il dito e sposta lì quella trascinata
-      el.style.visibility = 'hidden';
-      const sotto = document.elementFromPoint(ev.clientX, ev.clientY);
-      el.style.visibility = '';
-      const bersaglio = sotto && sotto.closest('[data-area]');
-      if (bersaglio && bersaglio !== el && griglia.contains(bersaglio)) {
-        const schede = [...griglia.querySelectorAll('[data-area]')];
-        const prima = schede.indexOf(el) > schede.indexOf(bersaglio);
-        griglia.insertBefore(el, prima ? bersaglio : bersaglio.nextSibling);
-      }
-      // la scheda segue il dito
-      el.style.transform = '';
-      const base = el.getBoundingClientRect();
-      el.style.transform = `translate(${ev.clientX - trascina.dx - base.left}px, ${ev.clientY - trascina.dy - base.top}px) scale(1.06)`;
-    };
-    const fine = () => {
-      if (!trascina) return;
-      trascina = null; el.onpointermove = null; el.classList.remove('trascinata'); el.style.transform = '';
-      const ordine = [...griglia.querySelectorAll('[data-area]')].map(x => x.dataset.area);
-      dati.aree.sort((a, b) => ordine.indexOf(a.id) - ordine.indexOf(b.id));
-      salva();
-    };
-    el.onpointerup = fine; el.onpointercancel = fine;
-  }
-  // Toccare uno spazio vuoto chiude la modalità "sposta".
-  $('#contenuto').onclick = e => {
-    if (modoSposta && !appenaAttivato && !e.target.closest('[data-area]') && !e.target.closest('button')) { modoSposta = false; schermataHome(); }
-  };
 }
 
 const riga = (attributi, dentro) => `<li class="voce" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
@@ -658,13 +625,12 @@ function schermataArea(id) {
     // AUTO: un riquadro per ogni auto + "Nuova auto"
     elenco = `<div class="griglia">${(dati.auto || []).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
-      const urg = sueAu.filter(x => giorniMancanti(x.data) <= 7).length;
       return `<div class="area riquadro-auto" data-auto="${esc(au.id)}" role="button" tabindex="0">
         <span class="ico">${svgAuto(au.colore || '#d64545', '', au.forma)}</span>
         <span class="nome">${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span>
         <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
-        <span class="conta ${urg ? 'urgente' : ''}">${!sueAu.length ? 'nessuna scadenza' : urg ? urg + ' urgenti' : sueAu.length + (sueAu.length === 1 ? ' scadenza' : ' scadenze')}</span></div>`;
+        <span class="conta">${contaScadenze(sueAu, 'nessuna scadenza')}</span></div>`;
     }).join('')}
       <button class="area nuova" id="aggiungi"><span class="ico">➕</span><span class="nome">Nuova auto</span></button></div>`;
   } else if (a.aRiquadri) {
@@ -683,33 +649,12 @@ function schermataArea(id) {
   }
   $('#contenuto').innerHTML = `
     ${elenco}
-    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}
-    ${a.colori ? `<div class="scheda" style="margin-top:18px"><h2>Colore della scheda in home</h2>
-      <div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === (a.colore || '#d64545') ? 'scelto' : ''}" data-colore-area="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div></div>` : ''}
-    <button class="btn secondario" id="rinomina-area">✏️ Rinomina scheda</button>
-    ${!a.base ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
-  $('#rinomina-area').onclick = () => {
-    const nuovo = prompt('Nuovo nome della scheda', a.nome); if (nuovo === null) return;
-    const n = nuovo.trim().toUpperCase(); if (!n) return toast('Scrivi un nome');
-    a.nome = n; if (a.base) a.nomeMio = n;
-    salva(); toast('Nome cambiato'); schermataArea(id);
-  };
-  document.querySelectorAll('[data-colore-area]').forEach(b => b.onclick = () => {
-    a.colore = b.dataset.coloreArea; salva(); toast('Colore cambiato'); schermataArea(id);
-  });
+    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}`;
   collegaVoci();
   document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
   $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto' : '#/nuova/' + id);
   if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + a.nome);
-  if ($('#elimina-area')) $('#elimina-area').onclick = () => {
-    const msg = sue.length ? `Eliminare la scheda "${a.nome}" e le sue ${sue.length} scadenze?` : `Eliminare la scheda "${a.nome}"?`;
-    if (!confirm(msg)) return;
-    dati.scadenze.filter(s => s.areaId === id).forEach(x => cancellaFotoDi(x.id));
-    dati.aree = dati.aree.filter(x => x.id !== id);
-    dati.scadenze = dati.scadenze.filter(s => s.areaId !== id);
-    salva(); toast('Scheda eliminata'); vai('#/');
-  };
 }
 
 function schermataAuto(autoId) {
@@ -895,7 +840,10 @@ function schermataModulo(areaId, scadenzaId, autoId) {
   const indietro = auto ? '#/auto/' + auto.id : '#/area/' + a.id;
   const titoloNuovo = auto ? 'Nuova scadenza' : a.aRiquadri ? 'Nuovo Documento' : a.aggiungi === 'Aggiungi Pagamento' ? 'Nuovo pagamento' : 'Nuova scadenza';
   intestazione(esistente ? 'Modifica' : titoloNuovo, indietro);
-  const tipi = a.tipi && a.tipi.length > 1 ? a.tipi : null;
+  // I tipi della scheda si possono cambiare: una scadenza già salvata tiene comunque il suo.
+  const tipoAttuale = esistente ? s.tipo || 'Altro' : '';
+  let tipi = a.tipi && a.tipi.length > 1 ? a.tipi : null;
+  if (esistente && s.tipo && !(tipi || []).includes(s.tipo)) tipi = [s.tipo, ...(tipi || ['Altro'])];
   // Elenco di auto / persone / ecc. già usate in quest'area, per sceglierle con un tocco.
   const giaUsati = [...new Set([...dati.scadenze.filter(x => x.areaId === a.id && x.rif).map(x => x.rif),
     ...(a.rifObbligatorio && mioNome() ? [mioNome()] : [])])].sort();
@@ -907,7 +855,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || '#d64545', '', auto.forma)}<div><div class="nome">${esc(nomeAuto(auto))}</div>
         ${auto.titolare ? `<div class="nota">Titolare: ${esc(auto.titolare)}</div>` : ''}</div></div>` : ''}
       ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
-        ${tipi.map(t => `<option ${t === s.tipo ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+        ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       <div ${auto ? 'hidden' : ''}>
       <label for="nome">Descrizione ${tipi ? '<span class="nota">(facoltativa)</span>' : ''}</label>
       <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi" ${tipi || auto ? '' : 'required'}>
@@ -936,7 +884,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
           <label class="mini">Galleria<input type="file" accept="image/*" hidden data-carica="${l}"></label>
           <button type="button" class="mini rosso-t" data-togli="${l}" hidden>Elimina</button>
         </div>
-        <label class="spunta-foto" id="spunta-${l}" hidden><input type="checkbox" data-scegli="${l}" checked> Seleziona</label></div>`).join('')}</div>
+        <label class="spunta-foto" id="spunta-${l}" hidden><input type="checkbox" data-scegli="${l}"> Seleziona</label></div>`).join('')}</div>
       <div class="foto-azioni" id="foto-azioni" hidden>
         <button type="button" class="btn secondario" id="foto-condividi">📤 Condividi</button>
       </div>` : ''}
@@ -1048,34 +996,61 @@ function schermataModulo(areaId, scadenzaId, autoId) {
   };
 }
 
-function schermataNuovaArea() {
-  intestazione('Nuova scheda', '#/');
-  let icona = ICONE[0];
+// Nuova scheda oppure (con id) modifica di una scheda già creata.
+function schermataModuloScheda(id) {
+  const a = id ? trovaArea(id) : null;
+  if (id && !a) return vai('#/');
+  intestazione(a ? 'Modifica scheda' : 'Nuova scheda', '#/');
+  let icona = a ? a.icona : ICONE[0];
+  let colore = (a && a.colore) || '#d64545';
+  const baseDi = a && a.base ? AREE_BASE.find(b => b.id === a.id) : null;
+  const icone = [...new Set([...(baseDi ? [baseDi.icona] : []), ...(a ? [a.icona] : []), ...ICONE])];
   $('#contenuto').innerHTML = `
-    <form id="modulo">
+    <form id="modulo" autocomplete="off">
       <label for="nome">Nome della scheda</label>
-      <input id="nome" required placeholder="es. CASA, SALUTE, ANIMALI">
+      <input id="nome" required value="${esc(a ? a.nome : '')}" placeholder="es. CASA, SALUTE, ANIMALI">
       <label>Icona</label>
-      <div class="icone">${ICONE.map((i, n) => `<button type="button" data-i="${i}" class="${n ? '' : 'scelta'}">${i}</button>`).join('')}</div>
-      <label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
-      <input id="tipi" placeholder="es. Affitto, Condominio, Caldaia">
-      <button class="btn" type="submit">Crea scheda</button>
-    </form>`;
+      ${a && a.colori ? `<div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === colore ? 'scelto' : ''}" data-colore="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div>`
+        : `<div class="icone">${icone.map(i => `<button type="button" data-i="${esc(i)}" class="${i === icona ? 'scelta' : ''}">${esc(i)}</button>`).join('')}</div>`}
+      ${a && a.base ? '' : `<label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
+      <input id="tipi" value="${esc(a ? (a.tipi || []).filter(t => t !== 'Altro').join(', ') : '')}" placeholder="es. Affitto, Condominio, Caldaia">`}
+      <button class="btn" type="submit">${a ? '💾 Salva scheda' : 'Crea scheda'}</button>
+    </form>
+    ${a && !a.base ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
   document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
-    document.querySelectorAll('[data-i]').forEach(x => x.classList.remove('scelta'));
-    b.classList.add('scelta'); icona = b.dataset.i;
+    document.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('scelta', x === b)); icona = b.dataset.i;
+  });
+  document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => {
+    document.querySelectorAll('[data-colore]').forEach(x => x.classList.toggle('scelto', x === b)); colore = b.dataset.colore;
   });
   $('#modulo').onsubmit = e => {
     e.preventDefault();
-    const tipi = $('#tipi').value.split(',').map(t => t.trim()).filter(Boolean);
-    const area = { ...AREA_NUOVA, id: nuovoId(), nome: $('#nome').value.trim().toUpperCase(), icona,
-      tipi: tipi.length ? [...tipi, 'Altro'] : [] };
-    dati.aree.push(area); salva(); toast('Scheda creata'); vai('#/area/' + area.id);
+    const nome = $('#nome').value.trim().toUpperCase();
+    if (!nome) return toast('Scrivi un nome');
+    const scritti = $('#tipi') ? [...new Set($('#tipi').value.split(',').map(t => t.trim()).filter(t => t && t !== 'Altro'))] : [];
+    const tipi = scritti.length ? [...scritti, 'Altro'] : [];
+    if (!a) {
+      const area = { ...AREA_NUOVA, id: nuovoId(), nome, icona, tipi };
+      dati.aree.push(area); salva(); toast('Scheda creata'); return vai('#/area/' + area.id);
+    }
+    a.nome = nome;
+    if (a.colori) a.colore = colore; else a.icona = icona;
+    if (a.base) { a.nomeMio = nome; if (!a.colori) a.iconaMia = icona; } else a.tipi = tipi;
+    salva(); toast('Scheda aggiornata'); vai('#/');
+  };
+  if ($('#elimina-area')) $('#elimina-area').onclick = () => {
+    const sue = dati.scadenze.filter(s => s.areaId === id);
+    const msg = sue.length ? `Eliminare la scheda "${a.nome}" e ${sue.length === 1 ? 'la sua scadenza' : `le sue ${sue.length} scadenze`}?` : `Eliminare la scheda "${a.nome}"?`;
+    if (!confirm(msg)) return;
+    sue.forEach(x => cancellaFotoDi(x.id));
+    dati.aree = dati.aree.filter(x => x.id !== id);
+    dati.scadenze = dati.scadenze.filter(s => s.areaId !== id);
+    salva(); toast('Scheda eliminata'); vai('#/');
   };
 }
 
-function schermataScadute() {
-  intestazione('🗂️ Scadute', '#/impostazioni');
+function schermataScadute(da) {
+  intestazione('🗂️ Scadute', da === 'home' ? '#/' : '#/impostazioni');
   const lista = dati.scadenze.filter(archiviata).sort((x, y) => y.data.localeCompare(x.data));
   $('#contenuto').innerHTML = lista.length ? `
     <p class="nota">Scadenze già passate che non si ripetono. Tocca per aprirla (se cambi la data torna tra le scadenze), scorri a sinistra per eliminarla.</p>
@@ -1087,7 +1062,7 @@ function schermataScadute() {
     if (!confirm(`Eliminare per sempre ${lista.length} ${lista.length === 1 ? 'scadenza scaduta' : 'scadenze scadute'} (foto comprese)?`)) return;
     lista.forEach(x => cancellaFotoDi(x.id));
     dati.scadenze = dati.scadenze.filter(x => !archiviata(x));
-    salva(); toast('Scadute eliminate'); schermataScadute();
+    salva(); toast('Scadute eliminate'); schermataScadute(da);
   };
 }
 
@@ -1123,7 +1098,7 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="cal-tutte">📅 Aggiungi al Calendario</button>
     </div>`}
     <div class="scheda"><h2>🗂️ Scadute</h2>
-      <p class="nota">Le scadenze già passate che non si ripetono spariscono dall'app e finiscono qui.</p>
+      <p class="nota">Le scadenze già passate che non si ripetono vengono archiviate qui. Le più recenti si vedono anche nella home.</p>
       <button class="btn secondario" id="apri-scadute">Vedi le scadute (${dati.scadenze.filter(archiviata).length})</button>
     </div>
     <div class="scheda"><h2>Backup</h2>
@@ -1239,7 +1214,6 @@ document.addEventListener('visibilitychange', () => {
 // ---------- Navigazione ----------
 function mostra() {
   if (!sbloccata) return;
-  modoSposta = false; $('#contenuto').onclick = null;
   const [, pagina, id, terzo] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
   if (pagina === 'area') schermataArea(id);
@@ -1249,9 +1223,10 @@ function mostra() {
   else if (pagina === 'modifica-auto') schermataModuloAuto(id);
   else if (pagina === 'tagliando') schermataTagliando(id, terzo);
   else if (pagina === 'modifica') schermataModulo(null, id);
-  else if (pagina === 'nuova-area') schermataNuovaArea();
+  else if (pagina === 'nuova-area') schermataModuloScheda(null);
+  else if (pagina === 'modifica-scheda') schermataModuloScheda(id);
   else if (pagina === 'impostazioni') schermataImpostazioni();
-  else if (pagina === 'scadute') schermataScadute();
+  else if (pagina === 'scadute') schermataScadute(id);
   else schermataHome();
 }
 $('#btn-impostazioni').onclick = () => vai('#/impostazioni');
