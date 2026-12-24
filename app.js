@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.19';
+const VERSIONE = '1.20';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -134,11 +134,11 @@ function salva() {
   if (NATIVO) { clearTimeout(salva.t); salva.t = setTimeout(programmaNotifiche, 500); }
 }
 // ---------- Aspetto: chiaro, scuro o come il telefono ----------
-// Se non si sceglie niente l'app è scura (voluto da Ale).
+// Se non si sceglie niente l'app è chiara (voluto da Ale).
 const TEMI = [['chiaro', '☀️ Chiaro'], ['scuro', '🌙 Scuro'], ['telefono', '📱 Come il telefono']];
 const telefonoScuro = window.matchMedia('(prefers-color-scheme: dark)');
 function applicaTema() {
-  const tema = dati.impostazioni.tema || 'scuro';
+  const tema = dati.impostazioni.tema || 'chiaro';
   const scuro = tema === 'scuro' || (tema === 'telefono' && telefonoScuro.matches);
   document.documentElement.classList.toggle('scuro', scuro);
   document.querySelector('meta[name="theme-color"]').content = scuro ? '#0f141c' : '#f2f4f8';
@@ -1090,7 +1090,7 @@ function schermataImpostazioni() {
   const imp = dati.impostazioni;
   $('#contenuto').innerHTML = `
     <div class="scheda"><h2>🎨 Aspetto</h2>
-      <div class="scelta-tema">${TEMI.map(([k, n]) => `<button type="button" data-tema="${k}" aria-pressed="${k === (imp.tema || 'scuro')}">${n}</button>`).join('')}</div>
+      <div class="scelta-tema">${TEMI.map(([k, n]) => `<button type="button" data-tema="${k}" aria-pressed="${k === (imp.tema || 'chiaro')}">${n}</button>`).join('')}</div>
     </div>
     <div class="scheda"><h2>Avvisi predefiniti</h2>
       <p class="nota">Valgono per le nuove scadenze. Puoi cambiarli per ognuna.</p>
