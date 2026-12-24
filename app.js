@@ -63,6 +63,10 @@ const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
 const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || '#d64545'; };
 const formaAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.forma) || 'berlina'; };
 const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Auto' : 'Auto';
+// Tinta del riquadro dietro l'icona: fissa per le schede di base, a rotazione per quelle create.
+const TINTE = ['viola', 'rosa', 'turchese', 'arancio'];
+const TINTE_BASE = { auto: 'blu', documenti: 'celeste', pagamenti: 'verde' };
+const tintaArea = a => 'tinta-' + (TINTE_BASE[a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base).indexOf(a)) % TINTE.length]);
 function iconaArea(a, classe = '') {
   return a.colori ? svgAuto(a.colore || '#d64545', classe) : esc(a.icona);
 }
@@ -485,6 +489,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && NA
 function intestazione(titolo, indietro) {
   $('#titolo').textContent = titolo;
   $('#btn-indietro').hidden = !indietro;
+  document.body.classList.toggle('in-home', !indietro);
   $('#btn-indietro').onclick = () => vai(indietro);
   $('#btn-impostazioni').hidden = location.hash === '#/impostazioni';
   document.title = titolo;
@@ -504,16 +509,16 @@ function schermataHome() {
   // Prima le schede con la scadenza più vicina; quelle senza scadenze in arrivo restano in fondo.
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
   const riquadri = [...dati.aree].sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
-    `<div class="area" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
+    `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
       <span class="nome">${esc(a.nome)}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
 
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
   $('#contenuto').innerHTML = `
-    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? ' <span class="nota">Tocca per aprirla ›</span>' : ''}</div>
+    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? ' <span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>' : ''}</div>
     <div class="griglia" id="griglia">${riquadri}
-      <button class="area nuova" id="nuova-area"><span class="ico">➕</span><span class="nome">Nuova scheda</span></button>
+      <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
     </div>
     <p class="nota" style="text-align:center;margin:10px 0 0">Tieni premuta una scheda per modificarla</p>
     ${future.length ? `<h2 class="titolo-sezione">Prossime scadenze</h2>
@@ -563,7 +568,7 @@ function voceLista(s) {
     <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
-    <span class="giorni" style="color:var(--${colore(g)})">${testoGiorni(g)}
+    <span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
     ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span>`);
 }
 function collegaVoci() {
@@ -625,27 +630,27 @@ function schermataArea(id) {
     // AUTO: un riquadro per ogni auto + "Nuova auto"
     elenco = `<div class="griglia">${(dati.auto || []).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
-      return `<div class="area riquadro-auto" data-auto="${esc(au.id)}" role="button" tabindex="0">
+      return `<div class="area riquadro-auto tinta-blu" data-auto="${esc(au.id)}" role="button" tabindex="0">
         <span class="ico">${svgAuto(au.colore || '#d64545', '', au.forma)}</span>
         <span class="nome">${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span>
         <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
         <span class="conta">${contaScadenze(sueAu, 'nessuna scadenza')}</span></div>`;
     }).join('')}
-      <button class="area nuova" id="aggiungi"><span class="ico">➕</span><span class="nome">Nuova auto</span></button></div>`;
+      <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">Nuova auto</span></button></div>`;
   } else if (a.aRiquadri) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
     elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
-      <div class="area riquadro-doc" data-doc="${esc(x.id)}" role="button" tabindex="0">
+      <div class="area riquadro-doc tinta-celeste" data-doc="${esc(x.id)}" role="button" tabindex="0">
         <span class="ico">${esc(a.icona)}</span>
         <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
         <span class="conta">${esc(x.rif || '')}</span>
-        <span class="conta" style="color:var(--${colore(g)});font-weight:600">${testoGiorni(g)}</span></div>`; }).join('')}
-      <button class="area nuova" id="aggiungi"><span class="ico">➕</span><span class="nome">${esc(a.aggiungi)}</span></button></div>`;
+        <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`; }).join('')}
+      <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">${esc(a.aggiungi)}</span></button></div>`;
   } else {
     elenco = `${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza in questa scheda.<br>Aggiungi la prima qui sotto.</div>`}
-    <button class="btn" id="aggiungi">➕ ${esc(a.aggiungi || 'Aggiungi scadenza')}</button>`;
+    <button class="btn" id="aggiungi">+ ${esc(a.aggiungi || 'Aggiungi scadenza')}</button>`;
   }
   $('#contenuto').innerHTML = `
     ${elenco}
@@ -666,7 +671,7 @@ function schermataAuto(autoId) {
       <div><div class="nome">${esc(nomeAuto(au))}</div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
     ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per quest'auto.<br>Aggiungi la prima qui sotto.</div>`}
-    <button class="btn" id="aggiungi">➕ Aggiungi scadenza</button>
+    <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
       ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => riga(`data-tagliando="${esc(t.id)}"`, `

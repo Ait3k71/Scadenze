@@ -3,6 +3,7 @@
   "appName": "Le mie Scadenze",
   "webDir": "www",
   "plugins": {
+    "SystemBars": { "style": "LIGHT" },
     "LocalNotifications": { "smallIcon": "ic_stat_scadenze", "iconColor": "#1f4e79" }
   }
 }
