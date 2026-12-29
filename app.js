@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.26';
+const VERSIONE = '1.27';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -523,7 +523,7 @@ function anelloProssima(future) {
   return `<div class="anello" id="anello" role="button" tabindex="0"><i class="an-luce"></i><i class="an-luce an-luce2"></i>
     <div class="an-cerchio"><svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" aria-hidden="true">
       <circle cx="50" cy="50" r="42" stroke="#fff" stroke-opacity=".14" stroke-width="7"/>
-      <circle class="an-arco" cx="50" cy="50" r="42" stroke="#cfe84a" stroke-width="7" transform="rotate(-90 50 50)" style="stroke-dashoffset:${(giro * (1 - pieno)).toFixed(1)}"/>
+      <circle class="an-arco" cx="50" cy="50" r="42" stroke="#cfe84a" stroke-width="7" transform="rotate(-90 50 50)" style="--vuoto:${(giro * (1 - pieno)).toFixed(1)}"/>
       <g class="an-punto"><circle cx="50" cy="8" r="6.5" fill="#fff" fill-opacity=".25"/><circle cx="50" cy="8" r="3" fill="#fff"/></g></svg>
       <div class="an-numero${g > 999 ? ' an-piccolo' : g === 0 || g > 99 ? ' an-medio' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</div></div>
     <div class="an-info"><div class="an-sopra">Prossima scadenza</div><div class="an-nome">${esc(titoloScadenza(future[0]))}</div><div class="an-data">${dataBella(future[0].data)}</div></div></div>`;

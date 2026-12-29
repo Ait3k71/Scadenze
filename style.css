@@ -264,12 +264,12 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 /* Anello in cima alla home */
 .anello { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; min-height: 132px; padding: 16px 18px; margin-bottom: 14px;
   border-radius: 22px; background: linear-gradient(120deg, #07130f, #0b3024); border: 1px solid #1f3a30; color: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
-.an-luce { position: absolute; left: -50px; top: -30px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(rgba(191,215,48,.6), rgba(191,215,48,0) 68%); animation: an-luce 7s ease-in-out infinite; }
+.an-luce { position: absolute; left: -50px; top: -30px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(rgba(191,215,48,.6), rgba(191,215,48,0) 68%); animation: an-luce 6s ease-in-out infinite; }
 .an-luce2 { left: auto; right: -40px; top: 10px; background: radial-gradient(rgba(22,160,123,.67), rgba(22,160,123,0) 68%); animation-name: an-luce2; }
 .an-cerchio { position: relative; flex: none; width: 100px; height: 100px; }
 .an-cerchio svg { position: absolute; inset: 0; }
-.an-arco { stroke-dasharray: 264; animation: an-arco 1.4s cubic-bezier(.3,0,.2,1); }
-.an-punto { transform-origin: 50px 50px; animation: an-giro 7s linear infinite; }
+.an-arco { stroke-dasharray: 264; stroke-dashoffset: var(--vuoto); animation: an-arco 6s cubic-bezier(.3,0,.2,1) infinite; }
+.an-punto { transform-origin: 50px 50px; animation: an-giro 3s linear infinite; }
 .an-numero { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 38px; font-weight: 700; line-height: .95; letter-spacing: -1px; }
 .an-numero small { font-size: 12px; font-weight: 500; letter-spacing: 0; opacity: .85; }
 .an-medio { font-size: 27px; } .an-piccolo { font-size: 21px; }
@@ -279,6 +279,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .an-data { font-size: 14px; opacity: .85; }
 @keyframes an-luce { 50% { transform: translate(46px,22px) scale(1.15); } }
 @keyframes an-luce2 { 50% { transform: translate(-60px,-34px) scale(1.2); } }
-@keyframes an-arco { from { stroke-dashoffset: 264; } }
+@keyframes an-arco { 0%, 100% { stroke-dashoffset: 264; } 28%, 90% { stroke-dashoffset: var(--vuoto); } }
 @keyframes an-giro { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .an-luce, .an-arco, .an-punto { animation: none; } }
+/* Con "Riduci movimento" si fermano solo le luci: l'anello continua a muoversi */
+@media (prefers-reduced-motion: reduce) { .an-luce { animation: none; } }
