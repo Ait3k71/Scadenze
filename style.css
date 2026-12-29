@@ -7,7 +7,8 @@
   --rosso: #c62828; --giallo: #f0a800; --verde: #1f9d4d;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; background: var(--sfondo); }
+/* overflow-anchor: senza, su Android la home con la linea del tempo si apriva già scorsa in giù */
+html, body { margin: 0; background: var(--sfondo); overflow-anchor: none; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   background: var(--sfondo); color: var(--testo);
@@ -259,3 +260,25 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .area.tinta-giallo { color: #1f2a26; }
 .area:not(.nuova) .conta { color: inherit; }
 .area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
+
+/* Linea del tempo in cima alla home */
+.linea-tempo { position: relative; background: #12201b; color: #fff; border-radius: 22px; padding: 16px 20px 12px; margin-bottom: 14px; overflow: hidden; cursor: pointer; --lime: #cfe84a; }
+.lt-testa { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
+.lt-info { min-width: 0; }
+.lt-sopra { font-size: 12px; letter-spacing: .9px; text-transform: uppercase; font-weight: 600; opacity: .75; }
+.lt-nome { font-size: 21px; font-weight: 700; letter-spacing: -.4px; line-height: 1.25; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lt-giorni { flex: none; font-size: 30px; font-weight: 700; letter-spacing: -1px; line-height: 1.1; }
+.lt-giorni small { font-size: 14px; font-weight: 500; letter-spacing: 0; opacity: .8; }
+.lt-linea { position: relative; height: 3px; border-radius: 3px; background: rgba(255,255,255,.15); margin: 24px 0 12px; }
+.lt-linea i { position: absolute; display: block; }
+.lt-scia { inset: 0; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--lime)); transform-origin: 0 0; animation: lt-scia 5s linear infinite; }
+.lt-corsa { inset: 0; animation: lt-corsa 5s linear infinite; }
+.lt-corsa b { position: absolute; left: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px 4px var(--lime); }
+.lt-punto { top: -6px; width: 15px; height: 15px; margin-left: -7px; border-radius: 50%; background: var(--c); border: 3px solid #12201b; }
+.lt-punto::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c); opacity: 0; animation: lt-onda 5s ease-out var(--quando) infinite; }
+.lt-rosso { --c: #ff6b6b; } .lt-giallo { --c: #ffb93d; }
+.lt-sotto { display: flex; justify-content: space-between; font-size: 12px; opacity: .7; }
+@keyframes lt-scia { 0% { transform: scaleX(0); opacity: 1; } 80% { transform: scaleX(1); opacity: 1; } 94%, 100% { transform: scaleX(1); opacity: 0; } }
+@keyframes lt-corsa { 0% { transform: none; opacity: 1; } 80% { transform: translateX(100%); opacity: 1; } 90%, 100% { transform: translateX(100%); opacity: 0; } }
+@keyframes lt-onda { 0% { transform: scale(1); opacity: 1; } 20%, 100% { transform: scale(2.9); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .lt-scia, .lt-corsa { display: none; } .lt-punto::before { animation: none; } }
