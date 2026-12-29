@@ -7,7 +7,7 @@
   --rosso: #c62828; --giallo: #f0a800; --verde: #1f9d4d;
 }
 * { box-sizing: border-box; }
-/* overflow-anchor: senza, su Android la home con la linea del tempo si apriva già scorsa in giù */
+/* overflow-anchor: senza, su Android la home con il riquadro animato si apriva già scorsa in giù */
 html, body { margin: 0; background: var(--sfondo); overflow-anchor: none; }
 body {
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -261,24 +261,24 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .area:not(.nuova) .conta { color: inherit; }
 .area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
 
-/* Linea del tempo in cima alla home */
-.linea-tempo { position: relative; background: #12201b; color: #fff; border-radius: 22px; padding: 16px 20px 12px; margin-bottom: 14px; overflow: hidden; cursor: pointer; --lime: #cfe84a; }
-.lt-testa { display: flex; justify-content: space-between; align-items: flex-start; gap: 14px; }
-.lt-info { min-width: 0; }
-.lt-sopra { font-size: 12px; letter-spacing: .9px; text-transform: uppercase; font-weight: 600; opacity: .75; }
-.lt-nome { font-size: 21px; font-weight: 700; letter-spacing: -.4px; line-height: 1.25; margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lt-giorni { flex: none; font-size: 30px; font-weight: 700; letter-spacing: -1px; line-height: 1.1; }
-.lt-giorni small { font-size: 14px; font-weight: 500; letter-spacing: 0; opacity: .8; }
-.lt-linea { position: relative; height: 3px; border-radius: 3px; background: rgba(255,255,255,.15); margin: 24px 0 12px; }
-.lt-linea i { position: absolute; display: block; }
-.lt-scia { inset: 0; border-radius: 3px; background: linear-gradient(90deg, transparent, var(--lime)); transform-origin: 0 0; animation: lt-scia 5s linear infinite; }
-.lt-corsa { inset: 0; animation: lt-corsa 5s linear infinite; }
-.lt-corsa b { position: absolute; left: -5px; top: -4px; width: 11px; height: 11px; border-radius: 50%; background: #fff; box-shadow: 0 0 14px 4px var(--lime); }
-.lt-punto { top: -6px; width: 15px; height: 15px; margin-left: -7px; border-radius: 50%; background: var(--c); border: 3px solid #12201b; }
-.lt-punto::before { content: ''; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--c); opacity: 0; animation: lt-onda 5s ease-out var(--quando) infinite; }
-.lt-rosso { --c: #ff6b6b; } .lt-giallo { --c: #ffb93d; }
-.lt-sotto { display: flex; justify-content: space-between; font-size: 12px; opacity: .7; }
-@keyframes lt-scia { 0% { transform: scaleX(0); opacity: 1; } 80% { transform: scaleX(1); opacity: 1; } 94%, 100% { transform: scaleX(1); opacity: 0; } }
-@keyframes lt-corsa { 0% { transform: none; opacity: 1; } 80% { transform: translateX(100%); opacity: 1; } 90%, 100% { transform: translateX(100%); opacity: 0; } }
-@keyframes lt-onda { 0% { transform: scale(1); opacity: 1; } 20%, 100% { transform: scale(2.9); opacity: 0; } }
-@media (prefers-reduced-motion: reduce) { .lt-scia, .lt-corsa { display: none; } .lt-punto::before { animation: none; } }
+/* Anello in cima alla home */
+.anello { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; min-height: 132px; padding: 16px 18px; margin-bottom: 14px;
+  border-radius: 22px; background: linear-gradient(120deg, #04261d, #0a4a38); color: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
+.an-luce { position: absolute; left: -50px; top: -30px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(rgba(191,215,48,.6), rgba(191,215,48,0) 68%); animation: an-luce 7s ease-in-out infinite; }
+.an-luce2 { left: auto; right: -40px; top: 10px; background: radial-gradient(rgba(22,160,123,.67), rgba(22,160,123,0) 68%); animation-name: an-luce2; }
+.an-cerchio { position: relative; flex: none; width: 100px; height: 100px; }
+.an-cerchio svg { position: absolute; inset: 0; }
+.an-arco { stroke-dasharray: 264; animation: an-arco 1.4s cubic-bezier(.3,0,.2,1); }
+.an-punto { transform-origin: 50px 50px; animation: an-giro 7s linear infinite; }
+.an-numero { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 38px; font-weight: 700; line-height: .95; letter-spacing: -1px; }
+.an-numero small { font-size: 12px; font-weight: 500; letter-spacing: 0; opacity: .85; }
+.an-medio { font-size: 27px; } .an-piccolo { font-size: 21px; }
+.an-info { position: relative; min-width: 0; }
+.an-sopra { font-size: 12px; letter-spacing: .9px; text-transform: uppercase; font-weight: 600; opacity: .8; }
+.an-nome { font-size: 21px; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; margin: 3px 0 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.an-data { font-size: 14px; opacity: .85; }
+@keyframes an-luce { 50% { transform: translate(46px,22px) scale(1.15); } }
+@keyframes an-luce2 { 50% { transform: translate(-60px,-34px) scale(1.2); } }
+@keyframes an-arco { from { stroke-dashoffset: 264; } }
+@keyframes an-giro { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .an-luce, .an-arco, .an-punto { animation: none; } }
