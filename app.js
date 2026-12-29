@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.24';
+const VERSIONE = '1.25';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -514,18 +514,19 @@ function intestazione(titolo, indietro) {
   document.title = titolo;
 }
 
-// Linea del tempo in cima alla home: la prossima scadenza e un punto per ogni giorno con scadenze nei prossimi 30.
-function lineaTempo(future) {
+// Anello in cima alla home: i giorni che mancano alla prossima scadenza. Più è vicina, più l'anello è pieno.
+function anelloProssima(future) {
   if (!future.length) return '';
   const g = giorniMancanti(future[0].data);
-  const giorni = [...new Set(future.filter(imminente).map(s => giorniMancanti(s.data)))];
-  // La luce attraversa la linea in 4 secondi: ogni punto si accende quando ci passa sopra.
-  const punti = giorni.map(n => `<i class="lt-punto lt-${colore(n)}" style="left:${(n / 30 * 100).toFixed(1)}%;--quando:${(n / 30 * 4).toFixed(2)}s"></i>`).join('');
-  return `<div class="linea-tempo" id="linea-tempo" role="button" tabindex="0">
-    <div class="lt-testa"><div class="lt-info"><div class="lt-sopra">Prossima scadenza</div><div class="lt-nome">${esc(titoloScadenza(future[0]))}</div></div>
-      <div class="lt-giorni">${g === 0 ? 'Oggi' : `${g} <small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</div></div>
-    <div class="lt-linea" aria-hidden="true"><i class="lt-scia"></i>${punti}<i class="lt-corsa"><b></b></i></div>
-    <div class="lt-sotto" aria-hidden="true"><span>Oggi</span><span>30 giorni</span></div></div>`;
+  const giro = 264; // lunghezza del cerchio (raggio 42)
+  const pieno = Math.min(1, Math.max(0.04, (30 - g) / 30));
+  return `<div class="anello" id="anello" role="button" tabindex="0"><i class="an-luce"></i><i class="an-luce an-luce2"></i>
+    <div class="an-cerchio"><svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" aria-hidden="true">
+      <circle cx="50" cy="50" r="42" stroke="#fff" stroke-opacity=".14" stroke-width="7"/>
+      <circle class="an-arco" cx="50" cy="50" r="42" stroke="#cfe84a" stroke-width="7" transform="rotate(-90 50 50)" style="stroke-dashoffset:${(giro * (1 - pieno)).toFixed(1)}"/>
+      <g class="an-punto"><circle cx="50" cy="8" r="6.5" fill="#fff" fill-opacity=".25"/><circle cx="50" cy="8" r="3" fill="#fff"/></g></svg>
+      <div class="an-numero${g > 999 ? ' an-piccolo' : g === 0 || g > 99 ? ' an-medio' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</div></div>
+    <div class="an-info"><div class="an-sopra">Prossima scadenza</div><div class="an-nome">${esc(titoloScadenza(future[0]))}</div><div class="an-data">${dataBella(future[0].data)}</div></div></div>`;
 }
 
 const MAX_SCADUTE_HOME = 5;
@@ -548,7 +549,7 @@ function schermataHome() {
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
-  $('#contenuto').innerHTML = `${lineaTempo(future)}
+  $('#contenuto').innerHTML = `${anelloProssima(future)}
     <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? `<span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>` : ''}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
@@ -561,7 +562,7 @@ function schermataHome() {
     ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le archiviate (${archivio.length})</button>` : ''}
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
-  if (future.length) $('#linea-tempo').onclick = () => vai('#/modifica/' + future[0].id);
+  if (future.length) $('#anello').onclick = () => vai('#/modifica/' + future[0].id);
   if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   collegaSchede();
