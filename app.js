@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.22';
+const VERSIONE = '1.23';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
