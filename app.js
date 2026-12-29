@@ -167,13 +167,13 @@ const attive = () => dati.scadenze.filter(s => !archiviata(s));
 const imminente = s => { const g = giorniMancanti(s.data); return g >= 0 && g <= 30; };
 const perData = (a, b) => a.data.localeCompare(b.data);
 const SVG_TRIANGOLO = '<svg class="triangolo" viewBox="0 0 24 24" role="img" aria-label="Sta per scadere"><path d="M12 3.2 22 20.5H2Z" fill="#ffc720" stroke="#e0a100" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#3a2c00" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#3a2c00"/></svg>';
-// "2 scadenze" e il triangolo giallo se stanno per scadere tutte; se sono solo alcune, sotto c'è scritto quante.
+// Triangolo giallo con dentro il numero di scadenze che stanno per scadere (voluto da Ale).
+const triangoloNumero = n => `<svg class="triangolo numero" viewBox="0 0 24 24" role="img" aria-label="${n} entro 30 giorni"><path d="M12 2.6 22.6 21H1.4Z" fill="#ffc720" stroke="#e0a100" stroke-width="1.8" stroke-linejoin="round"/><text x="12" y="18.8" text-anchor="middle" font-size="${n > 9 ? 9.5 : 13}" font-weight="800" fill="#3a2c00">${n}</text></svg>`;
+// "2 scadenze" (tutte) e, se qualcuna sta per scadere, il triangolo con quante sono.
 function contaScadenze(lista, vuoto) {
   if (!lista.length) return vuoto;
-  const tot = `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}`;
   const n = lista.filter(imminente).length;
-  if (!n) return tot;
-  return n === lista.length ? `${tot} ${SVG_TRIANGOLO}` : `${tot}<span class="in-arrivo">${SVG_TRIANGOLO} ${n} entro 30 giorni</span>`;
+  return `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}${n ? ' ' + triangoloNumero(n) : ''}`;
 }
 
 // ---------- Date ----------

@@ -41,9 +41,9 @@ main { padding: 8px 16px 16px; max-width: 640px; margin: 0 auto; }
 }
 .riepilogo.attenzione { background: #fff7dd; border-color: #f3dc94; }
 .riepilogo .nota { display: block; color: #6b5a1e; }
-.in-arrivo { display: block; margin-top: 3px; white-space: nowrap; }
 .svg-webcam { width: 1.15em; height: 1.15em; vertical-align: -.2em; }
 .triangolo { width: 18px; height: 18px; vertical-align: -3px; }
+.triangolo.numero { width: 25px; height: 25px; margin: -6px 0 -5px 1px; vertical-align: 0; }
 .titolo-sezione { font-size: 20px; letter-spacing: -.3px; margin: 28px 0 12px; }
 
 .griglia { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
