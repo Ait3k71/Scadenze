@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.21';
+const VERSIONE = '1.22';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -54,19 +54,15 @@ const FORME_AUTO = {
 function svgAuto(colore, classe = '', forma = 'berlina') {
   const f = FORME_AUTO[forma] || FORME_AUTO.berlina;
   return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">
-    <path d="${f.corpo}" fill="${colore}" stroke="rgba(0,0,0,.35)" stroke-width="1"/>
+    <path d="${f.corpo}" fill="${colore}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>
     <path d="${f.vetri}" fill="#cfe6f5"/>
-    ${f.ruote.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222"/><circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="#bbb"/>`).join('')}</svg>`;
+    ${f.ruote.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222" stroke="#a5a5aa" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="#bbb"/>`).join('')}</svg>`;
 }
 const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
 const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || '#d64545'; };
 const formaAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.forma) || 'berlina'; };
 const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Auto' : 'Auto';
-// Tinta del riquadro dietro l'icona: fissa per le schede di base, a rotazione per quelle create.
-const TINTE = ['viola', 'rosa', 'turchese', 'arancio'];
-const TINTE_BASE = { auto: 'blu', documenti: 'celeste', pagamenti: 'verde' };
-const tintaArea = a => 'tinta-' + (TINTE_BASE[a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base).indexOf(a)) % TINTE.length]);
 function iconaArea(a, classe = '') {
   return a.colori ? svgAuto(a.colore || '#d64545', classe) : iconaHtml(a.icona);
 }
@@ -143,20 +139,14 @@ function salva() {
   localStorage.setItem(CHIAVE, JSON.stringify(dati));
   if (NATIVO) { clearTimeout(salva.t); salva.t = setTimeout(programmaNotifiche, 500); }
 }
-// ---------- Aspetto: chiaro, scuro o come il telefono ----------
-// Se non si sceglie niente l'app è chiara (voluto da Ale).
-const TEMI = [['chiaro', '☀️ Chiaro'], ['scuro', '🌙 Scuro'], ['telefono', '📱 Come il telefono']];
-const telefonoScuro = window.matchMedia('(prefers-color-scheme: dark)');
-function applicaTema() {
-  const tema = dati.impostazioni.tema || 'chiaro';
-  const scuro = tema === 'scuro' || (tema === 'telefono' && telefonoScuro.matches);
-  document.documentElement.classList.toggle('scuro', scuro);
-  document.querySelector('meta[name="theme-color"]').content = scuro ? '#0f141c' : '#f2f4f8';
-  // Su Android anche ora, batteria ecc. in alto devono restare leggibili.
-  if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: scuro ? 'DARK' : 'LIGHT' }).catch(() => {});
-}
-telefonoScuro.addEventListener('change', applicaTema);
-applicaTema();
+// ---------- Aspetto ----------
+// Un solo aspetto, chiaro con schede verdi e colorate (voluto da Ale): i colori sono in cima a style.css.
+// Su Android ora, batteria ecc. in alto devono restare scuri.
+if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: 'LIGHT' }).catch(() => {});
+// Colore di ogni scheda: fisso per quelle di base, a rotazione per quelle create.
+const TINTE = ['giallo', 'rosso', 'arancio'];
+const TINTE_BASE = { auto: 'verde', documenti: 'blu', pagamenti: 'petrolio' };
+const tintaArea = a => 'tinta-' + (TINTE_BASE[a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base).indexOf(a)) % TINTE.length]);
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
@@ -660,7 +650,7 @@ function schermataArea(id) {
     // AUTO: un riquadro per ogni auto + "Nuova auto"
     elenco = `<div class="griglia">${(dati.auto || []).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
-      return `<div class="area riquadro-auto tinta-blu" data-auto="${esc(au.id)}" role="button" tabindex="0">
+      return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
         <span class="ico">${svgAuto(au.colore || '#d64545', '', au.forma)}</span>
         <span class="nome">${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span>
         <span class="nome targa">${esc(au.targa || '')}</span>
@@ -671,7 +661,7 @@ function schermataArea(id) {
   } else if (a.aRiquadri) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
     elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
-      <div class="area riquadro-doc tinta-celeste" data-doc="${esc(x.id)}" role="button" tabindex="0">
+      <div class="area riquadro-doc tinta-blu" data-doc="${esc(x.id)}" role="button" tabindex="0">
         <span class="ico">${iconaHtml(a.icona)}</span>
         <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
         <span class="conta">${esc(x.rif || '')}</span>
@@ -1108,9 +1098,6 @@ function schermataImpostazioni() {
   intestazione('Impostazioni', '#/');
   const imp = dati.impostazioni;
   $('#contenuto').innerHTML = `
-    <div class="scheda"><h2>🎨 Aspetto</h2>
-      <div class="scelta-tema">${TEMI.map(([k, n]) => `<button type="button" data-tema="${k}" aria-pressed="${k === (imp.tema || 'chiaro')}">${n}</button>`).join('')}</div>
-    </div>
     <div class="scheda"><h2>Avvisi predefiniti</h2>
       <p class="nota">Valgono per le nuove scadenze. Puoi cambiarli per ognuna.</p>
       ${campoAvvisi(imp.avvisi)}
@@ -1150,10 +1137,6 @@ function schermataImpostazioni() {
     </div>
     <p class="nota" style="text-align:center">Le mie Scadenze · versione ${VERSIONE} · by Ale<br>I dati restano solo su questo telefono.</p>`;
   attivaAvvisi(v => { imp.avvisi = v; salva(); toast('Avvisi salvati'); });
-  document.querySelectorAll('[data-tema]').forEach(b => b.onclick = () => {
-    imp.tema = b.dataset.tema; salva(); applicaTema();
-    document.querySelectorAll('[data-tema]').forEach(x => x.setAttribute('aria-pressed', x === b));
-  });
   $('#apri-scadute').onclick = () => vai('#/scadute');
   $('#mio-nome').onchange = e => { imp.nome = e.target.value.trim(); salva(); toast('Nome salvato'); };
   $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };
@@ -1258,7 +1241,6 @@ document.addEventListener('visibilitychange', () => {
 
 // ---------- Navigazione ----------
 function mostra() {
-  applicaTema();
   if (!sbloccata) return;
   const [, pagina, id, terzo] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
