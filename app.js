@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.23';
+const VERSIONE = '1.24';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -514,6 +514,20 @@ function intestazione(titolo, indietro) {
   document.title = titolo;
 }
 
+// Linea del tempo in cima alla home: la prossima scadenza e un punto per ogni giorno con scadenze nei prossimi 30.
+function lineaTempo(future) {
+  if (!future.length) return '';
+  const g = giorniMancanti(future[0].data);
+  const giorni = [...new Set(future.filter(imminente).map(s => giorniMancanti(s.data)))];
+  // La luce attraversa la linea in 4 secondi: ogni punto si accende quando ci passa sopra.
+  const punti = giorni.map(n => `<i class="lt-punto lt-${colore(n)}" style="left:${(n / 30 * 100).toFixed(1)}%;--quando:${(n / 30 * 4).toFixed(2)}s"></i>`).join('');
+  return `<div class="linea-tempo" id="linea-tempo" role="button" tabindex="0">
+    <div class="lt-testa"><div class="lt-info"><div class="lt-sopra">Prossima scadenza</div><div class="lt-nome">${esc(titoloScadenza(future[0]))}</div></div>
+      <div class="lt-giorni">${g === 0 ? 'Oggi' : `${g} <small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</div></div>
+    <div class="lt-linea" aria-hidden="true"><i class="lt-scia"></i>${punti}<i class="lt-corsa"><b></b></i></div>
+    <div class="lt-sotto" aria-hidden="true"><span>Oggi</span><span>30 giorni</span></div></div>`;
+}
+
 const MAX_SCADUTE_HOME = 5;
 function schermataHome() {
   intestazione('Le mie Scadenze', null);
@@ -534,7 +548,7 @@ function schermataHome() {
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
-  $('#contenuto').innerHTML = `
+  $('#contenuto').innerHTML = `${lineaTempo(future)}
     <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? `<span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>` : ''}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
@@ -547,6 +561,7 @@ function schermataHome() {
     ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le archiviate (${archivio.length})</button>` : ''}
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
+  if (future.length) $('#linea-tempo').onclick = () => vai('#/modifica/' + future[0].id);
   if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   collegaSchede();
