@@ -1,9 +1,9 @@
-/* Un solo aspetto: fondo bianco, schede verdi e colorate, pulsanti verde lime. */
+/* Un solo aspetto: fondo color panna, schede verdi e colorate, pulsanti verde lime. */
 :root {
   color-scheme: light;
   --accento: #0b7a58; --lime: #bfd730; --accento-tenue: #d3e9e1;
-  --sfondo: #ffffff; --testata: #ffffff; --carta: #ffffff; --cerchio: #ffffff; --rialzo: #f1f7f4;
-  --testo: #1f2a26; --grigio: #5d6b65; --bordo: #cfdfd8;
+  --sfondo: #f8f0dc; --testata: #f8f0dc; --carta: #fffcf4; --cerchio: #fffcf4; --rialzo: #fffcf4;
+  --testo: #1f2a26; --grigio: #5c645c; --bordo: #e0d5b9;
   --rosso: #c62828; --giallo: #f0a800; --verde: #1f9d4d;
 }
 * { box-sizing: border-box; }
@@ -224,7 +224,7 @@ form .testata-auto { margin: 4px 0 6px; }
 .avviso-scelta { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 22px;
   background: var(--carta); font: inherit; font-size: 15px; color: var(--grigio); text-align: left; cursor: pointer; }
 .avviso-scelta.si { color: var(--testo); border-color: var(--accento); font-weight: 600; }
-.pallino-scelta { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #cbd6d1; transition: background .15s; }
+.pallino-scelta { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #d8d0ba; transition: background .15s; }
 .avviso-scelta.si .pallino-scelta { background: var(--accento); }
 .ruota-sfondo { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 50; display: flex; align-items: flex-end; }
 .ruota-box { background: var(--carta); width: 100%; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
@@ -249,8 +249,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .riepilogo { background: var(--accento-tenue); border-color: transparent; }
 .riepilogo.attenzione { background: linear-gradient(#7a0c0f, #991416); border: 0; color: #fff; }
 .riepilogo.attenzione .nota { color: #dcec6a; }
-.scheda { background: #f6faf8; }
-.scheda input, .scheda select, .scheda textarea, .blocco-box input, .chiedi-nome-box input, .scheda .avviso-scelta, .scheda .campo-data, .scheda .voce-contenuto { background: #fff; }
+.scheda { background: #fdf7e8; }
+.scheda input, .scheda select, .scheda textarea, .blocco-box input, .chiedi-nome-box input, .scheda .avviso-scelta, .scheda .campo-data, .scheda .voce-contenuto { background: var(--carta); }
 #blocco { background: linear-gradient(#4fa52b, #006b33); }
 /* Schede colorate */
 .area:not(.nuova) { border: 0; color: #fff; background: linear-gradient(var(--da), var(--a)); }
