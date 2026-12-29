@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.25';
+const VERSIONE = '1.26';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -54,7 +54,7 @@ const FORME_AUTO = {
 function svgAuto(colore, classe = '', forma = 'berlina') {
   const f = FORME_AUTO[forma] || FORME_AUTO.berlina;
   return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">
-    <path d="${f.corpo}" fill="${colore}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>
+    <path d="${f.corpo}" fill="${colore}" stroke="rgba(140,150,145,.7)" stroke-width="1.2"/>
     <path d="${f.vetri}" fill="#cfe6f5"/>
     ${f.ruote.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222" stroke="#a5a5aa" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="#bbb"/>`).join('')}</svg>`;
 }
@@ -140,9 +140,9 @@ function salva() {
   if (NATIVO) { clearTimeout(salva.t); salva.t = setTimeout(programmaNotifiche, 500); }
 }
 // ---------- Aspetto ----------
-// Un solo aspetto, chiaro con schede verdi e colorate (voluto da Ale): i colori sono in cima a style.css.
-// Su Android ora, batteria ecc. in alto devono restare scuri.
-if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: 'LIGHT' }).catch(() => {});
+// Un solo aspetto, nero con schede verdi e colorate (voluto da Ale): i colori sono in cima a style.css.
+// Su Android ora, batteria ecc. in alto devono restare chiari.
+if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: 'DARK' }).catch(() => {});
 // Colore di ogni scheda: fisso per quelle di base, a rotazione per quelle create.
 const TINTE = ['giallo', 'rosso', 'arancio'];
 const TINTE_BASE = { auto: 'verde', documenti: 'blu', pagamenti: 'petrolio' };
