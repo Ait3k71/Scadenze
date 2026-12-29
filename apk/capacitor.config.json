@@ -2,9 +2,9 @@
   "appId": "it.lemiescadenze.app",
   "appName": "Le mie Scadenze",
   "webDir": "www",
-  "backgroundColor": "#1c1d1f",
+  "backgroundColor": "#ffffff",
   "plugins": {
-    "SystemBars": { "style": "DARK" },
+    "SystemBars": { "style": "LIGHT" },
     "LocalNotifications": { "smallIcon": "ic_stat_scadenze", "iconColor": "#1f4e79" }
   }
 }

@@ -54,7 +54,7 @@ const FORME_AUTO = {
 function svgAuto(colore, classe = '', forma = 'berlina') {
   const f = FORME_AUTO[forma] || FORME_AUTO.berlina;
   return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">
-    <path d="${f.corpo}" fill="${colore}" stroke="rgba(255,255,255,.55)" stroke-width="1.2"/>
+    <path d="${f.corpo}" fill="${colore}" stroke="rgba(0,0,0,.35)" stroke-width="1.2"/>
     <path d="${f.vetri}" fill="#cfe6f5"/>
     ${f.ruote.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222" stroke="#a5a5aa" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="#bbb"/>`).join('')}</svg>`;
 }
@@ -140,9 +140,13 @@ function salva() {
   if (NATIVO) { clearTimeout(salva.t); salva.t = setTimeout(programmaNotifiche, 500); }
 }
 // ---------- Aspetto ----------
-// Un solo aspetto, scuro con accenti gialli (voluto da Ale): i colori sono in cima a style.css.
-// Su Android ora, batteria ecc. in alto devono restare chiari.
-if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: 'DARK' }).catch(() => {});
+// Un solo aspetto, chiaro con schede verdi e colorate (voluto da Ale): i colori sono in cima a style.css.
+// Su Android ora, batteria ecc. in alto devono restare scuri.
+if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: 'LIGHT' }).catch(() => {});
+// Colore di ogni scheda: fisso per quelle di base, a rotazione per quelle create.
+const TINTE = ['giallo', 'rosso', 'arancio'];
+const TINTE_BASE = { auto: 'verde', documenti: 'blu', pagamenti: 'petrolio' };
+const tintaArea = a => 'tinta-' + (TINTE_BASE[a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base).indexOf(a)) % TINTE.length]);
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
@@ -524,7 +528,7 @@ function schermataHome() {
   // Prima le schede con la scadenza più vicina; quelle senza scadenze in arrivo restano in fondo.
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
   const riquadri = [...dati.aree].sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
-    `<div class="area" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
+    `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
       <span class="nome">${esc(a.nome)}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
 
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
@@ -646,7 +650,7 @@ function schermataArea(id) {
     // AUTO: un riquadro per ogni auto + "Nuova auto"
     elenco = `<div class="griglia">${(dati.auto || []).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
-      return `<div class="area riquadro-auto" data-auto="${esc(au.id)}" role="button" tabindex="0">
+      return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
         <span class="ico">${svgAuto(au.colore || '#d64545', '', au.forma)}</span>
         <span class="nome">${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span>
         <span class="nome targa">${esc(au.targa || '')}</span>
@@ -657,7 +661,7 @@ function schermataArea(id) {
   } else if (a.aRiquadri) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
     elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
-      <div class="area riquadro-doc" data-doc="${esc(x.id)}" role="button" tabindex="0">
+      <div class="area riquadro-doc tinta-blu" data-doc="${esc(x.id)}" role="button" tabindex="0">
         <span class="ico">${iconaHtml(a.icona)}</span>
         <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
         <span class="conta">${esc(x.rif || '')}</span>

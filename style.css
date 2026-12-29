@@ -1,10 +1,10 @@
-/* Un solo aspetto: fondo quasi nero, riquadri grigio scuro, testi bianchi, accenti gialli. */
+/* Un solo aspetto: fondo bianco, schede verdi e colorate, pulsanti verde lime. */
 :root {
-  color-scheme: dark;
-  --accento: #e8dc35; --su-accento: #1c1d1f; --accento-tenue: #403f2a;
-  --sfondo: #1c1d1f; --testata: #454549; --carta: #2e2f33; --cerchio: #17181a; --rialzo: #3a3b40;
-  --testo: #f7f7f7; --grigio: #b9bac0; --bordo: #47484e;
-  --rosso: #ff7b7b; --giallo: #ffae35; --verde: #58cc85;
+  color-scheme: light;
+  --accento: #0b7a58; --lime: #bfd730; --accento-tenue: #d3e9e1;
+  --sfondo: #ffffff; --testata: #ffffff; --carta: #ffffff; --cerchio: #ffffff; --rialzo: #f1f7f4;
+  --testo: #1f2a26; --grigio: #5d6b65; --bordo: #cfdfd8;
+  --rosso: #c62828; --giallo: #f0a800; --verde: #1f9d4d;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--sfondo); }
@@ -23,7 +23,7 @@ body {
 .barra h1 { flex: 1; min-width: 0; margin: 0; font-size: 18px; font-weight: 700; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .in-home .barra h1 { font-size: 28px; font-weight: 800; letter-spacing: -.6px; text-align: left; }
 .btn-icona {
-  flex: none; width: 42px; height: 42px; border: 1px solid #6a6b71; border-radius: 50%; padding: 0;
+  flex: none; width: 42px; height: 42px; border: 1px solid var(--bordo); border-radius: 50%; padding: 0;
   background: var(--sfondo); color: var(--testo); cursor: pointer; display: flex; align-items: center; justify-content: center;
 }
 .btn-icona[hidden] { visibility: hidden; }
@@ -55,8 +55,8 @@ main { padding: 16px; max-width: 640px; margin: 0 auto; }
 .area .nome { font-weight: 700; font-size: 16px; line-height: 1.25; margin-top: 14px; display: block; overflow-wrap: anywhere; }
 .area .conta { font-size: 14px; color: var(--grigio); display: block; margin-top: 3px; }
 .etichetta { display: inline-block; padding: 3px 9px; border-radius: 20px; font-size: 13px; font-weight: 600; white-space: nowrap; }
-.et-rosso { background: #5a2529; color: #ffb3b3; } .et-giallo { background: #55390f; color: #ffcf7d; } .et-verde { background: #1f4730; color: #9be8b8; }
-.area.nuova { border: 1.5px dashed #6a6b71; background: transparent; }
+.et-rosso { background: #fbdcdc; color: #9c1c1c; } .et-giallo { background: #ffefbd; color: #6b4a00; } .et-verde { background: #d3e9e1; color: #0a5c42; }
+.area.nuova { border: 1.5px dashed #7fb8a4; background: transparent; }
 .area.nuova .ico { background: transparent; border: 2px solid var(--accento); color: var(--accento); font-size: 32px; font-weight: 400; }
 
 .lista { list-style: none; margin: 0; padding: 0; }
@@ -84,12 +84,12 @@ main { padding: 16px; max-width: 640px; margin: 0 auto; }
 
 .btn {
   display: block; width: 100%; padding: 14px; margin-top: 12px;
-  border: 1.5px solid transparent; border-radius: 28px; font: inherit; font-weight: 600; cursor: pointer;
-  background: var(--accento); color: var(--su-accento);
+  border: 1.5px solid transparent; border-radius: 14px; font: inherit; font-weight: 600; cursor: pointer;
+  background: var(--lime); color: #1f2a26;
 }
 .btn.secondario { background: transparent; border-color: var(--accento); color: var(--accento); }
-.btn.pericolo { background: #4a2529; color: var(--rosso); }
-.btn.verde { background: var(--verde); color: var(--su-accento); }
+.btn.pericolo { background: #fbe6e6; color: var(--rosso); }
+.btn.verde { background: #0b7a58; color: #fff; }
 
 form label { display: block; font-weight: 600; margin: 14px 0 6px; }
 input, select, textarea {
@@ -117,7 +117,7 @@ textarea { min-height: 70px; resize: vertical; }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom));
-  transform: translateX(-50%); background: #f7f7f7; color: #1c1d1f;
+  transform: translateX(-50%); background: #1f2a26; color: #fff;
   padding: 12px 18px; border-radius: 12px; max-width: 90%; z-index: 20;
 }
 
@@ -143,7 +143,7 @@ form label.mini, .mini {
   display: block; text-align: center; margin: 0; padding: 8px 4px; border-radius: 8px; border: 0;
   background: var(--accento-tenue); color: var(--accento); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer;
 }
-.mini.rosso-t { background: #4a2529; color: var(--rosso); }
+.mini.rosso-t { background: #fbe6e6; color: var(--rosso); }
 .mini[hidden] { display: none; }
 #visore {
   position: fixed; inset: 0; z-index: 60; background: rgba(0,0,0,.92);
@@ -224,7 +224,7 @@ form .testata-auto { margin: 4px 0 6px; }
 .avviso-scelta { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid var(--bordo); border-radius: 22px;
   background: var(--carta); font: inherit; font-size: 15px; color: var(--grigio); text-align: left; cursor: pointer; }
 .avviso-scelta.si { color: var(--testo); border-color: var(--accento); font-weight: 600; }
-.pallino-scelta { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #55565c; transition: background .15s; }
+.pallino-scelta { flex: none; width: 22px; height: 22px; border-radius: 50%; background: #cbd6d1; transition: background .15s; }
 .avviso-scelta.si .pallino-scelta { background: var(--accento); }
 .ruota-sfondo { position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 50; display: flex; align-items: flex-end; }
 .ruota-box { background: var(--carta); width: 100%; border-radius: 16px 16px 0 0; padding-bottom: env(safe-area-inset-bottom); }
@@ -232,7 +232,7 @@ form .testata-auto { margin: 4px 0 6px; }
 .ruota-testa button { border: 0; background: none; color: var(--accento); font: inherit; font-size: 17px; cursor: pointer; padding: 6px; }
 .ruota-ok { font-weight: 700 !important; }
 .ruota-colonne { position: relative; display: flex; height: 200px; overflow: hidden; }
-.ruota-lente { position: absolute; left: 10px; right: 10px; top: 80px; height: 40px; background: rgba(232,220,53,.16); border-radius: 10px; pointer-events: none; }
+.ruota-lente { position: absolute; left: 10px; right: 10px; top: 80px; height: 40px; background: rgba(11,122,88,.13); border-radius: 10px; pointer-events: none; }
 .ruota { flex: 1; overflow-y: scroll; scroll-snap-type: y mandatory; padding: 80px 0; scrollbar-width: none;
   -webkit-mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask-image: linear-gradient(transparent, #000 35%, #000 65%, transparent); }
 .ruota::-webkit-scrollbar { display: none; }
@@ -240,6 +240,22 @@ form .testata-auto { margin: 4px 0 6px; }
 
 /* Campi dentro i riquadri: un tono più scuri, così si vede dove si scrive */
 .scheda input, .scheda select, .scheda textarea, .blocco-box input, .chiedi-nome-box input, .scheda .avviso-scelta, .scheda .campo-data { background: var(--sfondo); }
-::placeholder { color: #96979e; opacity: 1; }
+::placeholder { color: #7d8a84; opacity: 1; }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--accento); }
 input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-visible { outline: 2px solid var(--accento); outline-offset: 1px; }
+
+.barra { border-bottom: 1px solid var(--bordo); }
+.in-home .barra h1 { color: #0b6b4d; }
+.riepilogo { background: var(--accento-tenue); border-color: transparent; }
+.riepilogo.attenzione { background: linear-gradient(#7a0c0f, #991416); border: 0; color: #fff; }
+.riepilogo.attenzione .nota { color: #dcec6a; }
+.scheda { background: #f6faf8; }
+.scheda input, .scheda select, .scheda textarea, .blocco-box input, .chiedi-nome-box input, .scheda .avviso-scelta, .scheda .campo-data, .scheda .voce-contenuto { background: #fff; }
+#blocco { background: linear-gradient(#4fa52b, #006b33); }
+/* Schede colorate */
+.area:not(.nuova) { border: 0; color: #fff; background: linear-gradient(var(--da), var(--a)); }
+.tinta-verde { --da: #58a92c; --a: #006f33; } .tinta-blu { --da: #1580cf; --a: #00549a; } .tinta-petrolio { --da: #169a75; --a: #075f45; }
+.tinta-giallo { --da: #ffd522; --a: #dfae00; } .tinta-rosso { --da: #b3201f; --a: #760b0e; } .tinta-arancio { --da: #ef7d1a; --a: #b84a00; }
+.area.tinta-giallo { color: #1f2a26; }
+.area:not(.nuova) .conta { color: inherit; }
+.area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
