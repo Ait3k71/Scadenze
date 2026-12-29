@@ -23,7 +23,7 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.20';
+const VERSIONE = '1.21';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -68,7 +68,7 @@ const TINTE = ['viola', 'rosa', 'turchese', 'arancio'];
 const TINTE_BASE = { auto: 'blu', documenti: 'celeste', pagamenti: 'verde' };
 const tintaArea = a => 'tinta-' + (TINTE_BASE[a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base).indexOf(a)) % TINTE.length]);
 function iconaArea(a, classe = '') {
-  return a.colori ? svgAuto(a.colore || '#d64545', classe) : esc(a.icona);
+  return a.colori ? svgAuto(a.colore || '#d64545', classe) : iconaHtml(a.icona);
 }
 async function copia(testo) {
   try { await navigator.clipboard.writeText(testo); }
@@ -92,7 +92,17 @@ const RIPETIZIONI = [
   [12, 'Ogni anno'], [24, 'Ogni 2 anni'], [60, 'Ogni 5 anni'],
 ];
 const AVVISI_POSSIBILI = [60, 30, 15, 7, 3, 1, 0];
-const ICONE = ['🏠', '💊', '🐶', '🎓', '💳', '📱', '🏍️', '⚽', '🏦', '🔧', '✈️', '📦'];
+// Icone per le schede, divise per gruppo. La 📹 viene mostrata come webcam disegnata (vedi iconaHtml).
+const GRUPPI_ICONE = [
+  ['Casa', ['🏠', '🔑', '💡', '🔥', '💧', '🧺', '🛋️', '🪴', '🔧', '📦']],
+  ['Tecnologia', ['💻', '🖥️', '📹', '📱', '📺', '🖨️', '🎮', '🎧', '⌚', '📷', '🌐', '☁️']],
+  ['Soldi e lavoro', ['💳', '🏦', '🧾', '💼', '🛡️', '🛒', '📅', '✉️']],
+  ['Persona e famiglia', ['💊', '🩺', '🦷', '👓', '💅', '💇', '👶', '🎓', '🐶', '🐱', '🎂', '🎁']],
+  ['Sport e tempo libero', ['⚽', '🏋️', '🚲', '🏍️', '✈️', '🏖️', '🎬', '🎵', '📚', '🍽️']],
+];
+const ICONE = GRUPPI_ICONE.flatMap(g => g[1]);
+const SVG_WEBCAM = '<svg class="svg-webcam" viewBox="0 0 48 48" role="img" aria-label="Webcam"><path d="M24 33v7M13 43q0-4 11-4t11 4Z" fill="#5b6675" stroke="#5b6675" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="20" r="16" fill="#e9edf2" stroke="#8894a5" stroke-width="2"/><circle cx="24" cy="20" r="9.5" fill="#1f2937"/><circle cx="24" cy="20" r="5" fill="#2f6fb5"/><circle cx="21.5" cy="17.5" r="1.8" fill="#fff"/><circle cx="35" cy="20" r="1.5" fill="#e23b3b"/></svg>';
+const iconaHtml = i => i === '📹' ? SVG_WEBCAM : esc(i);
 
 // ---------- Dati ----------
 function caricaDati() {
@@ -157,9 +167,14 @@ const attive = () => dati.scadenze.filter(s => !archiviata(s));
 const imminente = s => { const g = giorniMancanti(s.data); return g >= 0 && g <= 30; };
 const perData = (a, b) => a.data.localeCompare(b.data);
 const SVG_TRIANGOLO = '<svg class="triangolo" viewBox="0 0 24 24" role="img" aria-label="Sta per scadere"><path d="M12 3.2 22 20.5H2Z" fill="#ffc720" stroke="#e0a100" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#3a2c00" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#3a2c00"/></svg>';
-// "2 scadenze" e, se una sta per scadere, il triangolo giallo in fondo.
-const contaScadenze = (lista, vuoto) => (!lista.length ? vuoto : `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}`)
-  + (lista.some(imminente) ? ' ' + SVG_TRIANGOLO : '');
+// "2 scadenze" e il triangolo giallo se stanno per scadere tutte; se sono solo alcune, sotto c'è scritto quante.
+function contaScadenze(lista, vuoto) {
+  if (!lista.length) return vuoto;
+  const tot = `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}`;
+  const n = lista.filter(imminente).length;
+  if (!n) return tot;
+  return n === lista.length ? `${tot} ${SVG_TRIANGOLO}` : `${tot}<span class="in-arrivo">${SVG_TRIANGOLO} ${n} entro 30 giorni</span>`;
+}
 
 // ---------- Date ----------
 function oggi() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -579,7 +594,7 @@ function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return riga(`data-id="${esc(s.id)}"`, `<span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
-    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : esc(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
+    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : iconaHtml(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
     <span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
@@ -638,6 +653,7 @@ function attivaScorrimento(v) {
 function schermataArea(id) {
   const a = trovaArea(id); if (!a) return vai('#/');
   intestazione(a.colori ? a.nome : a.icona + ' ' + a.nome, '#/');
+  if (!a.colori) $('#titolo').innerHTML = iconaHtml(a.icona) + ' ' + esc(a.nome);
   const sue = attive().filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
   let elenco;
   if (a.colori) {
@@ -656,7 +672,7 @@ function schermataArea(id) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
     elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
       <div class="area riquadro-doc tinta-celeste" data-doc="${esc(x.id)}" role="button" tabindex="0">
-        <span class="ico">${esc(a.icona)}</span>
+        <span class="ico">${iconaHtml(a.icona)}</span>
         <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
         <span class="conta">${esc(x.rif || '')}</span>
         <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`; }).join('')}
@@ -1023,14 +1039,17 @@ function schermataModuloScheda(id) {
   let icona = a ? a.icona : ICONE[0];
   let colore = (a && a.colore) || '#d64545';
   const baseDi = a && a.base ? AREE_BASE.find(b => b.id === a.id) : null;
-  const icone = [...new Set([...(baseDi ? [baseDi.icona] : []), ...(a ? [a.icona] : []), ...ICONE])];
+  // In cima l'icona di base e quella attuale, se non sono già nei gruppi qui sotto.
+  const altre = [...new Set([...(baseDi ? [baseDi.icona] : []), ...(a ? [a.icona] : [])])].filter(i => !ICONE.includes(i));
+  const gruppi = [...(altre.length ? [['Attuale', altre]] : []), ...GRUPPI_ICONE];
+  const tastoIcona = i => `<button type="button" data-i="${esc(i)}" class="${i === icona ? 'scelta' : ''}">${iconaHtml(i)}</button>`;
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       <label for="nome">Nome della scheda</label>
       <input id="nome" required value="${esc(a ? a.nome : '')}" placeholder="es. CASA, SALUTE, ANIMALI">
       <label>Icona</label>
       ${a && a.colori ? `<div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === colore ? 'scelto' : ''}" data-colore="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div>`
-        : `<div class="icone">${icone.map(i => `<button type="button" data-i="${esc(i)}" class="${i === icona ? 'scelta' : ''}">${esc(i)}</button>`).join('')}</div>`}
+        : gruppi.map(([n, l]) => `<div class="nota gruppo-icone">${n}</div><div class="icone">${l.map(tastoIcona).join('')}</div>`).join('')}
       ${a && a.base ? '' : `<label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
       <input id="tipi" value="${esc(a ? (a.tipi || []).filter(t => t !== 'Altro').join(', ') : '')}" placeholder="es. Affitto, Condominio, Caldaia">`}
       <button class="btn" type="submit">${a ? '💾 Salva scheda' : 'Crea scheda'}</button>
