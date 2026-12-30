@@ -1,0 +1,11 @@
+*
+!/index.html
+!/app.js
+!/style.css
+!/sw.js
+!/manifest.json
+!/robots.txt
+!/scarica.html
+!/icons
+!/icons/*
+!/_redirects
