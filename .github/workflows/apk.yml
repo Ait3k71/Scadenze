@@ -1,5 +1,5 @@
 # Crea l'APK Android ogni volta che l'app viene modificata,
-# e lo mette nella pagina "Releases" del repository.
+# lo mette nella pagina "Releases" del repository e tra i file del sito (Cloudflare).
 name: Crea APK Android
 
 on:
@@ -65,3 +65,15 @@ jobs:
             --title "Le mie Scadenze 1.27.${{ github.run_number }}" \
             --notes "Scarica LeMieScadenze.apk qui sotto e aprilo sul telefono Android." \
             --latest
+
+      - name: Mette l'APK nel sito
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add LeMieScadenze.apk
+          git commit -m "APK Android aggiornato (${{ github.run_number }})"
+          for i in 1 2 3; do
+            git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
+            sleep 5
+          done
+          exit 1
