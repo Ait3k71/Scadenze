@@ -302,6 +302,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .faq summary::after { content: ''; flex: none; width: 9px; height: 9px; margin: 0 4px 0 auto; border: solid var(--accento); border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
 .faq[open] summary::after { transform: rotate(-135deg); }
 .faq-ico { flex: none; font-size: 21px; }
+.faq p, .faq li { overflow-wrap: anywhere; }
 .faq p { margin: 0 16px 12px; font-size: 16px; color: #d3dad6; }
 .faq p b { color: var(--testo); }
 .faq ol { margin: 0 16px 12px; padding-left: 22px; font-size: 16px; color: #d3dad6; }

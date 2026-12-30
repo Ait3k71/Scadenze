@@ -1132,14 +1132,16 @@ function schermataScadute(da) {
 // Si aprono da sole dopo il nome, solo ad app appena installata; poi si ritrovano in Impostazioni.
 // Vanno tenute allineate a quello che l'app fa davvero.
 const FAQ = [
-  ...(NATIVO ? [] : [['📲', "Come metto l'app sull'iPhone?", `
+  ['📲', "Come installo l'app su iPhone?", `
     <p>Fallo <b>prima di inserire le scadenze</b>:</p>
-    <ol><li>Apri questa pagina con <b>Safari</b>.</li>
+    <ol><li>Apri con <b>Safari</b> il sito <b>scadenze.ale71app.workers.dev</b></li>
       <li>Tocca <b>Condividi</b> (il quadrato con la freccia in su). Se non lo vedi, tocca prima i <b>tre puntini</b> in basso.</li>
       <li>Scorri e scegli <b>Aggiungi alla schermata Home</b>. Se compare <b>Apri come app web</b>, lascialo acceso.</li>
       <li>Tocca <b>Aggiungi</b>.</li></ol>
     <p>Da quel momento apri l'app <b>sempre dalla nuova icona</b>. La prima volta può chiederti di nuovo il nome: è normale.</p>
-    <p>Se la stai già usando dall'icona, sei a posto.</p>`]]),
+    <p>Se la stai già usando dall'icona, sei a posto.</p>`],
+  ['🤖', "Come installo l'app su Android?", `
+    <p>Apri il sito <b>scadenze.ale71app.workers.dev/scarica.html</b>, tocca <b>Scarica per Android</b> e apri il file scaricato. Se il telefono lo chiede, <b>consenti</b> l'installazione, poi tocca <b>Installa</b>. Basta così.</p>`],
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Auto</b> crea prima la tua auto: le scadenze (bollo, revisione, assicurazione…) si aggiungono dentro ogni auto.</p>
@@ -1179,11 +1181,12 @@ const FAQ = [
 // da: 'inizio' = prima apertura, 'home' = dal cerchio, altrimenti da Impostazioni
 function schermataFaq(da) {
   const inizio = da === 'inizio';
+  const aperta = NATIVO ? 2 : 0; // prima apertura: sull'app Android, già installata, si parte da come aggiungere una scadenza
   intestazione(inizio ? 'Come funziona' : 'Domande frequenti', inizio || da === 'home' ? '#/' : '#/impostazioni');
   $('#contenuto').innerHTML = `
     ${inizio ? `<div class="riepilogo"><b>Ciao${mioNome() ? ' ' + esc(mioNome()) : ''}!</b><br>Qui trovi le risposte alle domande più comuni. Tocca una domanda per leggerla.
       <span class="nota">Le ritrovi quando vuoi in Impostazioni.</span></div>` : ''}
-    ${FAQ.map(([icona, domanda, risposta], i) => `<details class="scheda faq" ${inizio && !i ? 'open' : ''}><summary><span class="faq-ico">${icona}</span><span>${domanda}</span></summary>${risposta}</details>`).join('')}
+    ${FAQ.map(([icona, domanda, risposta], i) => `<details class="scheda faq" ${inizio && i === aperta ? 'open' : ''}><summary><span class="faq-ico">${icona}</span><span>${domanda}</span></summary>${risposta}</details>`).join('')}
     ${inizio ? '<button class="btn" id="faq-inizia">Ho capito, inizia</button>' : ''}`;
   if (inizio) $('#faq-inizia').onclick = () => vai('#/');
 }
