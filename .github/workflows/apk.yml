@@ -61,16 +61,18 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.27.${{ github.run_number }}" LeMieScadenze.apk \
-            --title "Le mie Scadenze 1.27.${{ github.run_number }}" \
+          gh release create "v1.28.${{ github.run_number }}" LeMieScadenze.apk \
+            --title "Le mie Scadenze 1.28.${{ github.run_number }}" \
             --notes "Scarica LeMieScadenze.apk qui sotto e aprilo sul telefono Android." \
             --latest
 
+      # versione.json esce insieme all'APK: così l'app Android avvisa solo quando il file nuovo è già pronto.
       - name: Mette l'APK nel sito
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add LeMieScadenze.apk
+          node apk/versione-json.js
+          git add LeMieScadenze.apk versione.json
           git commit -m "APK Android aggiornato (${{ github.run_number }})"
           for i in 1 2 3; do
             git pull --rebase --autostash origin main && git push origin HEAD:main && exit 0
