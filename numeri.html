@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Numeri di Scadenze</title>
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #000; color: #f5f7f6; font: 17px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 640px; margin: 0 auto; padding: calc(20px + env(safe-area-inset-top)) 16px 40px; }
+    h1 { margin: 0 0 4px; font-size: 28px; letter-spacing: -.6px; }
+    h2 { margin: 30px 0 8px; font-size: 20px; }
+    .nota { color: #aab3ae; font-size: 15px; margin: 0; }
+    .totali { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; }
+    .totale { background: #1a1d1c; border: 1px solid #343a37; border-radius: 18px; padding: 14px 16px; }
+    .totale b { display: block; font-size: 42px; line-height: 1.15; }
+    .totale .lime { color: #cfe84a; font-weight: 600; }
+    .totale span { display: block; font-size: 15px; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { padding: 10px 4px; text-align: right; border-bottom: 1px solid #343a37; }
+    th { color: #aab3ae; font-size: 14px; font-weight: 600; vertical-align: bottom; }
+    th:first-child, td:first-child { text-align: left; }
+    td small { display: block; color: #aab3ae; font-size: 13px; }
+    button { width: 100%; margin-top: 20px; padding: 15px; border: 0; border-radius: 14px; background: #cfe84a; color: #10140a; font: inherit; font-weight: 700; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Numeri di Scadenze</h1>
+    <p class="nota" id="stato">Carico i numeri…</p>
+    <div id="numeri" hidden>
+      <div class="totali" id="totali"></div>
+      <h2>Giorno per giorno</h2>
+      <table><thead><tr><th>Giorno</th><th>Pagina aperta</th><th>APK scaricato</th></tr></thead><tbody id="giorni"></tbody></table>
+      <p class="nota" style="margin-top:16px">Se una persona apre la pagina due volte, conta due. Chi scarica l'APK potrebbe non averlo installato. Su iPhone si vede solo l'apertura della pagina. Chi scrive a mano l'indirizzo senza /locandina finisce tra gli altri.</p>
+    </div>
+    <button id="aggiorna">Aggiorna</button>
+  </main>
+  <script>
+    const $ = id => document.getElementById(id);
+    const giornoBello = g => new Date(g + 'T12:00:00').toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    async function carica() {
+      $('stato').textContent = 'Carico i numeri…';
+      try {
+        const r = await fetch('/numeri', { method: 'POST', headers: { 'X-Chiave': location.hash.slice(1) } });
+        if (r.status === 403) { $('numeri').hidden = true; $('stato').textContent = 'Pagina riservata: aprila dal link completo che hai salvato.'; return; }
+        if (!r.ok) throw new Error(r.status);
+        const { oggi, righe } = await r.json();
+        const somma = (cosa, da, g) => righe.filter(x => x.cosa === cosa && (!da || x.da === da) && (!g || x.giorno === g)).reduce((t, x) => t + x.n, 0);
+        $('totali').innerHTML = [['apertura', 'Pagina aperta'], ['apk', 'APK scaricato']].map(([cosa, nome]) =>
+          `<div class="totale"><span>${nome}</span><b>${somma(cosa)}</b><span class="lime">${somma(cosa, 'locandina')} dalla locandina</span><span class="nota">${somma(cosa, 'link')} da altri link</span></div>`).join('');
+        const giorni = [...new Set([oggi, ...righe.map(x => x.giorno)])].sort().reverse();
+        const cella = (cosa, g) => `<td>${somma(cosa, '', g)}<small>${somma(cosa, 'locandina', g)} locandina</small></td>`;
+        $('giorni').innerHTML = giorni.map(g => `<tr><td>${g === oggi ? 'Oggi' : giornoBello(g)}</td>${cella('apertura', g)}${cella('apk', g)}</tr>`).join('');
+        $('stato').textContent = 'Aggiornati alle ' + new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+        $('numeri').hidden = false;
+      } catch (e) { $('stato').textContent = 'Non riesco a caricare i numeri. Controlla internet e riprova tra poco.'; }
+    }
+    $('aggiorna').onclick = carica;
+    addEventListener('hashchange', carica);
+    carica();
+  </script>
+</body>
+</html>
