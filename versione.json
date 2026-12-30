@@ -1,6 +1,13 @@
 {
-  "versione": "1.28",
+  "versione": "1.29",
   "novita": [
+    {
+      "versione": "1.29",
+      "cose": [
+        "In Impostazioni trovi le Domande frequenti: come funziona l'app, dove sono i dati, come fare il backup",
+        "Il cerchio in cima alla schermata iniziale si vede anche quando non hai scadenze"
+      ]
+    },
     {
       "versione": "1.28",
       "cose": [
