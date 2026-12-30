@@ -59,12 +59,17 @@
         <li>Se il telefono lo blocca: <b>Impostazioni</b> → attiva <b>Consenti da questa fonte</b> → torna indietro → <b>Installa</b></li>
         <li>Al primo avvio tocca <b>Consenti</b> sulle notifiche</li>
       </ol>
-      <a class="btn principale" href="./LeMieScadenze.apk" download>Scarica per Android</a>
+      <a class="btn principale" id="scarica-apk" href="./LeMieScadenze.apk" download>Scarica per Android</a>
     </div>
 
-    <p class="piede">by Ale</p>
+    <p class="piede">Contiamo solo quante volte si apre questa pagina e si scarica l'app, senza sapere da chi.<br>by Ale</p>
   </div>
   <script>
+    // Conteggio anonimo: parte per conto suo e, se non riesce, non blocca né la pagina né il download.
+    const da = location.pathname.startsWith('/locandina') ? 'locandina' : 'link';
+    const conta = (cosa) => { try { navigator.sendBeacon('/conta?cosa=' + cosa + '&da=' + da); } catch (e) { /* pazienza */ } };
+    conta('apertura');
+    document.getElementById('scarica-apk').addEventListener('click', () => conta('apk'));
     const apri = (q) => {
       for (const k of ['iphone', 'android']) {
         document.getElementById('p-' + k).classList.toggle('aperti', k === q);

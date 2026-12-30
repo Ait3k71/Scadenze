@@ -1,5 +1,11 @@
 {
   "name": "scadenze",
+  "main": "conta/conta.js",
   "compatibility_date": "2026-12-17",
-  "assets": { "directory": ".", "html_handling": "none" }
+  // Il sito resta fatto di file: il programma in conta/ risponde solo agli indirizzi che non sono file.
+  "assets": { "directory": ".", "html_handling": "none", "binding": "ASSETS" },
+  // Memoria dei conteggi, creata da sola alla prima pubblicazione.
+  "durable_objects": { "bindings": [{ "name": "CONTEGGI", "class_name": "Conteggi" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Conteggi"] }],
+  "observability": { "enabled": false }
 }
