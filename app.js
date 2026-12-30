@@ -110,10 +110,13 @@ const iconaHtml = i => i === '📹' ? SVG_WEBCAM : esc(i);
 
 // ---------- Dati ----------
 function caricaDati() {
+  const salvati = localStorage.getItem(CHIAVE);
   try {
-    const d = JSON.parse(localStorage.getItem(CHIAVE));
+    const d = JSON.parse(salvati);
     if (d && d.aree && d.scadenze) return aggiorna(d);
-  } catch (e) { /* dati assenti o rovinati: si riparte */ }
+  } catch (e) { /* dati rovinati: si riparte */ }
+  // Dati presenti ma illeggibili: se ne tiene una copia, perché il primo salvataggio li sostituirebbe.
+  if (salvati) try { localStorage.setItem(CHIAVE + '-illeggibili-' + Date.now(), salvati); } catch (e) { /* memoria piena */ }
   return { aree: AREE_BASE.map(a => ({ ...a })), scadenze: [],
     impostazioni: { avvisi: [30, 7, 0], ora: '09:00' } };
 }
