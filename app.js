@@ -1135,7 +1135,7 @@ const FAQ = [
   ['📲', "Come installo l'app su iPhone?", `
     <p>Fallo <b>prima di inserire le scadenze</b>:</p>
     <ol><li>Apri con <b>Safari</b> il sito <b>scadenze.ale71app.workers.dev</b></li>
-      <li>Tocca <b>Condividi</b> (il quadrato con la freccia in su). Se non lo vedi, tocca prima i <b>tre puntini</b> in basso.</li>
+      <li>Tocca <b>Condividi</b> (il quadrato con la freccia in su). Se non lo vedi, tocca prima le <b>lineette</b> a sinistra dell'indirizzo, oppure i <b>tre puntini</b>: Condividi è lì dentro.</li>
       <li>Scorri e scegli <b>Aggiungi alla schermata Home</b>. Se compare <b>Apri come app web</b>, lascialo acceso.</li>
       <li>Tocca <b>Aggiungi</b>.</li></ol>
     <p>Da quel momento apri l'app <b>sempre dalla nuova icona</b>. La prima volta può chiederti di nuovo il nome: è normale.</p>

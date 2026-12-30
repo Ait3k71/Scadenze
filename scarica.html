@@ -5,57 +5,101 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Scarica Le mie Scadenze</title>
+  <!-- Riquadro con immagine quando si manda il link in chat (WhatsApp e simili) -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:url" content="https://scadenze.ale71app.workers.dev/locandina">
+  <meta property="og:title" content="Le mie Scadenze">
+  <meta property="og:description" content="Ti ricorda bollo, revisione, documenti e pagamenti. Gratis, Android e iPhone.">
+  <meta property="og:image" content="https://scadenze.ale71app.workers.dev/locandina.jpg">
+  <meta property="og:image:type" content="image/jpeg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Locandina dell'app Le mie Scadenze">
   <meta name="theme-color" content="#000000">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <style>
-    /* Stessi colori dell'app: nero, grigio scuro e giallo lime. */
+    /* La pagina riprende la locandina: nero e giallo lime, con i pulsanti nella fascia in basso. */
+    @font-face { font-family: 'Bricolage Grotesque'; font-weight: 400 800; font-display: swap; src: url(/locandina-carattere.woff2) format('woff2'); }
     :root { color-scheme: dark; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: #000; color: #f5f7f6; font-size: 17px; line-height: 1.45;
-      min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      padding: calc(24px + env(safe-area-inset-top)) 20px calc(24px + env(safe-area-inset-bottom));
+    html { background: #000; }
+    body { margin: 0; background: #000; color: #fff; font: 17px/1.4 'Bricolage Grotesque', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .locandina { max-width: 480px; min-height: min(100vh, 800px); min-height: min(100svh, 800px); margin: 0 auto; display: flex; flex-direction: column; container-type: inline-size; }
+    .alto { flex: 1; padding: calc(20px + env(safe-area-inset-top)) 22px 0; display: flex; flex-direction: column; overflow: hidden; }
+    .marca { display: flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
+    .marca img { width: 42px; height: 42px; border-radius: 10px; }
+    h1 { margin: 0 0 0 -1px; padding: 18px 0 20px; font-size: 12.9cqw; line-height: 1.04; font-weight: 800; letter-spacing: -.035em; color: #cfe84a; }
+    .corpo { flex: 1; display: grid; grid-template-columns: 1fr 45%; gap: 14px; }
+    .testi { padding-bottom: 22px; }
+    .testi p { margin: 0; }
+    .testi .prima { font-size: 19px; line-height: 1.2; font-weight: 600; margin-bottom: 16px; }
+    .testi h2 { margin: 0 0 1px; font-size: 16px; line-height: 1.25; font-weight: 700; color: #cfe84a; }
+    .testi h2 + p { font-size: 14.5px; line-height: 1.3; color: #d5dbd8; margin-bottom: 13px; }
+    .testi h2:last-of-type + p { margin-bottom: 0; }
+    .telefono { position: relative; min-height: 290px; }
+    .telefono div { position: absolute; inset: 0 0 -40px 0; border: 5px solid #3a413d; border-radius: 26px; overflow: hidden; background: #000; }
+    .telefono img { display: block; width: 100%; height: auto; margin-top: 8px; }
+    .fascia { position: relative; background: #cfe84a; color: #10140a; padding: 20px 22px calc(18px + env(safe-area-inset-bottom)); }
+    .fascia > h2 { margin: 0 0 12px; font-size: 24px; line-height: 1.1; font-weight: 800; letter-spacing: -.5px; }
+    .scelte { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .scelta {
+      display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 8px; cursor: pointer;
+      border: 3px solid #10140a; border-radius: 16px; background: #10140a; color: #fff; font: inherit; font-size: 20px; font-weight: 700;
     }
-    .box { max-width: 420px; width: 100%; text-align: center; }
-    .logo { width: 96px; height: 96px; border-radius: 22px; }
-    h1 { margin: 14px 0 4px; font-size: 30px; letter-spacing: -.6px; color: #cfe84a; }
-    .sotto { color: #aab3ae; margin: 0 0 22px; }
-    .btn {
-      display: block; width: 100%; padding: 16px; margin-top: 12px; border: 1px solid #343a37; border-radius: 14px;
-      font: inherit; font-weight: 700; font-size: 18px; text-decoration: none; cursor: pointer; text-align: center;
-      background: #1a1d1c; color: #f5f7f6;
-    }
-    .btn.scelto { border-color: #cfe84a; color: #cfe84a; }
-    .btn.principale { background: #cfe84a; border-color: #cfe84a; color: #10140a; }
-    .passi { text-align: left; background: #1a1d1c; border: 1px solid #343a37; border-radius: 18px; padding: 16px; margin-top: 12px; display: none; }
+    .scelta svg { width: 18px; height: 30px; fill: none; stroke: #cfe84a; stroke-width: 4; stroke-linecap: round; flex: none; }
+    .scelta svg circle { fill: #cfe84a; stroke: none; }
+    .qualcuna .scelta:not(.scelto) { background: transparent; color: #10140a; }
+    .qualcuna .scelta:not(.scelto) svg { stroke: #10140a; }
+    .qualcuna .scelta:not(.scelto) circle { fill: #10140a; }
+    .passi { background: #10140a; color: #f5f7f6; border-radius: 18px; padding: 16px; margin-top: 12px; display: none; }
     .passi.aperti { display: block; }
     .passi ol { margin: 6px 0 0; padding-left: 22px; }
-    .passi li { margin: 6px 0; }
+    .passi li { margin: 7px 0; }
     .passi li::marker { color: #cfe84a; font-weight: 700; }
-    .piede { color: #aab3ae; font-size: 13px; margin-top: 22px; }
+    .passi .aiuto { display: block; margin-top: 4px; color: #b9c2bd; }
+    .passi .aiuto b { color: #f5f7f6; }
+    .tasto { width: 1.2em; height: 1.2em; vertical-align: -.25em; fill: none; stroke: #cfe84a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+    .btn { display: block; padding: 15px; margin-top: 14px; border-radius: 14px; background: #cfe84a; color: #10140a; font-weight: 700; font-size: 19px; text-align: center; text-decoration: none; }
+    .piede { margin: 13px 0 0; font-size: 12.5px; line-height: 1.35; color: #2f3a10; }
+    @media (max-width: 375px) {
+      .alto { padding: calc(14px + env(safe-area-inset-top)) 16px 0; }
+      .marca { font-size: 18px; } .marca img { width: 36px; height: 36px; }
+      h1 { padding: 12px 0 14px; }
+      .corpo { grid-template-columns: 1fr 42%; gap: 10px; }
+      .testi { padding-bottom: 14px; }
+      .testi .prima { font-size: 17px; margin-bottom: 11px; }
+      .testi h2 { font-size: 15px; } .testi h2 + p { font-size: 13.5px; line-height: 1.25; margin-bottom: 9px; }
+      .telefono { min-height: 240px; }
+      .fascia { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+      .fascia > h2 { margin-bottom: 9px; font-size: 22px; }
+      .scelta { min-height: 56px; }
+    }
+    button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   </style>
 </head>
 <body>
-  <div class="box">
-    <img class="logo" src="icons/icon-192.png" alt="">
-    <h1>Le mie Scadenze</h1>
-    <p class="sotto">Promemoria per auto, documenti e pagamenti.<br>Gratis, i dati restano sul tuo telefono.</p>
-
-    <button class="btn" id="b-iphone">📱 iPhone</button>
-    <div class="passi" id="p-iphone">
-      <b>Su iPhone (usa Safari):</b>
-      <ol>
-        <li>Tocca il pulsante qui sotto: si apre l'app</li>
-        <li>Tocca il tasto <b>Condividi</b> (il quadrato con la freccia in su)</li>
-        <li>Scegli <b>Aggiungi alla schermata Home</b> e poi <b>Aggiungi</b></li>
-        <li>Apri l'app dall'icona sulla schermata Home</li>
-      </ol>
-      <a class="btn principale" href="./index.html">Apri l'app</a>
+  <div class="locandina">
+    <div class="alto">
+      <div class="marca"><img src="/icons/icon-192.png" alt="">Le mie Scadenze</div>
+      <h1>Quando scade<br>il bollo?</h1>
+      <div class="corpo">
+        <div class="testi">
+          <p class="prima">L'app te lo ricorda prima che sia tardi.</p>
+          <h2>Tutto insieme</h2><p>Auto, documenti, bollette e abbonamenti.</p>
+          <h2>Avvisi quando vuoi tu</h2><p>Notifiche su Android, promemoria nel Calendario su iPhone.</p>
+          <h2>Gratis e privata</h2><p>I dati restano sul tuo telefono.</p>
+        </div>
+        <div class="telefono"><div><img src="/locandina-app.jpg" width="640" height="1385" alt="Schermata dell'app: la prossima scadenza è tra 12 giorni"></div></div>
+      </div>
     </div>
-
-    <button class="btn" id="b-android">🤖 Android</button>
+    <div class="fascia" id="fascia">
+      <h2>Scegli e installala</h2>
+      <div class="scelte">
+        <button class="scelta" id="b-android" aria-expanded="false" aria-controls="p-android"><svg viewBox="0 0 34 56" aria-hidden="true"><rect x="2" y="2" width="30" height="52" rx="5"/><circle cx="17" cy="11" r="2.6"/></svg>Android</button>
+        <button class="scelta" id="b-iphone" aria-expanded="false" aria-controls="p-iphone"><svg viewBox="0 0 34 56" aria-hidden="true"><rect x="2" y="2" width="30" height="52" rx="9"/><path d="M13 10h8"/></svg>iPhone</button>
+      </div>
     <div class="passi" id="p-android">
       <b>Su Android:</b>
       <ol>
@@ -64,10 +108,21 @@
         <li>Se il telefono lo blocca: <b>Impostazioni</b> → attiva <b>Consenti da questa fonte</b> → torna indietro → <b>Installa</b></li>
         <li>Al primo avvio tocca <b>Consenti</b> sulle notifiche</li>
       </ol>
-      <a class="btn principale" id="scarica-apk" href="./LeMieScadenze.apk" download>Scarica per Android</a>
+      <a class="btn" id="scarica-apk" href="./LeMieScadenze.apk" download>Scarica per Android</a>
     </div>
-
-    <p class="piede">Contiamo solo quante volte si apre questa pagina e si scarica l'app, senza sapere da chi.<br>by Ale</p>
+    <div class="passi" id="p-iphone">
+      <b>Su iPhone (usa Safari):</b>
+      <ol>
+        <li>Tocca il pulsante qui sotto: si apre l'app</li>
+        <li>Tocca il tasto <b>Condividi</b> <svg class="tasto" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15V3M8 6.5 12 3l4 3.5M8 10H6v11h12V10h-2"/></svg> (il quadrato con la freccia in su).
+          <span class="aiuto"><b>Non lo vedi?</b> Tocca prima le <b>lineette</b> <svg class="tasto" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h11"/></svg> a sinistra dell'indirizzo, oppure i <b>tre puntini</b>: Condividi è lì dentro.</span></li>
+        <li>Scorri e scegli <b>Aggiungi alla schermata Home</b> e poi <b>Aggiungi</b></li>
+        <li>Apri l'app dall'icona sulla schermata Home</li>
+      </ol>
+      <a class="btn" href="./index.html">Apri l'app</a>
+    </div>
+      <p class="piede">Contiamo solo quante volte si apre questa pagina e si scarica l'app, senza sapere da chi. by Ale</p>
+    </div>
   </div>
   <script>
     // Conteggio anonimo: parte per conto suo e, se non riesce, non blocca né la pagina né il download.
@@ -75,18 +130,21 @@
     const conta = (cosa) => { try { navigator.sendBeacon('/conta?cosa=' + cosa + '&da=' + da); } catch (e) { /* pazienza */ } };
     conta('apertura');
     document.getElementById('scarica-apk').addEventListener('click', () => conta('apk'));
-    const apri = (q) => {
+    // All'inizio si vedono solo i due pulsanti: le istruzioni compaiono dopo il tocco. Un secondo tocco le richiude.
+    const scegli = (q) => {
+      const chiudi = document.getElementById('p-' + q).classList.contains('aperti');
       for (const k of ['iphone', 'android']) {
-        document.getElementById('p-' + k).classList.toggle('aperti', k === q);
-        document.getElementById('b-' + k).classList.toggle('scelto', k === q);
+        const aperto = k === q && !chiudi, b = document.getElementById('b-' + k);
+        document.getElementById('p-' + k).classList.toggle('aperti', aperto);
+        b.classList.toggle('scelto', aperto);
+        b.setAttribute('aria-expanded', aperto);
       }
+      const fascia = document.getElementById('fascia');
+      fascia.classList.toggle('qualcuna', !chiudi);
+      if (!chiudi) fascia.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     };
-    document.getElementById('b-iphone').onclick = () => apri('iphone');
-    document.getElementById('b-android').onclick = () => apri('android');
-    // Apre già la parte giusta per il telefono che si sta usando.
-    const ua = navigator.userAgent;
-    if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) apri('iphone');
-    else if (/Android/.test(ua)) apri('android');
+    document.getElementById('b-iphone').onclick = () => scegli('iphone');
+    document.getElementById('b-android').onclick = () => scegli('android');
   </script>
 </body>
 </html>
