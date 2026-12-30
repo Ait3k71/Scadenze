@@ -57,7 +57,7 @@
     <h1>Le mie Scadenze</h1>
     <p class="sotto">Promemoria per auto, documenti e pagamenti.<br>Gratis, i dati restano sul tuo telefono.</p>
 
-    <button class="btn" id="b-iphone">📱 iPhone</button>
+    <button class="btn principale" id="b-iphone" aria-expanded="false" aria-controls="p-iphone">📱 iPhone</button>
     <div class="passi" id="p-iphone">
       <b>Su iPhone (usa Safari):</b>
       <ol>
@@ -70,7 +70,7 @@
       <a class="btn principale" href="./index.html">Apri l'app</a>
     </div>
 
-    <button class="btn" id="b-android">🤖 Android</button>
+    <button class="btn principale" id="b-android" aria-expanded="false" aria-controls="p-android">🤖 Android</button>
     <div class="passi" id="p-android">
       <b>Su Android:</b>
       <ol>
@@ -90,18 +90,19 @@
     const conta = (cosa) => { try { navigator.sendBeacon('/conta?cosa=' + cosa + '&da=' + da); } catch (e) { /* pazienza */ } };
     conta('apertura');
     document.getElementById('scarica-apk').addEventListener('click', () => conta('apk'));
-    const apri = (q) => {
+    // All'inizio si vedono solo i due pulsanti: le istruzioni compaiono dopo il tocco. Un secondo tocco le richiude.
+    const scegli = (q) => {
+      const chiudi = document.getElementById('p-' + q).classList.contains('aperti');
       for (const k of ['iphone', 'android']) {
-        document.getElementById('p-' + k).classList.toggle('aperti', k === q);
-        document.getElementById('b-' + k).classList.toggle('scelto', k === q);
+        const aperto = k === q && !chiudi, b = document.getElementById('b-' + k);
+        document.getElementById('p-' + k).classList.toggle('aperti', aperto);
+        b.classList.toggle('scelto', aperto);
+        b.classList.toggle('principale', chiudi);
+        b.setAttribute('aria-expanded', aperto);
       }
     };
-    document.getElementById('b-iphone').onclick = () => apri('iphone');
-    document.getElementById('b-android').onclick = () => apri('android');
-    // Apre già la parte giusta per il telefono che si sta usando.
-    const ua = navigator.userAgent;
-    if (/iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) apri('iphone');
-    else if (/Android/.test(ua)) apri('android');
+    document.getElementById('b-iphone').onclick = () => scegli('iphone');
+    document.getElementById('b-android').onclick = () => scegli('android');
   </script>
 </body>
 </html>
