@@ -23,7 +23,15 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.27';
+const VERSIONE = '1.28';
+// Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
+const NOVITA = [
+  { versione: '1.28', cose: [
+    'Quando esce una nuova versione, un avviso come questo ti racconta le novità',
+    'Su Android l\'avviso ha anche il pulsante per aggiornare l\'app',
+  ] },
+];
+const SITO = 'https://scadenze.ale71app.workers.dev/';
 // 190000 -> 190.000
 const kmBelli = v => String(v || '').replace(/\D/g, '').replace(/^0+(?=\d)/, '').replace(/\B(?=(\d{3})+$)/g, '.');
 const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro abitacolo (antipolline)', 'Filtro carburante',
@@ -134,6 +142,7 @@ function aggiorna(d) {
   });
   return d;
 }
+const primaVolta = !localStorage.getItem(CHIAVE); // nessun dato: app appena installata
 let dati = caricaDati();
 function salva() {
   localStorage.setItem(CHIAVE, JSON.stringify(dati));
@@ -1236,9 +1245,62 @@ function chiediNome() {
   };
   setTimeout(() => box.querySelector('input').focus(), 50);
 }
+// ---------- Novità e nuove versioni ----------
+const CHIAVE_VISTA = 'scadenze-versione-vista'; // ultima versione di cui si sono lette le novità
+const CHIAVE_RIMANDA = 'scadenze-aggiorna-dopo'; // Android: chiuso l'avviso, quando riproporre l'avviso
+function piuNuova(a, b) {
+  const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+  return false;
+}
+// Non si apre sopra al PIN, a un modulo che si sta compilando o a un altro riquadro.
+const schermoLibero = () => sbloccata && !document.hidden && !document.querySelector('form, .ruota-sfondo, .novita') && $('#visore').hidden;
+// Si chiude con la X in alto a destra; il pulsante c'è solo se serve (Android).
+function mostraNovita({ titolo, sotto, novita, nota = '', pulsante = '', premuto, chiuso }) {
+  const box = document.createElement('div');
+  box.className = 'novita';
+  box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="novita-titolo">
+    <button type="button" class="btn-icona" id="novita-chiudi" aria-label="Chiudi"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+    <h2 id="novita-titolo">${esc(titolo)}</h2><p class="nota">${esc(sotto)}</p>
+    <ul>${novita.flatMap(n => n.cose).map(c => `<li>${esc(c)}</li>`).join('')}</ul>
+    ${pulsante ? `<p class="nota">${esc(nota)}</p><button type="button" class="btn" id="novita-pulsante">${esc(pulsante)}</button>` : ''}</div>`;
+  document.body.appendChild(box);
+  box.querySelector('#novita-chiudi').onclick = () => { box.remove(); chiuso(); };
+  if (pulsante) box.querySelector('#novita-pulsante').onclick = () => { box.remove(); premuto(); };
+}
+// Dopo un aggiornamento: racconta cosa è cambiato, una volta sola.
+function novitaDopoAggiornamento() {
+  const segna = () => localStorage.setItem(CHIAVE_VISTA, VERSIONE);
+  const vista = localStorage.getItem(CHIAVE_VISTA);
+  if (!vista && primaVolta) return segna();
+  if (vista && !piuNuova(VERSIONE, vista)) return;
+  const novita = NOVITA.filter(n => vista ? piuNuova(n.versione, vista) : n.versione === VERSIONE);
+  if (!novita.length) return segna();
+  if (!schermoLibero()) return;
+  mostraNovita({ titolo: '🎉 App aggiornata', sotto: 'Novità della versione ' + VERSIONE, novita, chiuso: segna });
+}
+// App Android: chiede al sito se c'è un APK più nuovo. Senza internet non succede niente.
+async function cercaNuovoApk() {
+  if (!NATIVO || !schermoLibero() || Date.now() < Number(localStorage.getItem(CHIAVE_RIMANDA))) return;
+  try {
+    const r = await fetch(SITO + 'versione.json', { cache: 'no-store' }); if (!r.ok) return;
+    const { versione, novita } = await r.json();
+    if (!piuNuova(versione, VERSIONE) || !schermoLibero()) return;
+    const rimanda = () => localStorage.setItem(CHIAVE_RIMANDA, Date.now() + 86400000);
+    mostraNovita({ titolo: '🎉 Nuova versione disponibile', sotto: `Versione ${versione} (tu hai la ${VERSIONE})`,
+      novita: novita.filter(n => piuNuova(n.versione, VERSIONE)),
+      nota: 'Apri il file scaricato e conferma. Non disinstallare l\'app: così le tue scadenze restano.',
+      pulsante: 'Aggiorna',
+      // Le novità si sono già lette qui: dopo l'installazione non si ripetono.
+      premuto: () => { rimanda(); localStorage.setItem(CHIAVE_VISTA, versione); location.href = SITO + 'LeMieScadenze.apk'; },
+      chiuso: rimanda });
+  } catch { /* senza internet: si riprova alla prossima apertura */ }
+}
+function controllaNovita() { novitaDopoAggiornamento(); cercaNuovoApk(); }
+
 async function provaSblocco() {
   if (await impronta($('#blocco-pin').value) === dati.impostazioni.pin) {
-    sbloccata = true; $('#blocco').hidden = true; mostra(); setTimeout(chiediNome, 400);
+    sbloccata = true; $('#blocco').hidden = true; mostra(); setTimeout(chiediNome, 400); setTimeout(controllaNovita, 700);
   } else { $('#blocco-msg').textContent = 'PIN sbagliato, riprova'; $('#blocco-pin').value = ''; }
 }
 $('#blocco-ok').onclick = provaSblocco;
@@ -1278,6 +1340,8 @@ window.addEventListener('hashchange', mostra);
 mostraBlocco();
 mostra();
 if (sbloccata) setTimeout(chiediNome, 600);
+setTimeout(controllaNovita, 900);
+document.addEventListener('visibilitychange', () => setTimeout(controllaNovita, 900));
 if (NATIVO) preparaCanale();
 
 if (!NATIVO && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
@@ -1301,6 +1365,7 @@ if (NATIVO) {
   // Tasto "indietro" di Android: torna alla schermata precedente invece di chiudere l'app.
   if (PLUGIN.App) PLUGIN.App.addListener('backButton', () => {
     if (!$('#blocco').hidden) return PLUGIN.App.exitApp();
+    if ($('#novita-chiudi')) return $('#novita-chiudi').click();
     if ((location.hash || '#/') === '#/') PLUGIN.App.exitApp(); else history.back();
   });
 }
