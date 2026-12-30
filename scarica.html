@@ -31,16 +31,15 @@
     .marca { display: flex; align-items: center; gap: 11px; font-size: 20px; font-weight: 700; letter-spacing: -.2px; }
     .marca img { width: 42px; height: 42px; border-radius: 10px; }
     h1 { margin: 0 0 0 -1px; padding: 18px 0 20px; font-size: 12.9cqw; line-height: 1.04; font-weight: 800; letter-spacing: -.035em; color: #cfe84a; }
-    .corpo { flex: 1; display: grid; grid-template-columns: 1fr 45%; gap: 14px; }
-    .testi { padding-bottom: 22px; }
+    .corpo { flex: 1; display: grid; grid-template-columns: 1fr 45%; gap: 14px; align-items: start; padding-bottom: 30px; }
     .testi p { margin: 0; }
     .testi .prima { font-size: 19px; line-height: 1.2; font-weight: 600; margin-bottom: 16px; }
     .testi h2 { margin: 0 0 1px; font-size: 16px; line-height: 1.25; font-weight: 700; color: #cfe84a; }
     .testi h2 + p { font-size: 14.5px; line-height: 1.3; color: #d5dbd8; margin-bottom: 13px; }
     .testi h2:last-of-type + p { margin-bottom: 0; }
-    .telefono { position: relative; min-height: 290px; }
-    .telefono div { position: absolute; inset: 0 0 -40px 0; border: 5px solid #3a413d; border-radius: 26px; overflow: hidden; background: #000; }
-    .telefono img { display: block; width: 100%; height: auto; margin-top: 8px; }
+    /* Il telefono si vede intero e finisce prima della fascia gialla. */
+    .telefono { padding-top: 8px; aspect-ratio: 640 / 1200; border: 5px solid #3a413d; border-radius: 26px; overflow: hidden; background: #000; }
+    .telefono img { display: block; width: 100%; height: auto; }
     .fascia { position: relative; background: #cfe84a; color: #10140a; padding: 20px 22px calc(18px + env(safe-area-inset-bottom)); }
     .fascia > h2 { margin: 0 0 12px; font-size: 24px; line-height: 1.1; font-weight: 800; letter-spacing: -.5px; }
     .scelte { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -67,11 +66,9 @@
       .alto { padding: calc(14px + env(safe-area-inset-top)) 16px 0; }
       .marca { font-size: 18px; } .marca img { width: 36px; height: 36px; }
       h1 { padding: 12px 0 14px; }
-      .corpo { grid-template-columns: 1fr 42%; gap: 10px; }
-      .testi { padding-bottom: 14px; }
+      .corpo { grid-template-columns: 1fr 42%; gap: 10px; padding-bottom: 20px; }
       .testi .prima { font-size: 17px; margin-bottom: 11px; }
       .testi h2 { font-size: 15px; } .testi h2 + p { font-size: 13.5px; line-height: 1.25; margin-bottom: 9px; }
-      .telefono { min-height: 240px; }
       .fascia { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
       .fascia > h2 { margin-bottom: 9px; font-size: 22px; }
       .scelta { min-height: 56px; }
@@ -91,7 +88,7 @@
           <h2>Avvisi quando vuoi tu</h2><p>Notifiche su Android, promemoria nel Calendario su iPhone.</p>
           <h2>Gratis e privata</h2><p>I dati restano sul tuo telefono.</p>
         </div>
-        <div class="telefono"><div><img src="/locandina-app.jpg" width="640" height="1385" alt="Schermata dell'app: la prossima scadenza è tra 12 giorni"></div></div>
+        <div class="telefono"><img src="/locandina-app.jpg" width="640" height="1176" alt="Schermata dell'app: la prossima scadenza è tra 12 giorni"></div>
       </div>
     </div>
     <div class="fascia" id="fascia">
