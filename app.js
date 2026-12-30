@@ -1132,6 +1132,14 @@ function schermataScadute(da) {
 // Si aprono da sole dopo il nome, solo ad app appena installata; poi si ritrovano in Impostazioni.
 // Vanno tenute allineate a quello che l'app fa davvero.
 const FAQ = [
+  ...(NATIVO ? [] : [['📲', "Come metto l'app sull'iPhone?", `
+    <p>Fallo <b>prima di inserire le scadenze</b>:</p>
+    <ol><li>Apri questa pagina con <b>Safari</b>.</li>
+      <li>Tocca <b>Condividi</b> (il quadrato con la freccia in su). Se non lo vedi, tocca prima i <b>tre puntini</b> in basso.</li>
+      <li>Scorri e scegli <b>Aggiungi alla schermata Home</b>. Se compare <b>Apri come app web</b>, lascialo acceso.</li>
+      <li>Tocca <b>Aggiungi</b>.</li></ol>
+    <p>Da quel momento apri l'app <b>sempre dalla nuova icona</b>. La prima volta può chiederti di nuovo il nome: è normale.</p>
+    <p>Se la stai già usando dall'icona, sei a posto.</p>`]]),
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Auto</b> crea prima la tua auto: le scadenze (bollo, revisione, assicurazione…) si aggiungono dentro ogni auto.</p>
@@ -1140,7 +1148,8 @@ const FAQ = [
     <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
     <p>Se non hai scadenze in arrivo segna 0.</p>`],
   ['🔔', 'Come ricevo gli avvisi?', NATIVO ? `
-    <p>Arrivano da soli come notifiche, nei giorni scelti, anche ad app chiusa. Al primo avvio tocca <b>Consenti</b>.</p>
+    <p>Arrivano da soli come notifiche, nei giorni scelti, anche ad app chiusa. <b>Non devi aggiungere niente al calendario</b>: basta salvare la scadenza.</p>
+    <p>Al primo avvio, quando il telefono te lo chiede, tocca <b>Consenti</b>.</p>
     <p>Se non arrivano, apri <b>Impostazioni</b> e guarda il riquadro <b>Notifiche</b>: devono esserci tre ✅. Lì puoi anche fare una prova.</p>` : `
     <p>Gli avvisi passano dal <b>calendario del telefono</b>. Dopo aver salvato una scadenza tocca <b>Aggiungi al calendario del telefono</b>: senza questo passaggio non arriva nessun avviso.</p>
     <p>Se poi la cambi o la elimini, il calendario non si aggiorna da solo: togli da lì i vecchi avvisi e, se serve, aggiungili di nuovo.</p>`],

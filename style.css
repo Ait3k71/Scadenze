@@ -304,3 +304,6 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .faq-ico { flex: none; font-size: 21px; }
 .faq p { margin: 0 16px 12px; font-size: 16px; color: #d3dad6; }
 .faq p b { color: var(--testo); }
+.faq ol { margin: 0 16px 12px; padding-left: 22px; font-size: 16px; color: #d3dad6; }
+.faq li { margin-bottom: 6px; }
+.faq li b { color: var(--testo); }
