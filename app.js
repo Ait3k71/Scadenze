@@ -23,9 +23,13 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.28';
+const VERSIONE = '1.29';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.29', cose: [
+    'In Impostazioni trovi le Domande frequenti: come funziona l\'app, dove sono i dati, come fare il backup',
+    'Il cerchio in cima alla schermata iniziale si vede anche quando non hai scadenze',
+  ] },
   { versione: '1.28', cose: [
     'Quando esce una nuova versione, un avviso come questo ti racconta le novità',
     'Su Android l\'avviso ha anche il pulsante per aggiornare l\'app',
@@ -524,18 +528,22 @@ function intestazione(titolo, indietro) {
 }
 
 // Anello in cima alla home: i giorni che mancano alla prossima scadenza. Più è vicina, più l'anello è pieno.
+// Senza scadenze in arrivo segna 0; ad app ancora vuota, toccandolo si apre la guida.
 function anelloProssima(future) {
-  if (!future.length) return '';
-  const g = giorniMancanti(future[0].data);
+  const s = future[0], vuota = !dati.scadenze.length;
+  const g = s ? giorniMancanti(s.data) : 0;
   const giro = 264; // lunghezza del cerchio (raggio 42)
   const pieno = Math.min(1, Math.max(0.04, (30 - g) / 30));
-  return `<div class="anello" id="anello" role="button" tabindex="0"><i class="an-luce"></i><i class="an-luce an-luce2"></i>
+  const numero = !s ? '0<small>in arrivo</small>' : g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`;
+  const nome = s ? esc(titoloScadenza(s)) : vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo';
+  const sotto = s ? dataBella(s.data) : vuota ? 'Come si fa? Tocca qui per la guida ›' : 'Qui vedrai i giorni che mancano';
+  return `<div class="anello${s || vuota ? '' : ' fermo'}" id="anello" ${s || vuota ? 'role="button" tabindex="0"' : ''}><i class="an-luce"></i><i class="an-luce an-luce2"></i>
     <div class="an-cerchio"><svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" aria-hidden="true">
       <circle cx="50" cy="50" r="42" stroke="#fff" stroke-opacity=".14" stroke-width="7"/>
-      <circle class="an-arco" cx="50" cy="50" r="42" stroke="#cfe84a" stroke-width="7" transform="rotate(-90 50 50)" style="--vuoto:${(giro * (1 - pieno)).toFixed(1)}"/>
+      ${s ? `<circle class="an-arco" cx="50" cy="50" r="42" stroke="#cfe84a" stroke-width="7" transform="rotate(-90 50 50)" style="--vuoto:${(giro * (1 - pieno)).toFixed(1)}"/>` : ''}
       <g class="an-punto"><circle cx="50" cy="8" r="6.5" fill="#fff" fill-opacity=".25"/><circle cx="50" cy="8" r="3" fill="#fff"/></g></svg>
-      <div class="an-numero${g > 999 ? ' an-piccolo' : g === 0 || g > 99 ? ' an-medio' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</div></div>
-    <div class="an-info"><div class="an-sopra">Prossima scadenza</div><div class="an-nome">${esc(titoloScadenza(future[0]))}</div><div class="an-data">${dataBella(future[0].data)}</div></div></div>`;
+      <div class="an-numero${g > 999 ? ' an-piccolo' : s && (g === 0 || g > 99) ? ' an-medio' : ''}">${numero}</div></div>
+    <div class="an-info"><div class="an-sopra">Prossima scadenza</div><div class="an-nome">${nome}</div><div class="an-data">${sotto}</div></div></div>`;
 }
 
 const MAX_SCADUTE_HOME = 5;
@@ -572,6 +580,7 @@ function schermataHome() {
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#anello').onclick = () => vai('#/modifica/' + future[0].id);
+  else if (!dati.scadenze.length) $('#anello').onclick = () => vai('#/faq/home');
   if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   collegaSchede();
@@ -1119,10 +1128,65 @@ function schermataScadute(da) {
   };
 }
 
+// ---------- Domande frequenti ----------
+// Si aprono da sole dopo il nome, solo ad app appena installata; poi si ritrovano in Impostazioni.
+// Vanno tenute allineate a quello che l'app fa davvero.
+const FAQ = [
+  ['📝', 'Come aggiungo una scadenza?', `
+    <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
+    <p>Per la scheda <b>Auto</b> crea prima la tua auto: le scadenze (bollo, revisione, assicurazione…) si aggiungono dentro ogni auto.</p>
+    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Per cambiare nome o icona a una scheda, tienila premuta.</p>`],
+  ['⭕', 'Cosa indica il cerchio in alto?', `
+    <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
+    <p>Se non hai scadenze in arrivo segna 0.</p>`],
+  ['🔔', 'Come ricevo gli avvisi?', NATIVO ? `
+    <p>Arrivano da soli come notifiche, nei giorni scelti, anche ad app chiusa. Al primo avvio tocca <b>Consenti</b>.</p>
+    <p>Se non arrivano, apri <b>Impostazioni</b> e guarda il riquadro <b>Notifiche</b>: devono esserci tre ✅. Lì puoi anche fare una prova.</p>` : `
+    <p>Gli avvisi passano dal <b>calendario del telefono</b>. Dopo aver salvato una scadenza tocca <b>Aggiungi al calendario del telefono</b>: senza questo passaggio non arriva nessun avviso.</p>
+    <p>Se poi la cambi o la elimini, il calendario non si aggiorna da solo: togli da lì i vecchi avvisi e, se serve, aggiungili di nuovo.</p>`],
+  ['✅', 'Ho pagato o rinnovato: cosa faccio?', `
+    <p>Apri la scadenza e tocca <b>Fatto / pagato</b>. Se si ripete, la data passa da sola alla volta successiva. Se non si ripete, puoi toglierla dall'elenco.</p>
+    <p>Quelle passate che non si ripetono finiscono in <b>Impostazioni</b>, alla voce <b>Scadute</b>.</p>`],
+  ['📱', 'Dove sono salvati i miei dati?', `
+    <p><b>Solo su questo telefono</b>, foto dei documenti comprese. Non c'è un account da creare e chi ha fatto l'app non può vederli.</p>
+    <p>Per questo, se elimini l'app o cambi telefono senza un backup, i dati si perdono.</p>`],
+  ['💾', 'Come faccio il backup?', `
+    <p>Vai in <b>Impostazioni</b> e tocca <b>Salva backup</b>. Conserva il file fuori dall'app, per esempio su iCloud o Google Drive, e rifallo ogni tanto: contiene solo quello che c'era in quel momento.</p>
+    <p>Per rimettere tutto a posto, o su un telefono nuovo, tocca <b>Ripristina da backup</b> e scegli il file. Quello che c'è nell'app in quel momento viene sostituito.</p>
+    <p>Il file contiene anche le foto dei documenti e non è protetto da password: tienilo in un posto sicuro.</p>`],
+  ['🔒', 'Come funziona il PIN?', `
+    <p>Lo imposti in <b>Impostazioni</b>, da 4 a 8 cifre. <b>Non fa parte del backup</b>: su un telefono nuovo devi impostarlo di nuovo.</p>
+    <p>Se lo dimentichi non si può recuperare: l'unico modo è cancellare le scadenze da questo telefono e rimetterle da un backup.</p>`],
+  ...(NATIVO ? [] : [['🏠', "Su iPhone l'app mi appare vuota. Perché?", `
+    <p>L'icona sulla schermata Home e Safari possono avere <b>due memorie separate</b>: quello che scrivi in una non si vede nell'altra.</p>
+    <p>Apri l'app <b>sempre dalla stessa icona</b>. Se devi ripristinare un backup, fallo dopo averla aperta da lì.</p>`]]),
+  ['🔄', "Come si aggiorna l'app?", NATIVO ? `
+    <p>Quando esce una nuova versione compare un avviso con il pulsante <b>Aggiorna</b>. Apri il file scaricato e conferma.</p>
+    <p><b>Non disinstallare l'app</b>: la nuova versione si installa sopra e le tue scadenze restano.</p>` : `
+    <p>Da sola, quando la apri con internet. Poi un riquadro ti racconta le novità: chiudilo con la X. Le tue scadenze restano.</p>`],
+  ['📶', 'Funziona senza internet?', `
+    <p>Sì, puoi vedere e modificare le scadenze anche senza connessione. Internet serve solo per gli aggiornamenti e per aprire siti esterni, come i ricambi dell'auto.</p>`],
+];
+// da: 'inizio' = prima apertura, 'home' = dal cerchio, altrimenti da Impostazioni
+function schermataFaq(da) {
+  const inizio = da === 'inizio';
+  intestazione(inizio ? 'Come funziona' : 'Domande frequenti', inizio || da === 'home' ? '#/' : '#/impostazioni');
+  $('#contenuto').innerHTML = `
+    ${inizio ? `<div class="riepilogo"><b>Ciao${mioNome() ? ' ' + esc(mioNome()) : ''}!</b><br>Qui trovi le risposte alle domande più comuni. Tocca una domanda per leggerla.
+      <span class="nota">Le ritrovi quando vuoi in Impostazioni.</span></div>` : ''}
+    ${FAQ.map(([icona, domanda, risposta], i) => `<details class="scheda faq" ${inizio && !i ? 'open' : ''}><summary><span class="faq-ico">${icona}</span><span>${domanda}</span></summary>${risposta}</details>`).join('')}
+    ${inizio ? '<button class="btn" id="faq-inizia">Ho capito, inizia</button>' : ''}`;
+  if (inizio) $('#faq-inizia').onclick = () => vai('#/');
+}
+
 function schermataImpostazioni() {
   intestazione('Impostazioni', '#/');
   const imp = dati.impostazioni;
   $('#contenuto').innerHTML = `
+    <div class="scheda"><h2>❓ Domande frequenti</h2>
+      <p class="nota">Come funziona l'app, dove sono i tuoi dati, come fare il backup.</p>
+      <button class="btn secondario" id="apri-faq">Apri le domande frequenti</button>
+    </div>
     <div class="scheda"><h2>Avvisi predefiniti</h2>
       <p class="nota">Valgono per le nuove scadenze. Puoi cambiarli per ognuna.</p>
       ${campoAvvisi(imp.avvisi)}
@@ -1162,6 +1226,7 @@ function schermataImpostazioni() {
     </div>
     <p class="nota" style="text-align:center">Le mie Scadenze · versione ${VERSIONE} · by Ale<br>I dati restano solo su questo telefono.</p>`;
   attivaAvvisi(v => { imp.avvisi = v; salva(); toast('Avvisi salvati'); });
+  $('#apri-faq').onclick = () => vai('#/faq');
   $('#apri-scadute').onclick = () => vai('#/scadute');
   $('#mio-nome').onchange = e => { imp.nome = e.target.value.trim(); salva(); toast('Nome salvato'); };
   $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };
@@ -1241,7 +1306,8 @@ function chiediNome() {
     e.preventDefault();
     const n = box.querySelector('input').value.trim();
     if (!n) return box.querySelector('input').focus();
-    imp.nome = n; imp.nomeChiesto = true; salva(); box.remove(); mostra();
+    imp.nome = n; imp.nomeChiesto = true; salva(); box.remove();
+    if (primaVolta) vai('#/faq/inizio'); else mostra();
   };
   setTimeout(() => box.querySelector('input').focus(), 50);
 }
@@ -1332,6 +1398,7 @@ function mostra() {
   else if (pagina === 'nuova-area') schermataModuloScheda(null);
   else if (pagina === 'modifica-scheda') schermataModuloScheda(id);
   else if (pagina === 'impostazioni') schermataImpostazioni();
+  else if (pagina === 'faq') schermataFaq(id);
   else if (pagina === 'scadute') schermataScadute(id);
   else schermataHome();
 }
