@@ -1,6 +1,12 @@
 {
-  "versione": "1.44",
+  "versione": "1.45",
   "novita": [
+    {
+      "versione": "1.45",
+      "cose": [
+        "Versione di prova per controllare l'avviso di aggiornamento su Android: il resto non cambia"
+      ]
+    },
     {
       "versione": "1.44",
       "cose": [
