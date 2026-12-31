@@ -28,7 +28,7 @@ const VERSIONE = '1.30';
 const NOVITA = [
   { versione: '1.30', cose: [
     'In Documenti ogni scheda ha la sua icona e il suo colore: carta d\'identità, patente, passaporto o tessera sanitaria',
-    'Nelle schede le scadenze sono scritte più grandi',
+    'Quando apri una scheda, le scadenze sono scritte più grandi',
     'Ci sono nuovi tipi di auto tra cui scegliere, più moto e scooter',
     'In Impostazioni trovi Contatti, per mandare un suggerimento',
   ] },
@@ -876,7 +876,7 @@ function schermataTagliando(autoId, tagliandoId) {
 function schermataModuloAuto(autoId) {
   const esistente = autoId ? trovaAuto(autoId) : null;
   if (autoId && !esistente) return vai('#/area/auto');
-  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#d64545', forma: 'berlina' };
+  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#f4f4f4', forma: 'berlina' };
   let forma = au.forma || 'berlina';
   intestazione(esistente ? 'Modifica auto' : 'Nuova auto', esistente ? '#/auto/' + autoId : '#/area/auto');
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();

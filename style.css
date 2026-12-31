@@ -317,7 +317,8 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .contatti textarea, .contatti input { background: var(--rialzo); }
 .btn:disabled { opacity: .6; }
 
-/* Scadenze più grandi, con le schede alte come prima */
-.area:not(.nuova):not(.riquadro-doc) .conta:last-child { font-size: 16px; line-height: 19.6px; font-weight: 700; }
-.riquadro-doc .etichetta { font-size: 16px; line-height: 18.2px; font-weight: 700; }
-@media (max-width: 379px) { .riquadro-doc .etichetta { font-size: 14px; } }
+/* Scadenze più grandi nell'elenco che si apre dentro una scheda */
+body:not(.in-home) main > .lista .voce-contenuto { padding: 16px 14px; }
+body:not(.in-home) main > .lista .nome { font-size: 20px; line-height: 1.25; }
+body:not(.in-home) main > .lista .sotto { font-size: 16px; margin-top: 2px; }
+body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px; }
