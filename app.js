@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.47';
+const VERSIONE = '1.48';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.48', cose: [
+    'Nelle schede create da te la descrizione è più grande, in un riquadro del colore della scheda',
+  ] },
   { versione: '1.47', cose: [
     'Nei documenti tocca Carica foto: numero, data di emissione e data di scadenza si compilano da soli. Controllali prima di salvare',
     'Nei documenti puoi segnare anche la data di emissione',
@@ -1579,8 +1582,10 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       ${a.foto ? `<button type="button" class="btn carica-foto" id="carica-foto">📷 Carica foto</button>
       <p class="esito-foto" id="esito-foto" role="status">Fotografa il fronte: numero e date si compilano da soli.</p>` : ''}
       <div ${auto ? 'hidden' : ''}>
-      <label for="nome">Descrizione ${tipi ? '<span class="nota">(facoltativa)</span>' : ''}</label>
-      <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi" ${tipi || auto ? '' : 'required'}>
+      ${tipi || auto ? `<label for="nome">Descrizione <span class="nota">(facoltativa)</span></label>
+      <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi">` : `<div class="banner-nome ${tintaArea(a)}"><span class="ico" aria-hidden="true">${iconaHtml(a.icona)}</span>
+        <div><label for="nome">Descrizione</label>
+        <textarea id="nome" rows="1" placeholder="Scrivi qui" enterkeyhint="done" required>${esc(s.nome)}</textarea></div></div>`}
       <label for="rif-scelta">${esc(a.rif)}${a.rifObbligatorio ? '' : ' <span class="nota">(facoltativo)</span>'}</label>
       ${giaUsati.length ? `<select id="rif-scelta">
           <option value="">${a.rifObbligatorio ? '— scegli —' : '— nessuno —'}</option>
@@ -1629,6 +1634,14 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       <button class="btn pericolo" id="elimina">Elimina</button>` : ''}`;
 
   attivaAvvisi();
+  // La descrizione grande va a capo da sola: il riquadro cresce con il testo.
+  if ($('.banner-nome')) {
+    const nome = $('#nome');
+    const adatta = () => { nome.style.height = 'auto'; nome.style.height = nome.scrollHeight + 'px'; };
+    nome.oninput = () => { if (/\n/.test(nome.value)) nome.value = nome.value.replace(/\s*\n\s*/g, ' '); adatta(); };
+    nome.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); nome.blur(); } };
+    adatta();
+  }
   if ($('#copia-numdoc')) $('#copia-numdoc').onclick = () => {
     const v = $('#numdoc').value.trim(); if (v) copia(v); else toast('Il numero è vuoto');
   };
