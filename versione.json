@@ -1,6 +1,14 @@
 {
-  "versione": "1.48",
+  "versione": "1.49",
   "novita": [
+    {
+      "versione": "1.49",
+      "cose": [
+        "Il numero della scadenza più vicina si illumina quando mancano 10 giorni o meno",
+        "In alto i pianeti vicini a \"Oggi\" sono più piccoli e quelli lontani più grandi",
+        "Il riquadro rosso con le scadenze in arrivo è solo da guardare: toccandolo non si apre più niente"
+      ]
+    },
     {
       "versione": "1.48",
       "cose": [
