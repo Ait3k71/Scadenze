@@ -1,6 +1,12 @@
 {
-  "versione": "1.38",
+  "versione": "1.39",
   "novita": [
+    {
+      "versione": "1.39",
+      "cose": [
+        "Quando elimini una scheda la domanda di conferma è più breve"
+      ]
+    },
     {
       "versione": "1.38",
       "cose": [
