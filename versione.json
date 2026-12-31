@@ -1,6 +1,13 @@
 {
-  "versione": "1.42",
+  "versione": "1.43",
   "novita": [
+    {
+      "versione": "1.43",
+      "cose": [
+        "Su Android l'avviso di una nuova versione resta in cima alla schermata iniziale finché non aggiorni",
+        "Su Android trovi anche Cerca aggiornamenti in Impostazioni"
+      ]
+    },
     {
       "versione": "1.42",
       "cose": [
