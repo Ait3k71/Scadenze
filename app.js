@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.32';
+const VERSIONE = '1.33';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.33', cose: [
+    'Puoi avere più schede per i veicoli, per esempio una per l\'auto e una per il camper: tocca Nuova scheda e scegli Veicolo',
+  ] },
   { versione: '1.32', cose: [
     'La scheda Auto ora è per tutti i veicoli: prende da sola il nome e il disegno di quello che hai, per esempio Camper o Moto',
     'Ci sono anche le marche delle moto e degli scooter',
@@ -145,22 +148,48 @@ const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', a
 // se sono mescolati torna VEICOLI con due disegni. Un nome scelto a mano vince sempre.
 const GENERI_VEICOLO = { moto: ['MOTO'], scooter: ['SCOOTER'], camper: ['CAMPER'], furgone: ['FURGONE', 'FURGONI'] };
 const genereVeicolo = v => GENERI_VEICOLO[v.forma] ? v.forma : 'auto';
-const generiDiversi = () => [...new Set((dati.auto || []).map(genereVeicolo))];
-function nomeArea(a) {
-  if (!a.colori || a.nomeMio) return a.nome;
-  const generi = generiDiversi();
+const generiDiversi = lista => [...new Set(lista.map(genereVeicolo))];
+// Le schede dei veicoli possono essere più di una: quella di base e quelle create dall'utente (colori: true senza base).
+// Ogni veicolo ricorda la sua in `scheda`; se manca, sta in quella di base. Le schede create non restano mai vuote.
+const schedaDi = v => { const a = v.scheda && trovaArea(v.scheda); return a && a.colori ? a.id : 'auto'; };
+const veicoliDi = id => (dati.auto || []).filter(v => schedaDi(v) === id);
+const schedeVeicoli = () => dati.aree.filter(a => a.colori && (!a.base || veicoliDi(a.id).length));
+// La scheda di base vuota non si mostra se i veicoli stanno tutti nelle altre.
+const schedaVisibile = a => a.id !== 'auto' || veicoliDi('auto').length || !dati.aree.some(x => x.colori && !x.base);
+function spostaVeicolo(v, id) {
+  // Se quella di base è libera si usa lei, senza crearne un'altra.
+  if (id === 'nuova' && !veicoliDi('auto').length && !trovaArea('auto').nomeMio) id = 'auto';
+  if (id === 'nuova') {
+    const { base, ...campi } = AREE_BASE[0];
+    id = nuovoId(); dati.aree.push({ ...campi, id });
+  }
+  if (id === 'auto') delete v.scheda; else v.scheda = id;
+  dati.scadenze.forEach(s => { if (s.autoId === v.id) s.areaId = id; });
+  togliSchedeVuote();
+  return id;
+}
+function togliSchedeVuote() { dati.aree = dati.aree.filter(a => a.base || !a.colori || veicoliDi(a.id).length); }
+function nomeAutomatico(a) {
+  const suoi = veicoliDi(a.id), generi = generiDiversi(suoi);
   if (generi.length !== 1) return 'VEICOLI';
   const [uno, tanti] = GENERI_VEICOLO[generi[0]] || ['AUTO'];
-  return dati.auto.length > 1 && tanti ? tanti : uno;
+  return suoi.length > 1 && tanti ? tanti : uno;
+}
+function nomeArea(a) {
+  if (!a.colori || a.nomeMio) return a.nome;
+  const nome = nomeAutomatico(a), suoi = veicoliDi(a.id);
+  // Due schede con lo stesso nome (due auto separate): si aggiunge la marca, AUTO FIAT.
+  const doppio = suoi.length === 1 && schedeVeicoli().some(x => x.id !== a.id && !x.nomeMio && nomeAutomatico(x) === nome);
+  return doppio && suoi[0].marca && suoi[0].marca !== 'Altro' ? nome + ' ' + suoi[0].marca.toUpperCase() : nome;
 }
 function iconaArea(a) {
   if (!a.colori) return iconaHtml(a.icona);
-  const generi = generiDiversi();
+  const veicoli = veicoliDi(a.id), generi = generiDiversi(veicoli);
   // Il primo veicolo di ogni genere, al massimo due; con la scheda vuota un'auto e una moto di esempio.
   // Se di un genere ce n'è più di uno, vicino al disegno c'è quanti sono.
   const disegno = (v, n = 1) => `<span class="veicolo-contato">${svgAuto(v.colore || ROSSO_AUTO, '', v.forma)}${n > 1 ? `<small>${n}</small>` : ''}</span>`;
   if (!generi.length) return `<span class="due-veicoli">${disegno({ colore: '#0a55f0', forma: 'berlina' })}${disegno({ forma: 'moto' })}</span>`;
-  const disegni = generi.slice(0, 2).map(g => { const suoi = dati.auto.filter(v => genereVeicolo(v) === g); return disegno(suoi[0], suoi.length); }).join('');
+  const disegni = generi.slice(0, 2).map(g => { const suoi = veicoli.filter(v => genereVeicolo(v) === g); return disegno(suoi[0], suoi.length); }).join('');
   return generi.length > 1 ? `<span class="due-veicoli">${disegni}</span>` : disegni;
 }
 async function copia(testo) {
@@ -226,7 +255,7 @@ function caricaDati() {
 function aggiorna(d) {
   d.aree = d.aree.map(a => {
     const base = AREE_BASE.find(b => b.id === a.id && a.base);
-    return base ? { ...a, ...base, ...(a.nomeMio ? { nome: a.nomeMio } : {}), ...(a.iconaMia ? { icona: a.iconaMia } : {}) } : { ...AREA_NUOVA, ...a };
+    return base ? { ...a, ...base, ...(a.nomeMio ? { nome: a.nomeMio } : {}), ...(a.iconaMia ? { icona: a.iconaMia } : {}) } : a.colori ? { ...AREE_BASE[0], ...a, base: undefined, tipi: AREE_BASE[0].tipi } : { ...AREA_NUOVA, ...a };
   });
   d.scadenze.forEach(s => {
     if (s.veicolo && !s.rif) s.rif = s.veicolo;
@@ -247,6 +276,11 @@ function aggiorna(d) {
     }
     s.autoId = au.id;
   });
+  // Le scadenze stanno sempre nella stessa scheda del loro veicolo.
+  d.scadenze.forEach(s => {
+    const v = s.autoId && d.auto.find(x => x.id === s.autoId);
+    if (v) s.areaId = d.aree.some(a => a.id === v.scheda && a.colori) ? v.scheda : 'auto';
+  });
   [...d.auto, ...d.aree].forEach(x => { if (COLORI_VECCHI[x.colore]) x.colore = COLORI_VECCHI[x.colore]; });
   return d;
 }
@@ -263,7 +297,7 @@ if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: 'DARK' }).c
 // Colore di ogni scheda: fisso per quelle di base, a rotazione per quelle create.
 const TINTE = ['giallo', 'rosso', 'arancio'];
 const TINTE_BASE = { auto: 'verde', documenti: 'blu', pagamenti: 'petrolio' };
-const tintaArea = a => 'tinta-' + (TINTE_BASE[a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base).indexOf(a)) % TINTE.length]);
+const tintaArea = a => 'tinta-' + (TINTE_BASE[a.colori ? 'auto' : a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base && !x.colori).indexOf(a)) % TINTE.length]);
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
@@ -682,7 +716,7 @@ function schermataHome() {
 
   // Prima le schede con la scadenza più vicina; quelle senza scadenze in arrivo restano in fondo.
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
-  const riquadri = [...dati.aree].sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
+  const riquadri = dati.aree.filter(schedaVisibile).sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
     `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0">${campanella(att.filter(s => s.areaId === a.id))}<span class="ico">${iconaArea(a)}</span>
       <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
 
@@ -805,7 +839,7 @@ function schermataArea(id) {
   let elenco;
   if (a.colori) {
     // AUTO: un riquadro per ogni auto + "Nuova auto"
-    elenco = `<div class="griglia">${(dati.auto || []).map(au => {
+    elenco = `<div class="griglia">${veicoliDi(id).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
       return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
         ${campanella(sueAu)}<span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
@@ -835,13 +869,13 @@ function schermataArea(id) {
   collegaVoci();
   document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
-  $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto' : '#/nuova/' + id);
+  $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto/' + id : '#/nuova/' + id);
   if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeArea(a));
 }
 
 function schermataAuto(autoId) {
-  const au = trovaAuto(autoId); if (!au) return vai('#/area/auto');
-  intestazione(nomeAuto(au), '#/area/auto');
+  const au = trovaAuto(autoId); if (!au) return vai('#/');
+  intestazione(nomeAuto(au), '#/area/' + schedaDi(au));
   const sue = attive().filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
     <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
@@ -862,7 +896,7 @@ function schermataAuto(autoId) {
     <button class="btn pericolo" id="elimina-auto">Elimina veicolo</button>`;
   collegaVoci();
   collegaRicambi(au);
-  $('#aggiungi').onclick = () => vai('#/nuova/auto/' + autoId);
+  $('#aggiungi').onclick = () => vai('#/nuova/' + schedaDi(au) + '/' + autoId);
   if ($('#cal-auto')) $('#cal-auto').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeAuto(au));
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
   $('#registra-tagliando').onclick = () => vai('#/tagliando/' + autoId);
@@ -870,10 +904,12 @@ function schermataAuto(autoId) {
   $('#elimina-auto').onclick = () => {
     const msg = sue.length ? `Eliminare ${nomeAuto(au)} e le sue ${sue.length} scadenze?` : `Eliminare ${nomeAuto(au)}?`;
     if (!confirm(msg)) return;
+    const scheda = schedaDi(au);
     dati.auto = dati.auto.filter(x => x.id !== autoId);
     dati.scadenze = dati.scadenze.filter(s => s.autoId !== autoId);
     dati.tagliandi = (dati.tagliandi || []).filter(t => t.autoId !== autoId);
-    salva(); toast('Veicolo eliminato'); vai('#/area/auto');
+    togliSchedeVuote();
+    salva(); toast('Veicolo eliminato'); vai(trovaArea(scheda) && schedaVisibile(trovaArea(scheda)) ? '#/area/' + scheda : '#/');
   };
 }
 
@@ -911,7 +947,7 @@ function collegaRicambi(au) {
 
 const tagliandiDi = autoId => (dati.tagliandi || []).filter(t => t.autoId === autoId).sort((a, b) => b.data.localeCompare(a.data));
 function schermataTagliando(autoId, tagliandoId) {
-  const au = trovaAuto(autoId); if (!au) return vai('#/area/auto');
+  const au = trovaAuto(autoId); if (!au) return vai('#/');
   const esistente = tagliandoId ? (dati.tagliandi || []).find(t => t.id === tagliandoId) : null;
   if (tagliandoId && !esistente) return vai('#/auto/' + autoId);
   const t = esistente || { data: aTesto(new Date()), km: '', pezzi: [], pezziAltro: '', costo: '', note: '' };
@@ -959,14 +995,19 @@ function schermataTagliando(autoId, tagliandoId) {
   };
 }
 
-function schermataModuloAuto(autoId) {
+// `scheda` dice dove mettere un veicolo nuovo: l'id di una scheda, oppure 'nuova' per crearne una.
+function schermataModuloAuto(autoId, scheda = 'auto') {
   const esistente = autoId ? trovaAuto(autoId) : null;
-  if (autoId && !esistente) return vai('#/area/auto');
+  if (autoId && !esistente) return vai('#/');
   const au = esistente || { titolare: '', marca: '', targa: '', colore: '#f7f9fb', forma: 'berlina' };
   let forma = au.forma || 'berlina';
-  intestazione(esistente ? 'Modifica veicolo' : 'Nuovo veicolo', esistente ? '#/auto/' + autoId : '#/area/auto');
+  intestazione(esistente ? 'Modifica veicolo' : 'Nuovo veicolo', esistente ? '#/auto/' + autoId : scheda === 'nuova' ? '#/nuova-area' : '#/area/' + scheda);
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
   let colore = au.colore || ROSSO_AUTO;
+  // Scheda in cui sta il veicolo: si sceglie solo se c'è davvero una scelta da fare.
+  const attuale = esistente ? schedaDi(au) : '';
+  const schede = esistente ? [...schedeVeicoli().map(a => [a.id, nomeArea(a)]),
+    ...(veicoliDi(attuale).length > 1 ? [['nuova', '+ Una scheda tutta sua']] : [])] : [];
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       <label for="titolare">Titolare</label>
@@ -981,6 +1022,8 @@ function schermataModuloAuto(autoId) {
       <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" required>
       <label>Colore</label>
       <div class="colori" id="colori"></div>
+      ${schede.length > 1 ? `<label for="scheda">Scheda</label>
+      <select id="scheda">${schede.map(([k, n]) => `<option value="${esc(k)}" ${k === attuale ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` : ''}
       ${esistente ? `<label for="ricambi">Link ricambi (Autodoc) <span class="nota">(facoltativo)</span></label>
       <input id="ricambi" type="url" inputmode="url" value="${esc(au.ricambi || '')}" placeholder="https://www.auto-doc.it/ricambi-auto/...">` : ''}
       <button class="btn" type="submit">💾 Salva veicolo</button>
@@ -1012,6 +1055,8 @@ function schermataModuloAuto(autoId) {
     if (n.ricambi && !linkValido(n.ricambi)) return toast('Il link ricambi deve essere di auto-doc.it');
     if (esistente) Object.assign(esistente, n);
     else { n.id = nuovoId(); dati.auto = dati.auto || []; dati.auto.push(n); }
+    const dove = esistente ? ($('#scheda') ? $('#scheda').value : attuale) : scheda;
+    if (dove !== schedaDi(esistente || n)) spostaVeicolo(esistente || n, dove);
     salva(); toast(esistente ? 'Veicolo aggiornato' : 'Veicolo aggiunto');
     vai('#/auto/' + (esistente ? esistente.id : n.id));
   };
@@ -1024,7 +1069,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     avvisi: [...dati.impostazioni.avvisi] };
   const a = trovaArea(s.areaId); if (!a) return vai('#/');
   const auto = a.colori ? trovaAuto(s.autoId) : null;
-  if (a.colori && !auto) return vai('#/area/auto');
+  if (a.colori && !auto) return vai('#/');
   const indietro = auto ? '#/auto/' + auto.id : '#/area/' + a.id;
   const titoloNuovo = auto ? 'Nuova scadenza' : a.aRiquadri ? 'Nuovo Documento' : a.aggiungi === 'Aggiungi Pagamento' ? 'Nuovo pagamento' : 'Nuova scadenza';
   intestazione(esistente ? 'Modifica' : titoloNuovo, indietro);
@@ -1184,6 +1229,21 @@ function schermataModulo(areaId, scadenzaId, autoId) {
   };
 }
 
+// Nuova scheda per un veicolo: se ne sposta uno che c'è già oppure se ne inserisce uno nuovo.
+function schermataSchedaVeicolo() {
+  intestazione('Scheda veicolo', '#/nuova-area');
+  const spostabili = dati.auto.filter(v => veicoliDi(schedaDi(v)).length > 1);
+  $('#contenuto').innerHTML = `
+    <p class="nota">Tocca il veicolo da mettere in una scheda tutta sua. Le sue scadenze lo seguono.</p>
+    <ul class="lista scelta-veicolo">${spostabili.map(v => `<li><button type="button" data-sposta="${esc(v.id)}">${svgAuto(v.colore || ROSSO_AUTO, '', v.forma)}
+      <span><b>${esc(nomeAuto(v))}</b><small>ora in ${esc(nomeArea(trovaArea(schedaDi(v))))}</small></span></button></li>`).join('')}</ul>
+    <button class="btn" id="veicolo-nuovo">+ Inserisci un veicolo nuovo</button>`;
+  document.querySelectorAll('[data-sposta]').forEach(b => b.onclick = () => {
+    spostaVeicolo(trovaAuto(b.dataset.sposta), 'nuova'); salva(); toast('Scheda creata'); vai('#/');
+  });
+  $('#veicolo-nuovo').onclick = () => vai('#/nuova-auto/nuova');
+}
+
 // Nuova scheda oppure (con id) modifica di una scheda già creata.
 function schermataModuloScheda(id) {
   const a = id ? trovaArea(id) : null;
@@ -1196,16 +1256,25 @@ function schermataModuloScheda(id) {
   const gruppi = [...(altre.length ? [['Attuale', altre]] : []), ...GRUPPI_ICONE];
   const tastoIcona = i => `<button type="button" data-i="${esc(i)}" class="${i === icona ? 'scelta' : ''}">${iconaHtml(i)}</button>`;
   $('#contenuto').innerHTML = `
+    ${a ? '' : `<button type="button" class="scheda scheda-veicolo" id="per-veicolo">${svgAuto('#0a55f0', '', 'berlina')}
+      <span><b>Veicolo</b><small>Auto, moto, camper o furgone in una scheda sua</small></span><span class="freccia">›</span></button>
+    <h2 class="titolo-sezione">Oppure un'altra scheda</h2>`}
     <form id="modulo" autocomplete="off">
       <label for="nome">Nome della scheda</label>
       <input id="nome" required value="${esc(a ? nomeArea(a) : '')}" placeholder="es. CASA, SALUTE, ANIMALI">
       ${a && a.colori ? '<p class="nota">Il disegno cambia da solo in base ai veicoli che inserisci.</p>'
         : '<label>Icona</label>' + gruppi.map(([n, l]) => `<div class="nota gruppo-icone">${n}</div><div class="icone">${l.map(tastoIcona).join('')}</div>`).join('')}
-      ${a && a.base ? '' : `<label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
+      ${a && (a.base || a.colori) ? '' : `<label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
       <input id="tipi" value="${esc(a ? (a.tipi || []).filter(t => t !== 'Altro').join(', ') : '')}" placeholder="es. Affitto, Condominio, Caldaia">`}
       <button class="btn" type="submit">${a ? '💾 Salva scheda' : 'Crea scheda'}</button>
     </form>
-    ${a && !a.base ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
+    ${a && a.colori && !a.base && veicoliDi('auto').length ? `<button class="btn secondario" id="riunisci">Unisci alla scheda ${esc(nomeArea(trovaArea('auto')))}</button>`
+      : a && !a.base && !a.colori ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
+  if ($('#per-veicolo')) $('#per-veicolo').onclick = () => vai(dati.auto && dati.auto.some(v => veicoliDi(schedaDi(v)).length > 1) ? '#/scheda-veicolo' : '#/nuova-auto/nuova');
+  if ($('#riunisci')) $('#riunisci').onclick = () => {
+    veicoliDi(id).forEach(v => spostaVeicolo(v, 'auto'));
+    salva(); toast('Schede unite'); vai('#/');
+  };
   document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
     document.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('scelta', x === b)); icona = b.dataset.i;
   });
@@ -1222,7 +1291,7 @@ function schermataModuloScheda(id) {
     const nomeCambiato = nome !== nomeArea(a);
     if (!a.colori || nomeCambiato) a.nome = nome;
     if (!a.colori) a.icona = icona;
-    if (a.base) { if (!a.colori || nomeCambiato) a.nomeMio = nome; if (!a.colori) a.iconaMia = icona; } else a.tipi = tipi;
+    if (a.base || a.colori) { if (!a.colori || nomeCambiato) a.nomeMio = nome; if (!a.colori) a.iconaMia = icona; } else a.tipi = tipi;
     salva(); toast('Scheda aggiornata'); vai('#/');
   };
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
@@ -1270,7 +1339,7 @@ const FAQ = [
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
-    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Per cambiare nome o icona a una scheda, tienila premuta.</p>`],
+    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua. Per cambiare nome o icona a una scheda, tienila premuta.</p>`],
   ['⭕', 'Cosa indica il cerchio in alto?', `
     <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
     <p>Se non hai scadenze in arrivo segna 0.</p>`],
@@ -1566,7 +1635,8 @@ function mostra() {
   if (pagina === 'area') schermataArea(id);
   else if (pagina === 'nuova') schermataModulo(id, null, terzo);
   else if (pagina === 'auto') schermataAuto(id);
-  else if (pagina === 'nuova-auto') schermataModuloAuto(null);
+  else if (pagina === 'nuova-auto') schermataModuloAuto(null, id);
+  else if (pagina === 'scheda-veicolo') schermataSchedaVeicolo();
   else if (pagina === 'modifica-auto') schermataModuloAuto(id);
   else if (pagina === 'tagliando') schermataTagliando(id, terzo);
   else if (pagina === 'modifica') schermataModulo(null, id);

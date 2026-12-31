@@ -360,3 +360,9 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 .avviso-vicine { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; }
 .avviso-vicine .campanella { width: 23px; height: 23px; }
 .avviso-vicine b { position: absolute; top: -6px; right: -6px; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 11px; background: #ff2d3a; color: #fff; font-size: 13px; line-height: 21px; text-align: center; }
+/* Nuova scheda: scelta "Veicolo" ed elenco dei veicoli da spostare */
+.scheda-veicolo, .scelta-veicolo button { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.scelta-veicolo button { background: none; border: 0; padding: 4px 0; }
+.scheda-veicolo .svg-auto, .scelta-veicolo .svg-auto { width: 72px; height: 36px; flex: none; }
+.scheda-veicolo small, .scelta-veicolo small { display: block; font-size: 15px; opacity: .8; margin-top: 2px; }
+.scheda-veicolo .freccia { margin-left: auto; font-size: 26px; }
