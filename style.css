@@ -379,9 +379,9 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 .area.sollevata { z-index: 5; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 3px var(--accento); transition: none; }
 /* Matita: modifica il veicolo (sulla sua scheda) o la scheda aperta (accanto al titolo) */
 .matita { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.4); color: #fff; cursor: pointer; }
-.riquadro-auto .targa { position: relative; }
-.riquadro-auto .matita { position: absolute; right: -2px; top: 2px; }
-.riquadro-doc .matita { position: absolute; right: 14px; top: 14px; }
-.voce .matita { margin-top: 7px; width: 34px; height: 34px; background: rgba(255,255,255,.1); color: var(--accento); }
-.riquadro-auto .targa, .riquadro-auto .targa + .conta:not(:last-child) { padding-right: 42px; overflow-wrap: anywhere; }
+/* Sempre in alto a destra; la campanella, se c'è, sta alla sua sinistra. */
+.riquadro-auto > .matita, .riquadro-doc > .matita { position: absolute; right: 11px; top: 14px; width: 34px; height: 34px; }
+.riquadro-auto .avviso-vicine { right: 52px; width: 34px; height: 34px; }
+@media (max-width: 374px) { .riquadro-auto .ico { width: 52px; height: 52px; } .riquadro-auto .ico .svg-auto { width: 46px; height: 25px; } }
+.voce .matita { margin: -4px 0 7px; width: 34px; height: 34px; background: rgba(255,255,255,.1); color: var(--accento); }
 .matita-titolo { background: none; color: var(--accento); vertical-align: middle; margin: -8px -8px -8px 0; }

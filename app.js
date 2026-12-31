@@ -856,8 +856,8 @@ function voceLista(s, matita) {
     <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
-    <span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
-    ${s.numDoc || matita === true ? '<br>' : ''}${s.numDoc ? `<button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}${matita === true ? `<span class="matita">${SVG_MATITA}</span>` : ''}</span>`);
+    <span class="giorni">${matita === true ? `<span class="matita">${SVG_MATITA}</span><br>` : ''}<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
+    ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span>`);
 }
 function collegaVoci() {
   document.querySelectorAll('.voce[data-id]').forEach(v => v.onclick = () => { if (!v.dataset.scorsa) vai('#/modifica/' + v.dataset.id); });
@@ -920,9 +920,9 @@ function schermataArea(id) {
     elenco = `<div class="griglia">${veicoliDi(id).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
       return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
-        ${campanella(sueAu)}<span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
+        ${campanella(sueAu)}<button type="button" class="matita" data-matita="${esc(au.id)}" aria-label="Modifica ${esc(nomeAuto(au))}">${SVG_MATITA}</button><span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
         <span class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></span>
-        <span class="nome targa">${esc(au.targa || '')}<button type="button" class="matita" data-matita="${esc(au.id)}" aria-label="Modifica ${esc(nomeAuto(au))}">${SVG_MATITA}</button></span>
+        <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
         <span class="conta">${contaScadenze(sueAu, 'nessuna scadenza')}</span></div>`;
     }).join('')}
