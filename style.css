@@ -37,8 +37,6 @@ main { padding: 16px; max-width: 640px; margin: 0 auto; }
 .riepilogo.attenzione { border-color: var(--accento); }
 .riepilogo .nota { display: block; color: var(--accento); font-weight: 600; margin-top: 2px; }
 .svg-webcam { width: 1.15em; height: 1.15em; vertical-align: -.2em; }
-.triangolo { width: 18px; height: 18px; vertical-align: -3px; }
-.triangolo.numero { width: 25px; height: 25px; margin: -6px 0 -5px 1px; vertical-align: 0; }
 .titolo-sezione { font-size: 20px; letter-spacing: -.3px; margin: 28px 0 12px; }
 
 .griglia { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -351,3 +349,9 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 /* Scheda veicoli con più di un veicolo: due disegni, uno sopra l'altro */
 .due-veicoli { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .area .ico .due-veicoli .svg-auto { width: 42px; height: 21px; display: block; }
+
+/* Campanella con le scadenze vicine */
+.campanella { width: 20px; height: 20px; vertical-align: -4px; }
+.avviso-vicine { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; }
+.avviso-vicine .campanella { width: 23px; height: 23px; }
+.avviso-vicine b { position: absolute; top: -6px; right: -6px; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 11px; background: #ff2d3a; color: #fff; font-size: 13px; line-height: 21px; text-align: center; }

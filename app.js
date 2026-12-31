@@ -33,6 +33,7 @@ const NOVITA = [
   { versione: '1.32', cose: [
     'La scheda Auto ora è per tutti i veicoli: prende da sola il nome e il disegno di quello che hai, per esempio Camper o Moto',
     'Ci sono anche le marche delle moto e degli scooter',
+    'Al posto del triangolo c\'è una campanella con quante scadenze arrivano entro 30 giorni',
   ] },
   { versione: '1.31', cose: [
     'Accanto alla marca dell\'auto c\'è il suo simbolo, anche nell\'elenco da cui la scegli',
@@ -260,15 +261,13 @@ const attive = () => dati.scadenze.filter(s => !archiviata(s));
 // "Sta per scadere" = da oggi ai prossimi 30 giorni (le scadute non contano).
 const imminente = s => { const g = giorniMancanti(s.data); return g >= 0 && g <= 30; };
 const perData = (a, b) => a.data.localeCompare(b.data);
-const SVG_TRIANGOLO = '<svg class="triangolo" viewBox="0 0 24 24" role="img" aria-label="Sta per scadere"><path d="M12 3.2 22 20.5H2Z" fill="#ffc720" stroke="#e0a100" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#3a2c00" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#3a2c00"/></svg>';
-// Triangolo giallo con dentro il numero di scadenze che stanno per scadere (voluto da Ale).
-const triangoloNumero = n => `<svg class="triangolo numero" viewBox="0 0 24 24" role="img" aria-label="${n} entro 30 giorni"><path d="M12 2.6 22.6 21H1.4Z" fill="#ffc720" stroke="#e0a100" stroke-width="1.8" stroke-linejoin="round"/><text x="12" y="18.8" text-anchor="middle" font-size="${n > 9 ? 9.5 : 13}" font-weight="800" fill="#3a2c00">${n}</text></svg>`;
-// "2 scadenze" (tutte) e, se qualcuna sta per scadere, il triangolo con quante sono.
-function contaScadenze(lista, vuoto) {
-  if (!lista.length) return vuoto;
+const SVG_CAMPANELLA = '<svg class="campanella" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a1.6 1.6 0 0 1 1.6 1.7A6.4 6.4 0 0 1 18.4 10.5c0 4.6 1.6 5.7 2.2 6.7a.9.9 0 0 1-.8 1.3H4.2a.9.9 0 0 1-.8-1.3c.6-1 2.2-2.1 2.2-6.7a6.4 6.4 0 0 1 4.8-6.2A1.6 1.6 0 0 1 12 2.6ZM9.6 20a2.5 2.5 0 0 0 4.8 0Z" fill="#ffd23f"/></svg>';
+// In alto a destra nella scheda: campanella con quante scadenze arrivano entro 30 giorni.
+function campanella(lista) {
   const n = lista.filter(imminente).length;
-  return `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}${n ? ' ' + triangoloNumero(n) : ''}`;
+  return n ? `<span class="avviso-vicine" role="img" aria-label="${n} entro 30 giorni">${SVG_CAMPANELLA}<b>${n}</b></span>` : '';
 }
+const contaScadenze = (lista, vuoto) => lista.length ? `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}` : vuoto;
 
 // ---------- Date ----------
 function oggi() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -666,13 +665,13 @@ function schermataHome() {
   const inArrivo = future.filter(imminente);
   let riep;
   if (!dati.scadenze.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
-  else if (inArrivo.length) riep = `${SVG_TRIANGOLO} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
+  else if (inArrivo.length) riep = `${SVG_CAMPANELLA} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
 
   // Prima le schede con la scadenza più vicina; quelle senza scadenze in arrivo restano in fondo.
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
   const riquadri = [...dati.aree].sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
-    `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
+    `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0">${campanella(att.filter(s => s.areaId === a.id))}<span class="ico">${iconaArea(a)}</span>
       <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
 
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
@@ -797,7 +796,7 @@ function schermataArea(id) {
     elenco = `<div class="griglia">${(dati.auto || []).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
       return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
-        <span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
+        ${campanella(sueAu)}<span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
         <span class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></span>
         <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
