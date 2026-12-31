@@ -23,9 +23,15 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.29';
+const VERSIONE = '1.30';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.30', cose: [
+    'In Documenti ogni scheda ha la sua icona e il suo colore: carta d\'identità, patente, passaporto o tessera sanitaria',
+    'Quando apri una scheda, le scadenze sono scritte più grandi',
+    'Ci sono nuovi tipi di auto tra cui scegliere, più moto e scooter',
+    'In Impostazioni trovi Contatti, per mandare un suggerimento',
+  ] },
   { versione: '1.29', cose: [
     'In Impostazioni trovi le Domande frequenti: come funziona l\'app, dove sono i dati, come fare il backup',
     'Il cerchio in cima alla schermata iniziale si vede anche quando non hai scadenze',
@@ -48,12 +54,12 @@ const COLORI_AUTO = [
   ['#2e9e5b', 'Verde'], ['#f1c40f', 'Giallo'], ['#e67e22', 'Arancione'], ['#8e5b3a', 'Marrone'],
 ];
 // Disegno di un'auto che si può colorare (al posto dell'emoji sempre rossa).
-// Forme delle auto (vista di lato, muso a destra): carrozzeria, vetri, ruote [x, y, raggio].
+// Forme delle auto (vista di lato, muso a destra): carrozzeria, vetri, ruote [x, y, raggio] ed eventuali parti sotto e sopra.
 const FORME_AUTO = {
   citycar: { nome: 'Citycar', corpo: 'M8 27 Q8 22 12 21 L16 13 Q18 9 23 9 H42 Q47 9 50 14 L54 21 Q58 22 58 27 V30 Q58 32 56 32 H10 Q8 32 8 30Z',
     vetri: 'M18.5 14 Q20 11 23 11 H31 V20 H16Z M33 11 H41 Q45 11 47.5 15 L50 20 H33Z', ruote: [[18, 32, 6], [48, 32, 6]] },
-  berlina: { nome: 'Berlina', corpo: 'M3 27 Q3 23 7 22 L15 21 L21 13 Q23 11 27 11 H39 Q43 11 46 14 L51 21 L58 22 Q62 23 62 27 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
-    vetri: 'M22.5 14 Q24 12.5 27 12.5 H32 V20.5 H17.5Z M34 12.5 H39 Q42 12.5 44.5 15 L48.5 20.5 H34Z', ruote: [[15, 32, 6], [49, 32, 6]] },
+  berlina: { nome: 'Berlina', corpo: 'M3 28 Q2 22 8 21 Q15 13 25 12 H33 Q39 12 44 16 L50 21 L58 23 Q62 24 62 28 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
+    vetri: 'M15 20.5 Q20 14.5 26 14 H30 V20.5Z M32 14 Q38 14 42 17 L46 20.5 H32Z', ruote: [[15, 32, 6], [49, 32, 6]] },
   station: { nome: 'Station wagon', corpo: 'M3 30 V14 Q3 11 6 11 H40 Q45 11 49 16 L54 21 H58 Q62 21 62 26 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
     vetri: 'M6 14 H19 V21 H6Z M21 14 H28 V21 H21Z M30 14 H39 Q43 14 46 18 L48 21 H30Z', ruote: [[15, 32, 6], [49, 32, 6]] },
   suv: { nome: 'SUV', corpo: 'M3 28 V14 Q3 9 8 9 H40 Q45 9 49 14 L53 19 H58 Q62 19 62 24 V29 Q62 31 60 31 H5 Q3 31 3 29Z',
@@ -62,12 +68,28 @@ const FORME_AUTO = {
     vetri: 'M7 10 H20 V20 H7Z M22 10 H33 Q38 10 42 14 L48 20 H22Z', ruote: [[15, 32, 6], [49, 32, 6]] },
   furgone: { nome: 'Furgone', corpo: 'M3 30 V8 Q3 5 6 5 H44 Q47 5 49 8 L54 18 H59 Q62 18 62 22 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
     vetri: 'M36 9 H43 V18 H36Z M45 9 H47 Q48 9 48.5 10 L52 18 H45Z', ruote: [[14, 32, 6], [50, 32, 6]] },
+  microcar: { nome: 'Microcar', corpo: 'M14 28 Q14 23 17 21 L19 12 Q20 8 25 8 H38 Q43 8 46 13 L49 20 Q53 21 53 26 V30 Q53 32 51 32 H16 Q14 32 14 30Z',
+    vetri: 'M22 13 Q22.6 10.5 25 10.5 H31 V20 H20.4Z M33 10.5 H38 Q41.5 10.5 43.5 14 L46.4 20 H33Z', ruote: [[22, 32, 6], [45, 32, 6]] },
+  cabrio: { nome: 'Cabrio', corpo: 'M3 28 Q3 22 8 21 L16 20.5 Q17 18 20 18 H24 L26 21 H40 L58 22.5 Q62 23.5 62 27.5 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
+    vetri: 'M37 12 L39 11.4 L45.5 21.4 H42Z', dettagli: '<path d="M27 21 L25.5 15.5 Q25.5 14 27 14 H28.6 L31 21Z" fill="#5b4636"/><path d="M34 21 q2-3.6 4.6-3.2" fill="none" stroke="#222" stroke-width="1.3" stroke-linecap="round"/>', ruote: [[15, 32, 6], [49, 32, 6]] },
+  sportiva: { nome: 'Sportiva', corpo: 'M2 27 V18 L4 16.5 H11 L12 19 Q19 13.5 27 13.5 H31 Q37 13.5 43 19 L58 24 Q62 25.5 62 29 V30.5 Q62 32 60 32 H5 Q2 32 2 30Z',
+    vetri: 'M20 20.5 Q24 16 29 15.6 H31 Q35.5 15.6 40.5 20.5Z', dettagli: '<path d="M17 25 h7 l-2 3.4 h-5Z" fill="#222" opacity=".55"/>', ruote: [[14, 31.5, 6.5], [49, 31.5, 6.5]] },
+  fuoristrada: { nome: 'Fuoristrada', corpo: 'M5 28 V9 Q5 7 7 7 H39 Q41 7 41.8 9 L45 17 H58 Q61 17 61 20 V27 Q61 29 59 29 H7 Q5 29 5 28Z',
+    vetri: 'M8.5 10 H20 V17.5 H8.5Z M22.5 10 H31 V17.5 H22.5Z M33.5 10 H39 L41.8 17.5 H33.5Z', dettagli: '<rect x="1.2" y="12" width="3.6" height="12" rx="1.6" fill="#222" stroke="#a5a5aa" stroke-width=".8"/>', ruote: [[16, 30.5, 7.5], [50, 30.5, 7.5]] },
+  pickup: { nome: 'Pick-up', corpo: 'M2 29 V18 H25 V10 Q25 8 27 8 H39 Q42 8 44 11 L48 18 H58 Q62 18 62 22 V29 Q62 31 60 31 H4 Q2 31 2 29Z',
+    vetri: 'M27.8 10.5 H33 V18 H27.8Z M35 10.5 H39 Q41 10.5 42.2 12.4 L45.4 18 H35Z', ruote: [[14, 31, 7], [50, 31, 7]] },
+  camper: { nome: 'Camper', corpo: 'M2 30 V6 Q2 3 5 3 H50 Q54 3 54 7 Q54 10 51 11 L56 19 H59 Q62 19 62 23 V30 Q62 32 60 32 H4 Q2 32 2 30Z',
+    vetri: 'M7 9 H18 V16 H7Z M44 12 H48.5 L52.6 19 H44Z', dettagli: '<rect x="25" y="9" width="9" height="20" rx="1.4" fill="none" stroke="rgba(40,50,45,.55)" stroke-width="1.2"/><circle cx="32" cy="20" r=".9" fill="#333"/><path d="M4 24.5 H23 M36 24.5 H60" stroke="rgba(40,50,45,.45)" stroke-width="1.6"/>', ruote: [[14, 32, 6], [50, 32, 6]] },
+  moto: { nome: 'Moto', corpo: 'M9 16 Q15 14 22 17 H27 Q31 11 38 12 L43 15 L39 21 Q34 24 27 22 L17 20Z', vetri: 'M42.5 8 L46.5 13.5 L43.5 14.5 L40.5 10Z',
+    sotto: '<path d="M50 29 L42.5 11.5 H37.5 M14 29 L28 25 L32 21" fill="none" stroke="#8b9198" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 21.5 H38 L35.5 30 H27Z" fill="#4a5058"/><path d="M9 32.5 H26" stroke="#b9bec4" stroke-width="2.4" stroke-linecap="round"/>', ruote: [[14, 29, 8.5], [50, 29, 8.5]] },
+  scooter: { nome: 'Scooter', corpo: 'M9 26 Q8 17 16 16.5 H29 Q31 17 31 20 L32 26 H39 Q43 24 42 17 L41 10.5 Q44 8.5 46 11 Q49 19 51 25 L47 27 Q45 31 40 31 H26 Q25 26 19 25Z', vetri: 'M42 3 Q46 5 46.5 10.5 L43 11Z',
+    sotto: '<path d="M50 32 L45 12 L38 9.5" fill="none" stroke="#8b9198" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>', dettagli: '<path d="M13 16.8 Q13 13.4 17 13.4 H29 Q32 13.8 31 16.8Z" fill="#33383d"/>', ruote: [[19, 32, 6], [50, 32, 6]] },
 };
 function svgAuto(colore, classe = '', forma = 'berlina') {
   const f = FORME_AUTO[forma] || FORME_AUTO.berlina;
-  return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">
+  return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">${f.sotto || ''}
     <path d="${f.corpo}" fill="${colore}" stroke="rgba(140,150,145,.7)" stroke-width="1.2"/>
-    <path d="${f.vetri}" fill="#cfe6f5"/>
+    <path d="${f.vetri}" fill="#cfe6f5"/>${f.dettagli || ''}
     ${f.ruote.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222" stroke="#a5a5aa" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="#bbb"/>`).join('')}</svg>`;
 }
 const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
@@ -111,6 +133,22 @@ const GRUPPI_ICONE = [
 const ICONE = GRUPPI_ICONE.flatMap(g => g[1]);
 const SVG_WEBCAM = '<svg class="svg-webcam" viewBox="0 0 48 48" role="img" aria-label="Webcam"><path d="M24 33v7M13 43q0-4 11-4t11 4Z" fill="#5b6675" stroke="#5b6675" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="20" r="16" fill="#e9edf2" stroke="#8894a5" stroke-width="2"/><circle cx="24" cy="20" r="9.5" fill="#1f2937"/><circle cx="24" cy="20" r="5" fill="#2f6fb5"/><circle cx="21.5" cy="17.5" r="1.8" fill="#fff"/><circle cx="35" cy="20" r="1.5" fill="#e23b3b"/></svg>';
 const iconaHtml = i => i === '📹' ? SVG_WEBCAM : esc(i);
+
+// Disegno e colore della scheda di ogni documento: si scelgono da soli in base al tipo.
+const svgDoc = dentro => `<svg class="svg-doc" viewBox="0 0 48 48" aria-hidden="true">${dentro}</svg>`;
+const DISEGNI_DOC = [
+  [/identit/i, svgDoc('<rect x="2" y="9" width="44" height="30" rx="4" fill="#d5e8f3" stroke="#5f93b3" stroke-width="1.6"/><path d="M2.8 13q0-3.2 3.2-3.2h36q3.2 0 3.2 3.2v2.6H2.8Z" fill="#3f7ea6"/><rect x="6" y="19" width="13" height="16" rx="1.6" fill="#fff"/><circle cx="12.5" cy="24.6" r="3.1" fill="#6b7f8c"/><path d="M7.4 35q0-6 5.1-6t5.1 6Z" fill="#6b7f8c"/><path d="M23 21.5h18M23 26h13" stroke="#4c7690" stroke-width="2" stroke-linecap="round"/><rect x="33" y="29.5" width="8" height="6" rx="1.3" fill="#e5b93c" stroke="#b08a1e" stroke-width=".8"/><path d="M23 33h6" stroke="#4c7690" stroke-width="2" stroke-linecap="round"/>'), 'blu'],
+  [/patente/i, svgDoc('<rect x="2" y="9" width="44" height="30" rx="4" fill="#f8cfd6" stroke="#c9788a" stroke-width="1.6"/><rect x="5" y="12" width="11" height="8" rx="1.2" fill="#24479b"/><circle cx="10.5" cy="16" r="2.3" fill="none" stroke="#ffd43b" stroke-width="1.1" stroke-dasharray="1 .8"/><path d="M20 14.5h21M20 18.5h14" stroke="#b05c70" stroke-width="2" stroke-linecap="round"/><rect x="5" y="23" width="11" height="13" rx="1.4" fill="#fff"/><circle cx="10.5" cy="27.6" r="2.6" fill="#8a6670"/><path d="M6.3 36q0-5 4.2-5t4.2 5Z" fill="#8a6670"/><path d="M20 33v-3.4q0-1.6 1.6-1.8l2.4-.4 2.6-3.6q.6-.8 1.6-.8h5.6q1 0 1.7.8l2.7 3.6 2.4.4q1.4.3 1.4 1.8V33Z" fill="#9c3550"/><path d="M26.4 27.4l1.9-2.5h2.2v2.5Zm5.8-2.5h1.7l2 2.5h-3.7Z" fill="#f8e3e7"/><circle cx="25.4" cy="33" r="2.5" fill="#3b1d26"/><circle cx="36.8" cy="33" r="2.5" fill="#3b1d26"/>'), 'rosa'],
+  [/passaporto/i, svgDoc('<rect x="9" y="3" width="30" height="42" rx="3.5" fill="#7d1f33" stroke="#561122" stroke-width="1.6"/><path d="M13.2 4v40" stroke="#561122" stroke-width="1.4"/><g fill="none" stroke="#edc55b" stroke-width="1.5" stroke-linecap="round"><path d="M19 9.5h14"/><circle cx="26" cy="22.5" r="7.6"/><ellipse cx="26" cy="22.5" rx="3.4" ry="7.6"/><path d="M18.4 22.5h15.2M19.8 18.2h12.4M19.8 26.8h12.4M20 35.5h12"/></g><rect x="23" y="38.4" width="6" height="3.4" rx=".8" fill="#edc55b"/>'), 'bordeaux'],
+  [/codice fiscale|tessera sanitaria/i, svgDoc('<rect x="2" y="9" width="44" height="30" rx="4" fill="#e6f4ea" stroke="#4f9a72" stroke-width="1.6"/><path d="M2.8 13q0-3.2 3.2-3.2h36q3.2 0 3.2 3.2v5.6H2.8Z" fill="#2c7fb8"/><path d="M8 14.2h15" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/><path d="M38 11v6.4M34.8 14.2h6.4" stroke="#fff" stroke-width="2.4" stroke-linecap="round"/><path d="M7.5 23.5h8.6M11.8 23.5v11M27 25q-1-1.8-3.6-1.8-3.4 0-3.4 2.7 0 2.4 3.6 2.9 3.8.5 3.8 3 0 2.6-3.6 2.6-3 0-3.9-2" fill="none" stroke="#1f6b45" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M33 23v12M35.6 23v12M39 23v12M41.4 23v12" stroke="#33443b" stroke-width="1.4"/>'), 'petrolio'],
+];
+// Con il tipo "Altro" conta la descrizione, per chi ha scritto lì per esempio "Passaporto".
+const modelloDocumento = s => {
+  const nome = s.tipo && s.tipo !== 'Altro' ? s.tipo : s.nome || '';
+  return DISEGNI_DOC.find(([quale]) => quale.test(nome));
+};
+const iconaDocumento = s => (modelloDocumento(s) || [])[1] || iconaHtml((trovaArea(s.areaId) || {}).icona || '📄');
+const tintaDocumento = s => 'tinta-' + ((modelloDocumento(s) || [])[2] || 'viola');
 
 // ---------- Dati ----------
 function caricaDati() {
@@ -618,7 +656,7 @@ function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return riga(`data-id="${esc(s.id)}"`, `<span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
-    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : iconaHtml(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
+    <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : a.id === 'documenti' ? iconaDocumento(s) : iconaHtml(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
     <span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
@@ -695,8 +733,8 @@ function schermataArea(id) {
   } else if (a.aRiquadri) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
     elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
-      <div class="area riquadro-doc tinta-blu" data-doc="${esc(x.id)}" role="button" tabindex="0">
-        <span class="ico">${iconaHtml(a.icona)}</span>
+      <div class="area riquadro-doc ${tintaDocumento(x)}" data-doc="${esc(x.id)}" role="button" tabindex="0">
+        <span class="ico">${iconaDocumento(x)}</span>
         <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
         <span class="conta">${esc(x.rif || '')}</span>
         <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`; }).join('')}
@@ -838,7 +876,7 @@ function schermataTagliando(autoId, tagliandoId) {
 function schermataModuloAuto(autoId) {
   const esistente = autoId ? trovaAuto(autoId) : null;
   if (autoId && !esistente) return vai('#/area/auto');
-  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#d64545', forma: 'berlina' };
+  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#f4f4f4', forma: 'berlina' };
   let forma = au.forma || 'berlina';
   intestazione(esistente ? 'Modifica auto' : 'Nuova auto', esistente ? '#/auto/' + autoId : '#/area/auto');
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
@@ -859,8 +897,8 @@ function schermataModuloAuto(autoId) {
       <div class="forme" id="forme"></div>
       <label>Colore</label>
       <div class="colori" id="colori"></div>
-      <label for="ricambi">Link ricambi (Autodoc) <span class="nota">(facoltativo)</span></label>
-      <input id="ricambi" type="url" inputmode="url" value="${esc(au.ricambi || '')}" placeholder="https://www.auto-doc.it/ricambi-auto/...">
+      ${esistente ? `<label for="ricambi">Link ricambi (Autodoc) <span class="nota">(facoltativo)</span></label>
+      <input id="ricambi" type="url" inputmode="url" value="${esc(au.ricambi || '')}" placeholder="https://www.auto-doc.it/ricambi-auto/...">` : ''}
       <button class="btn" type="submit">💾 Salva auto</button>
     </form>`;
   $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
@@ -879,7 +917,8 @@ function schermataModuloAuto(autoId) {
     if (!n.titolare) return toast('Inserisci il titolare');
     if (!n.marca) return toast('Scegli la marca');
     if (!n.targa) return toast('Inserisci la targa');
-    n.ricambi = $('#ricambi').value.trim();
+    // Il link si aggiunge dopo, dalla pagina dell'auto, dove ci sono le spiegazioni.
+    if (esistente) n.ricambi = $('#ricambi').value.trim();
     if (n.ricambi && !linkValido(n.ricambi)) return toast('Il link ricambi deve essere di auto-doc.it');
     if (esistente) Object.assign(esistente, n);
     else { n.id = nuovoId(); dati.auto = dati.auto || []; dati.auto.push(n); }
@@ -1176,7 +1215,7 @@ const FAQ = [
     <p><b>Non disinstallare l'app</b>: la nuova versione si installa sopra e le tue scadenze restano.</p>` : `
     <p>Da sola, quando la apri con internet. Poi un riquadro ti racconta le novità: chiudilo con la X. Le tue scadenze restano.</p>`],
   ['📶', 'Funziona senza internet?', `
-    <p>Sì, puoi vedere e modificare le scadenze anche senza connessione. Internet serve solo per gli aggiornamenti e per aprire siti esterni, come i ricambi dell'auto.</p>`],
+    <p>Sì, puoi vedere e modificare le scadenze anche senza connessione. Internet serve solo per gli aggiornamenti, per mandare un suggerimento e per aprire siti esterni, come i ricambi dell'auto.</p>`],
 ];
 // da: 'inizio' = prima apertura, 'home' = dal cerchio, altrimenti da Impostazioni
 function schermataFaq(da) {
@@ -1191,6 +1230,39 @@ function schermataFaq(da) {
   if (inizio) $('#faq-inizia').onclick = () => vai('#/');
 }
 
+const MAX_SUGGERIMENTO = 1000; // come in conta/conta.js
+function schermataContatti() {
+  intestazione('Contatti', '#/impostazioni');
+  $('#contenuto').innerHTML = `
+    <form id="modulo" class="scheda contatti" autocomplete="off">
+      <h2>💡 Vuoi suggerire qualcosa?</h2>
+      <p class="nota">Un'idea, una modifica o qualcosa che non funziona: scrivilo qui, arriva a chi ha fatto l'app.</p>
+      <label for="messaggio">Il tuo suggerimento</label>
+      <textarea id="messaggio" rows="6" maxlength="${MAX_SUGGERIMENTO}" placeholder="es. Mi piacerebbe che…"></textarea>
+      <label for="chi">Il tuo nome <span class="nota">(facoltativo)</span></label>
+      <input id="chi" maxlength="60" placeholder="es. Mario">
+      <button class="btn" type="submit" id="invia">Invia suggerimento</button>
+      <p class="nota">Vengono inviati solo questo testo, il nome se lo scrivi e la versione dell'app. Le tue scadenze e le foto restano sul telefono.</p>
+    </form>`;
+  $('#modulo').onsubmit = async e => {
+    e.preventDefault();
+    const testo = $('#messaggio').value.trim();
+    if (!testo) return toast('Scrivi il tuo suggerimento');
+    const invia = $('#invia'); invia.disabled = true; invia.textContent = 'Invio in corso…';
+    try {
+      const r = await fetch(SITO + 'suggerisci', { method: 'POST', body: JSON.stringify({ testo, nome: $('#chi').value.trim(), app: `${NATIVO ? 'Android' : 'Web'} ${VERSIONE}` }) });
+      if (!r.ok) throw new Error(r.status);
+      if (!$('#invia')) return; // nel frattempo si è cambiata pagina
+      $('#contenuto').innerHTML = `<div class="scheda" style="text-align:center"><h2>✅ Grazie!</h2>
+        <p>Il tuo suggerimento è stato inviato.</p><button class="btn" id="torna">Torna alla schermata iniziale</button></div>`;
+      $('#torna').onclick = () => vai('#/');
+    } catch {
+      toast('Non inviato. Controlla internet e riprova tra poco');
+      invia.disabled = false; invia.textContent = 'Invia suggerimento'; // il testo scritto resta
+    }
+  };
+}
+
 function schermataImpostazioni() {
   intestazione('Impostazioni', '#/');
   const imp = dati.impostazioni;
@@ -1198,6 +1270,10 @@ function schermataImpostazioni() {
     <div class="scheda"><h2>❓ Domande frequenti</h2>
       <p class="nota">Come funziona l'app, dove sono i tuoi dati, come fare il backup.</p>
       <button class="btn secondario" id="apri-faq">Apri le domande frequenti</button>
+    </div>
+    <div class="scheda"><h2>💡 Contatti</h2>
+      <p class="nota">Hai un'idea per migliorare l'app o qualcosa non funziona?</p>
+      <button class="btn secondario" id="apri-contatti">Vuoi suggerire qualcosa?</button>
     </div>
     <div class="scheda"><h2>Avvisi predefiniti</h2>
       <p class="nota">Valgono per le nuove scadenze. Puoi cambiarli per ognuna.</p>
@@ -1239,6 +1315,7 @@ function schermataImpostazioni() {
     <p class="nota" style="text-align:center">Le mie Scadenze · versione ${VERSIONE} · by Ale<br>I dati restano solo su questo telefono.</p>`;
   attivaAvvisi(v => { imp.avvisi = v; salva(); toast('Avvisi salvati'); });
   $('#apri-faq').onclick = () => vai('#/faq');
+  $('#apri-contatti').onclick = () => vai('#/contatti');
   $('#apri-scadute').onclick = () => vai('#/scadute');
   $('#mio-nome').onchange = e => { imp.nome = e.target.value.trim(); salva(); toast('Nome salvato'); };
   $('#ora').onchange = e => { imp.ora = e.target.value || '09:00'; salva(); toast('Ora salvata'); };
@@ -1411,6 +1488,7 @@ function mostra() {
   else if (pagina === 'modifica-scheda') schermataModuloScheda(id);
   else if (pagina === 'impostazioni') schermataImpostazioni();
   else if (pagina === 'faq') schermataFaq(id);
+  else if (pagina === 'contatti') schermataContatti();
   else if (pagina === 'scadute') schermataScadute(id);
   else schermataHome();
 }

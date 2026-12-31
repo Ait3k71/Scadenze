@@ -156,6 +156,9 @@ form label.mini, .mini {
 
 .area { position: relative; }
 .area .ico .svg-auto { width: 44px; height: 30px; }
+/* Disegni dei documenti: grandi nei riquadri, piccoli negli elenchi */
+.svg-doc { width: 1.3em; height: 1.3em; vertical-align: -.32em; }
+.area .ico .svg-doc { width: 46px; height: 46px; }
 
 .svg-auto.piccola { display: inline-block; width: 24px; height: 15px; vertical-align: -2px; }
 .colori { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -266,6 +269,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .area:not(.nuova) { border: 0; color: #fff; background: linear-gradient(var(--da), var(--a)); }
 .tinta-verde { --da: #58a92c; --a: #006f33; } .tinta-blu { --da: #1580cf; --a: #00549a; } .tinta-petrolio { --da: #169a75; --a: #075f45; }
 .tinta-giallo { --da: #ffd522; --a: #dfae00; } .tinta-rosso { --da: #b3201f; --a: #760b0e; } .tinta-arancio { --da: #ef7d1a; --a: #b84a00; }
+.tinta-rosa { --da: #d3477d; --a: #96245a; } .tinta-bordeaux { --da: #9a2c47; --a: #5a1226; } .tinta-viola { --da: #7a58c4; --a: #4b3090; }
 .area.tinta-giallo { color: #1f2a26; }
 .area:not(.nuova) .conta { color: inherit; }
 .area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
@@ -308,3 +312,13 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .faq ol { margin: 0 16px 12px; padding-left: 22px; font-size: 16px; color: #d3dad6; }
 .faq li { margin-bottom: 6px; }
 .faq li b { color: var(--testo); }
+
+/* Contatti */
+.contatti textarea, .contatti input { background: var(--rialzo); }
+.btn:disabled { opacity: .6; }
+
+/* Scadenze più grandi nell'elenco che si apre dentro una scheda */
+body:not(.in-home) main > .lista .voce-contenuto { padding: 16px 14px; }
+body:not(.in-home) main > .lista .nome { font-size: 20px; line-height: 1.25; }
+body:not(.in-home) main > .lista .sotto { font-size: 16px; margin-top: 2px; }
+body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px; }
