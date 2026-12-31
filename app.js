@@ -158,7 +158,7 @@ function iconaArea(a) {
   const generi = generiDiversi();
   // Il primo veicolo di ogni genere, al massimo due; con la scheda vuota un'auto e una moto di esempio.
   // Se di un genere ce n'è più di uno, vicino al disegno c'è quanti sono.
-  const disegno = (v, n = 1) => `<span class="veicolo-contato">${svgAuto(v.colore || ROSSO_AUTO, '', v.forma)}${n > 1 ? `<small>×${n}</small>` : ''}</span>`;
+  const disegno = (v, n = 1) => `<span class="veicolo-contato">${svgAuto(v.colore || ROSSO_AUTO, '', v.forma)}${n > 1 ? `<small>${n}</small>` : ''}</span>`;
   if (!generi.length) return `<span class="due-veicoli">${disegno({ colore: '#0a55f0', forma: 'berlina' })}${disegno({ forma: 'moto' })}</span>`;
   const disegni = generi.slice(0, 2).map(g => { const suoi = dati.auto.filter(v => genereVeicolo(v) === g); return disegno(suoi[0], suoi.length); }).join('');
   return generi.length > 1 ? `<span class="due-veicoli">${disegni}</span>` : disegni;
