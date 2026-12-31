@@ -27,12 +27,17 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.34';
+const VERSIONE = '1.35';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.35', cose: [
+    'Una matita su veicoli, documenti e scadenze ti porta subito alla modifica',
+    'La matita accanto al titolo di una scheda ne cambia nome e icona',
+    'Su iPhone, dopo ogni scadenza nuova, l\'app ti chiede di aggiungerla al calendario per avere gli avvisi',
+  ] },
   { versione: '1.34', cose: [
     'Tieni premuta una scheda e trascinala per metterla dove vuoi',
-    'Per cambiare nome o icona, apri la scheda e tocca Modifica scheda',
+    'Per cambiare nome o icona, apri la scheda',
   ] },
   { versione: '1.33', cose: [
     'Puoi avere più schede per i veicoli, per esempio una per l\'auto e una per il camper: tocca Nuova scheda e scegli Veicolo',
@@ -145,6 +150,7 @@ function svgAuto(colore, classe = '', forma = 'berlina') {
     <path d="${f.piega}" stroke="#fff" stroke-opacity=".55" stroke-linecap="round"/>${f.sopra || ''}${f.moto ? '' : ruote}
     ${linea(f.faro, '#5c6a75', 3.4)}${linea(f.faro, '#f4fbff', 2.4)}${linea(f.coda, '#ff2b2b', 2.2)}</svg>`;
 }
+const SVG_MATITA = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
 const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || ROSSO_AUTO; };
@@ -843,14 +849,15 @@ function collegaSchede() {
 }
 
 const riga = (attributi, dentro) => `<li class="voce" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
-function voceLista(s) {
+// Con `matita` la riga mostra che si può modificare (nelle schede aperte, non in home).
+function voceLista(s, matita) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return riga(`data-id="${esc(s.id)}"`, `<span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
     <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
-    <span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
+    <span class="giorni">${matita === true ? `<span class="matita">${SVG_MATITA}</span><br>` : ''}<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
     ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span>`);
 }
 function collegaVoci() {
@@ -914,7 +921,7 @@ function schermataArea(id) {
     elenco = `<div class="griglia">${veicoliDi(id).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
       return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
-        ${campanella(sueAu)}<span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
+        ${campanella(sueAu)}<button type="button" class="matita" data-matita="${esc(au.id)}" aria-label="Modifica ${esc(nomeAuto(au))}">${SVG_MATITA}</button><span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
         <span class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></span>
         <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
@@ -925,26 +932,25 @@ function schermataArea(id) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
     elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
       <div class="area riquadro-doc ${tintaDocumento(x)}" data-doc="${esc(x.id)}" role="button" tabindex="0">
-        <span class="ico">${iconaDocumento(x)}</span>
+        <span class="matita">${SVG_MATITA}</span><span class="ico">${iconaDocumento(x)}</span>
         <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
         <span class="conta">${esc(x.rif || '')}</span>
         <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`; }).join('')}
       <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">${esc(a.aggiungi)}</span></button></div>`;
   } else {
-    elenco = `${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
+    elenco = `${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza in questa scheda.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ ${esc(a.aggiungi || 'Aggiungi scadenza')}</button>`;
   }
   $('#contenuto').innerHTML = `
-    ${elenco}
-    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}
-    <button class="btn secondario" id="modifica-area">✏️ Modifica scheda</button>`;
+    ${elenco}`;
+  $('#titolo').insertAdjacentHTML('beforeend', `<button type="button" class="matita matita-titolo" id="modifica-area" aria-label="Modifica scheda">${SVG_MATITA}</button>`);
   $('#modifica-area').onclick = () => vai('#/modifica-scheda/' + id);
   collegaVoci();
   document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
+  document.querySelectorAll('[data-matita]').forEach(el => el.onclick = e => { e.stopPropagation(); vai('#/modifica-auto/' + el.dataset.matita); });
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
   $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto/' + id : '#/nuova/' + id);
-  if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeArea(a));
 }
 
 function schermataAuto(autoId) {
@@ -954,10 +960,9 @@ function schermataAuto(autoId) {
   $('#contenuto').innerHTML = `
     <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
       <div><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(nomeAuto(au))}</span></div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
-    ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
+    ${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per questo veicolo.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
-    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
       ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => riga(`data-tagliando="${esc(t.id)}"`, `
         <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(kmBelli(t.km)) + ' km' : ''}</div>
@@ -971,7 +976,6 @@ function schermataAuto(autoId) {
   collegaVoci();
   collegaRicambi(au);
   $('#aggiungi').onclick = () => vai('#/nuova/' + schedaDi(au) + '/' + autoId);
-  if ($('#cal-auto')) $('#cal-auto').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeAuto(au));
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
   $('#registra-tagliando').onclick = () => vai('#/tagliando/' + autoId);
   document.querySelectorAll('[data-tagliando]').forEach(el => el.onclick = () => { if (!el.dataset.scorsa) vai('#/tagliando/' + autoId + '/' + el.dataset.tagliando); });
@@ -1275,7 +1279,8 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     salva();
     if (!esistente) {
       vai('#/modifica/' + n.id);
-      toast(NATIVO ? 'Salvata! Riceverai le notifiche nei giorni scelti.' : 'Salvata! Ora tocca "Aggiungi al calendario" per ricevere gli avvisi.');
+      if (NATIVO || !n.avvisi.length) toast(NATIVO ? 'Salvata! Riceverai le notifiche nei giorni scelti.' : 'Scadenza salvata');
+      else chiediCalendario(n);
     } else {
       toast(NATIVO ? 'Modifiche salvate' : 'Modifiche salvate. Se avevi già messo gli avvisi nel calendario, aggiungili di nuovo.');
       vai(indietro);
@@ -1305,6 +1310,20 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
     salva(); toast(NATIVO ? 'Scadenza eliminata' : 'Scadenza eliminata. Ricordati di toglierla anche dal calendario.'); vai(indietro);
   };
+}
+
+// Senza calendario su iPhone non arriva nessun avviso: dopo ogni scadenza nuova lo si chiede, e resta finché non si risponde.
+function chiediCalendario(s) {
+  const box = document.createElement('div');
+  box.className = 'novita';
+  box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="cal-titolo">
+    <h2 id="cal-titolo">✅ Scadenza salvata</h2>
+    <p>Manca un passo: aggiungila al calendario del telefono. <b>Senza, non ti arriva nessun avviso.</b></p>
+    <button type="button" class="btn" id="cal-si">📅 Aggiungi al calendario</button>
+    <button type="button" class="btn secondario" id="cal-no">Non ora</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector('#cal-si').onclick = () => { box.remove(); aggiungiACalendario([s], titoloScadenza(s) + '-' + s.data); };
+  box.querySelector('#cal-no').onclick = () => { box.remove(); toast('Puoi aggiungerla dopo, aprendo la scadenza'); };
 }
 
 // Nuova scheda per un veicolo: se ne sposta uno che c'è già oppure se ne inserisce uno nuovo.
@@ -1445,7 +1464,7 @@ const FAQ = [
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
-    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca <b>Modifica scheda</b>. Per spostarla, nella schermata iniziale tienila premuta e trascinala.</p>`],
+    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala.</p>`],
   ['⭕', 'Cosa indica il cerchio in alto?', `
     <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
     <p>Se non hai scadenze in arrivo segna 0.</p>`],
