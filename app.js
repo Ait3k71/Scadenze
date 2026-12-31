@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.39';
+const VERSIONE = '1.40';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.40', cose: [
+    'Anche dentro le schede puoi tenere premuto un veicolo, un documento o una scadenza e trascinarlo sul cestino',
+    'I veicoli si possono mettere nell\'ordine che vuoi',
+  ] },
   { versione: '1.39', cose: [
     'Quando elimini una scheda la domanda di conferma è più breve',
   ] },
@@ -183,7 +187,7 @@ const nascosta = a => !!a.nascosta && !dati.scadenze.some(s => s.areaId === a.id
 // La scheda di base vuota non si mostra se i veicoli stanno tutti nelle altre.
 const schedaVisibile = a => !nascosta(a) && (a.id !== 'auto' || veicoliDi('auto').length || !dati.aree.some(x => x.colori && !x.base));
 // Domanda breve voluta da Ale, con il nome non tutto in maiuscolo: SCOOTER diventa Scooter.
-const domandaElimina = a => `Sei sicuro di eliminare la scheda ${nomeArea(a).toLowerCase().replace(/(^|\s)\S/g, l => l.toUpperCase())}?`;
+const domandaElimina = a => `Sei sicuro di eliminare la scheda "${nomeArea(a).toLowerCase().replace(/(^|\s)\S/g, l => l.toUpperCase())}"?`;
 // Elimina una scheda dalla home con tutto quello che contiene. Restituisce false se l'utente ci ripensa.
 function eliminaScheda(a) {
   const veicoli = a.colori ? veicoliDi(a.id) : [], sue = dati.scadenze.filter(s => s.areaId === a.id);
@@ -794,19 +798,22 @@ function schermataHome() {
   collegaVoci();
 }
 
-// Tocco = apre la scheda. Tocco lungo = la solleva e la si trascina dove si vuole.
+// In home e dentro le schede. Tocco = apre. Tocco lungo = la solleva e la si trascina dove si vuole.
 let ignoraClic = false; // dopo un tocco lungo, alzare il dito non deve premere niente nella pagina nuova
 document.addEventListener('click', e => { if (ignoraClic) { e.preventDefault(); e.stopPropagation(); } }, true);
 ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { if (ignoraClic) setTimeout(() => { ignoraClic = false; }, 350); }, true));
-function trascinaScheda(el, dito, puntatore) {
-  const griglia = $('#griglia');
+// `modo.elimina(el)` chiede conferma ed elimina, poi `modo.ridisegna()`. Con `modo.ordina(elementi)` si può anche cambiare posto.
+function trascinaScheda(el, dito, puntatore, modo) {
+  const griglia = el.parentElement, tutte = () => [...griglia.querySelectorAll(modo.quali)];
+  const grande = el.classList.contains('voce') ? 1.02 : 1.05;
   let dx = 0, dy = 0, ultima = null, cambiato = false, giro;
   const pagina = () => ({ x: dito.x + window.scrollX, y: dito.y + window.scrollY });
   let presa = pagina();
-  const posa = () => { const o = pagina(); dx = o.x - presa.x; dy = o.y - presa.y; el.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`; };
+  const posa = () => { const o = pagina(); dx = o.x - presa.x; dy = o.y - presa.y; el.style.transform = `translate(${dx}px, ${dy}px) scale(${grande})`; };
   // Cestino in basso: compare mentre si trascina. Lasciandoci sopra la scheda la si elimina.
   const cestino = document.createElement('div');
   cestino.className = 'cestino';
+  document.getElementById('avviso-rapido').hidden = true; // un avviso ancora aperto coprirebbe il cestino
   cestino.innerHTML = '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   document.body.appendChild(cestino);
   // Vale solo dopo un vero trascinamento: una scheda in fondo allo schermo può essere già lì sopra.
@@ -821,13 +828,13 @@ function trascinaScheda(el, dito, puntatore) {
   };
   const sposta = () => {
     posa(); guardaCestino();
-    if (sulCestino) return;
+    if (sulCestino || !modo.ordina) return;
     const sotto = document.elementFromPoint(dito.x, dito.y);
-    const altra = sotto && sotto.closest('#griglia [data-area]');
+    const altra = sotto && sotto.closest(modo.quali);
     if (altra === ultima) return;
     ultima = altra;
     if (!altra) return;
-    const schede = [...griglia.querySelectorAll('[data-area]')];
+    const schede = tutte();
     const prima = schede.map(x => [x, x.offsetLeft, x.offsetTop]);
     griglia.insertBefore(el, schede.indexOf(el) < schede.indexOf(altra) ? altra.nextSibling : altra);
     cambiato = true;
@@ -856,19 +863,11 @@ function trascinaScheda(el, dito, puntatore) {
     el.classList.remove('sollevata', 'da-eliminare');
     el.style.transform = '';
     if (sulCestino && e && e.type === 'pointerup') {
-      const a = trovaArea(el.dataset.area);
-      // Eliminata o no, la home si ridisegna: passando sulle altre schede l'ordine non deve cambiare.
-      setTimeout(() => { eliminaScheda(a); if (/^(#\/)?$/.test(location.hash)) schermataHome(); }, 60);
+      // Eliminata o no, la pagina si ridisegna: passando sulle altre schede l'ordine non deve cambiare.
+      setTimeout(() => { modo.elimina(el); modo.ridisegna(); }, 60);
       return;
     }
-    if (!cambiato) return;
-    const ordine = [...griglia.querySelectorAll('[data-area]')].map(x => x.dataset.area);
-    const posto = a => { const i = ordine.indexOf(a.id); return i < 0 ? ordine.length : i; };
-    // Il colore delle schede create dipende dal posto: si fissa, così spostandole non cambia.
-    dati.aree.forEach(a => { if (!a.base) a.tinta = tintaArea(a).slice(6); });
-    dati.aree.sort((a, b) => posto(a) - posto(b));
-    dati.impostazioni.ordineMio = true;
-    salva();
+    if (cambiato) { modo.ordina(tutte()); salva(); }
   };
   const fineSecca = () => fine();
   schedaSollevata = true;
@@ -880,21 +879,57 @@ function trascinaScheda(el, dito, puntatore) {
   giro = requestAnimationFrame(scorri);
 }
 let schedaSollevata = false;
+// Ordine dei dati uguale a quello degli elementi sullo schermo; quelli che non si vedono restano in fondo.
+function ordinaCome(lista, ids) {
+  const posto = x => { const i = ids.indexOf(x.id); return i < 0 ? ids.length : i; };
+  lista.sort((a, b) => posto(a) - posto(b));
+}
 function collegaSchede() {
+  document.querySelectorAll('#griglia [data-area]').forEach(el => { el.onclick = () => vai('#/area/' + el.dataset.area); });
+  collegaTrascina({
+    quali: '#griglia [data-area]',
+    elimina: el => eliminaScheda(trovaArea(el.dataset.area)),
+    ridisegna: () => { if (/^(#\/)?$/.test(location.hash)) schermataHome(); },
+    ordina: elementi => {
+      // Il colore delle schede create dipende dal posto: si fissa, così spostandole non cambia.
+      dati.aree.forEach(a => { if (!a.base) a.tinta = tintaArea(a).slice(6); });
+      ordinaCome(dati.aree, elementi.map(x => x.dataset.area));
+      dati.impostazioni.ordineMio = true;
+    },
+  });
+}
+// Dentro le schede: veicoli (si possono anche spostare), documenti e righe delle scadenze (in ordine di data).
+function collegaTrascinaInterno() {
+  const pagina = location.hash;
+  const ridisegna = () => { if (location.hash === pagina) { const y = window.scrollY; mostra(); window.scrollTo(0, y); } };
+  collegaTrascina({ quali: '#contenuto [data-auto]', ridisegna, elimina: el => eliminaVeicolo(trovaAuto(el.dataset.auto)),
+    ordina: elementi => ordinaCome(dati.auto, elementi.map(x => x.dataset.auto)) });
+  collegaTrascina({ quali: '#contenuto [data-doc]', ridisegna, elimina: el => eliminaScadenza(trovaScadenza(el.dataset.doc)) });
+  collegaTrascina({ quali: '#contenuto .voce[data-id]', ridisegna, elimina: el => eliminaScadenza(trovaScadenza(el.dataset.id)) });
+}
+function eliminaScadenza(s) {
+  if (!s || !confirm(`Sei sicuro di eliminare "${titoloScadenza(s)}"?`)) return false;
+  cancellaFotoDi(s.id);
+  dati.scadenze = dati.scadenze.filter(x => x.id !== s.id);
+  salva(); toast(NATIVO ? 'Scadenza eliminata' : 'Scadenza eliminata. Ricordati di toglierla anche dal calendario.');
+  return true;
+}
+function collegaTrascina(modo) {
+  const elementi = [...document.querySelectorAll(modo.quali)];
+  if (!elementi.length) return;
   // Con una scheda sollevata il dito trascina lei, non la pagina.
-  $('#griglia').addEventListener('touchmove', e => { if (schedaSollevata && e.cancelable) e.preventDefault(); }, { passive: false });
-  document.querySelectorAll('#griglia [data-area]').forEach(el => {
+  elementi[0].parentElement.addEventListener('touchmove', e => { if (schedaSollevata && e.cancelable) e.preventDefault(); }, { passive: false });
+  elementi.forEach(el => {
     let timer = null, inizio = null;
     const annulla = () => { clearTimeout(timer); timer = null; };
     el.addEventListener('contextmenu', e => e.preventDefault());
-    el.onclick = () => vai('#/area/' + el.dataset.area);
     el.addEventListener('pointerdown', e => {
       if (e.button || schedaSollevata) return;
       annulla(); inizio = { x: e.clientX, y: e.clientY };
       timer = setTimeout(() => {
         timer = null; ignoraClic = true;
         if (navigator.vibrate) navigator.vibrate(30);
-        trascinaScheda(el, inizio, e.pointerId);
+        trascinaScheda(el, inizio, e.pointerId, modo);
       }, 400);
     });
     el.addEventListener('pointermove', e => {
@@ -929,7 +964,7 @@ function attivaScorrimento(v) {
   const chiudiAltre = () => document.querySelectorAll('.voce.aperta').forEach(o => { if (o !== v) { o.classList.remove('aperta'); o.querySelector('.voce-contenuto').style.transform = ''; } });
   c.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; base = v.classList.contains('aperta') ? -LARG : 0; dx = 0; oriz = null; c.style.transition = 'none'; });
   c.addEventListener('pointermove', e => {
-    if (x0 === null) return;
+    if (x0 === null || schedaSollevata) return;
     const mx = e.clientX - x0, my = e.clientY - y0;
     if (oriz === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { oriz = Math.abs(mx) > Math.abs(my); if (oriz) { chiudiAltre(); try { c.setPointerCapture(e.pointerId); } catch {} } }
     if (!oriz) return;
@@ -953,10 +988,7 @@ function attivaScorrimento(v) {
   v.querySelector('.swipe-elimina').onclick = e => {
     e.stopPropagation();
     if (v.dataset.id) {
-      const x = trovaScadenza(v.dataset.id); if (!x) return;
-      if (!confirm(`Eliminare "${titoloScadenza(x)}"?`)) return;
-      cancellaFotoDi(x.id); dati.scadenze = dati.scadenze.filter(y => y.id !== x.id);
-      salva(); toast('Scadenza eliminata');
+      if (!eliminaScadenza(trovaScadenza(v.dataset.id))) return;
     } else if (v.dataset.tagliando) {
       if (!confirm('Eliminare questo tagliando dallo storico?')) return;
       dati.tagliandi = (dati.tagliandi || []).filter(y => y.id !== v.dataset.tagliando);
@@ -998,11 +1030,15 @@ function schermataArea(id) {
       : `<div class="vuoto">Nessuna scadenza in questa scheda.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ ${esc(a.aggiungi || 'Aggiungi scadenza')}</button>`;
   }
+  const aiuto = a.colori ? veicoliDi(id).length && (veicoliDi(id).length > 1 ? 'Tieni premuto un veicolo per spostarlo o eliminarlo' : 'Tieni premuto il veicolo per eliminarlo')
+    : sue.length && (a.aRiquadri ? 'Tieni premuto un documento per eliminarlo' : 'Tieni premuta una scadenza per eliminarla');
   $('#contenuto').innerHTML = `
-    ${elenco}`;
+    ${elenco}
+    ${aiuto ? `<p class="nota" style="text-align:center;margin:12px 0 0">${aiuto}</p>` : ''}`;
   $('#titolo').insertAdjacentHTML('beforeend', `<button type="button" class="matita matita-titolo" id="modifica-area" aria-label="Modifica scheda">${SVG_MATITA}</button>`);
   $('#modifica-area').onclick = () => vai('#/modifica-scheda/' + id);
   collegaVoci();
+  collegaTrascinaInterno();
   document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
   document.querySelectorAll('[data-matita]').forEach(el => el.onclick = e => { e.stopPropagation(); vai('#/modifica-auto/' + el.dataset.matita); });
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
@@ -1010,9 +1046,7 @@ function schermataArea(id) {
 }
 
 function eliminaVeicolo(au) {
-  const sue = attive().filter(s => s.autoId === au.id);
-  const msg = sue.length ? `Eliminare ${nomeAuto(au)} e ${sue.length === 1 ? 'la sua scadenza' : `le sue ${sue.length} scadenze`}?` : `Eliminare ${nomeAuto(au)}?`;
-  if (!confirm(msg)) return;
+  if (!confirm(`Sei sicuro di eliminare "${nomeAuto(au)}"?`)) return;
   const scheda = schedaDi(au);
   dati.auto = dati.auto.filter(x => x.id !== au.id);
   dati.scadenze = dati.scadenze.filter(s => s.autoId !== au.id);
@@ -1042,6 +1076,7 @@ function schermataAuto(autoId) {
     <button class="btn secondario" id="modifica-auto">✏️ Modifica veicolo</button>
     <button class="btn pericolo" id="elimina-auto">Elimina veicolo</button>`;
   collegaVoci();
+  collegaTrascinaInterno();
   collegaRicambi(au);
   $('#aggiungi').onclick = () => vai('#/nuova/' + schedaDi(au) + '/' + autoId);
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
@@ -1366,10 +1401,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     }
   };
   $('#elimina').onclick = () => {
-    if (!confirm('Eliminare questa scadenza?')) return;
-    cancellaFotoDi(esistente.id);
-    dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
-    salva(); toast(NATIVO ? 'Scadenza eliminata' : 'Scadenza eliminata. Ricordati di toglierla anche dal calendario.'); vai(indietro);
+    if (eliminaScadenza(esistente)) vai(indietro);
   };
 }
 
