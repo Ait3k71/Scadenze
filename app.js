@@ -27,9 +27,14 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.48';
+const VERSIONE = '1.49';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.49', cose: [
+    'Il numero della scadenza più vicina si illumina quando mancano 10 giorni o meno',
+    'In alto i pianeti vicini a "Oggi" sono più piccoli e quelli lontani più grandi',
+    'Il riquadro rosso con le scadenze in arrivo è solo da guardare: toccandolo non si apre più niente',
+  ] },
   { versione: '1.48', cose: [
     'Nelle schede create da te la descrizione è più grande, in un riquadro del colore della scheda',
   ] },
@@ -988,16 +993,20 @@ function intestazione(titolo, indietro) {
 // La più vicina sta sul cerchio interno; il testo accanto si alterna, una scadenza alla volta.
 // Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo si apre la guida.
 const COLORI_ORBITE = ['#ff6b6b', '#ffb93d', '#cfe84a', '#4fcf80'];
+const MISURE_ORBITE = [22, 24, 26, 28]; // la più vicina a oggi è la pallina più piccola, la più lontana la più grande (voluto da Ale)
 const GIRO_ORBITE = 10, TURNO_ORBITE = 2.5; // secondi: un giro del cerchio esterno, e quanto resta ogni testo
 function orbiteProssime(future) {
   const voci = future.slice(0, 4), n = voci.length, vuota = !dati.scadenze.length;
+  const giorni = voci.map(s => giorniMancanti(s.data));
   const palla = (i, tot, testo, attr = '') => {
+    const posto = n ? giorni.indexOf(giorni[i]) : i; // stesso giorno = stessa grandezza
+    const pulsa = n && posto === 0 && giorni[0] <= 10; // mancano al massimo 10 giorni: il numero si attenua e si illumina
     const durata = i ? GIRO_ORBITE : GIRO_ORBITE / 2;
     const ritardo = i ? GIRO_ORBITE * (i - 1) / Math.max(1, tot - 1) : 0;
-    return `<i class="orb-palla${testo.length > 2 ? ' lunga' : ''}" ${attr} style="--r:${i ? 56 : 33}px;--c:${n ? COLORI_ORBITE[i] : '#5d6f67'};animation-duration:${durata}s;animation-delay:-${ritardo.toFixed(2)}s">${testo}</i>`;
+    return `<i class="orb-palla${testo.length > 2 ? ' lunga' : ''}${pulsa ? ' pulsa' : ''}" ${attr} style="--r:${i ? 62 : 31}px;--m:${MISURE_ORBITE[posto]}px;--c:${n ? COLORI_ORBITE[i] : '#5d6f67'};animation-duration:${durata}s;animation-delay:-${ritardo.toFixed(2)}s"><span>${testo}</span></i>`;
   };
   const palle = n
-    ? voci.map((s, i) => { const g = giorniMancanti(s.data); return palla(i, n, g > 99 ? '99+' : String(g), `data-orbita="${esc(s.id)}"`); }).join('')
+    ? voci.map((s, i) => { const g = giorni[i]; return palla(i, n, g > 99 ? '99+' : String(g), `data-orbita="${esc(s.id)}"`); }).join('')
     : [0, 1, 2].map(i => palla(i, 3, '')).join('');
   const testi = n
     ? voci.map((s, i) => {
@@ -1008,7 +1017,7 @@ function orbiteProssime(future) {
     }).join('')
     : `<div class="orb-voce"><div class="orb-sopra">Prossima scadenza</div><div class="orb-nome">${vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo'}</div><div class="orb-data">${vuota ? 'Come si fa? Tocca qui per la guida ›' : 'Qui vedrai i giorni che mancano'}</div></div>`;
   return `<div class="orbite${n || vuota ? '' : ' fermo'}" id="orbite" ${n || vuota ? 'role="button" tabindex="0"' : ''}>
-    <div class="orb-cielo" aria-hidden="true"><i class="orb-giro" style="--r:33px"></i><i class="orb-giro" style="--r:56px"></i><i class="orb-oggi">Oggi</i>${palle}</div>
+    <div class="orb-cielo" aria-hidden="true"><i class="orb-giro" style="--r:31px"></i><i class="orb-giro" style="--r:62px"></i><i class="orb-oggi">Oggi</i>${palle}</div>
     <div class="orb-info">${testi}</div></div>`;
 }
 // Toccando una pallina si apre quella scadenza; altrove, quella scritta in quel momento.
@@ -1039,7 +1048,7 @@ function schermataHome() {
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
   $('#contenuto').innerHTML = `<div id="fascia-aggiorna"></div>${orbiteProssime(future)}
-    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? `<span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>` : ''}</div>
+    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo">${riep}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
     </div>
@@ -1053,7 +1062,6 @@ function schermataHome() {
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#orbite').onclick = apriOrbita;
   else if (!dati.scadenze.length) $('#orbite').onclick = () => vai('#/faq/home');
-  if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   fasciaAggiorna();
   collegaSchede();
@@ -1936,9 +1944,9 @@ const FAQ = [
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
     <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
-  ['⭕', 'Cosa indica il cerchio in alto?', `
-    <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
-    <p>Se non hai scadenze in arrivo segna 0.</p>`],
+  ['🪐', 'Cosa sono i pianeti in alto?', `
+    <p>Sono le tue prossime scadenze, al massimo 4, che girano intorno a <b>Oggi</b>. Il numero dice quanti giorni mancano: la più vicina sta sul cerchio interno e, se mancano 10 giorni o meno, si illumina.</p>
+    <p>Tocca un pianeta per aprire quella scadenza. Se non hai scadenze in arrivo i pianeti sono grigi.</p>`],
   ['🔔', 'Come ricevo gli avvisi?', NATIVO ? `
     <p>Arrivano da soli come notifiche, nei giorni scelti, anche ad app chiusa. <b>Non devi aggiungere niente al calendario</b>: basta salvare la scadenza.</p>
     <p>Al primo avvio, quando il telefono te lo chiede, tocca <b>Consenti</b>.</p>
