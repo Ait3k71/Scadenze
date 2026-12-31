@@ -32,6 +32,7 @@ const VERSIONE = '1.33';
 const NOVITA = [
   { versione: '1.33', cose: [
     'Puoi avere più schede per i veicoli, per esempio una per l\'auto e una per il camper: tocca Nuova scheda e scegli Veicolo',
+    'Sotto l\'icona di ogni scheda c\'è quanti documenti, pagamenti o veicoli contiene',
   ] },
   { versione: '1.32', cose: [
     'La scheda Auto ora è per tutti i veicoli: prende da sola il nome e il disegno di quello che hai, per esempio Camper o Moto',
@@ -183,7 +184,11 @@ function nomeArea(a) {
   return doppio && suoi[0].marca && suoi[0].marca !== 'Altro' ? nome + ' ' + suoi[0].marca.toUpperCase() : nome;
 }
 function iconaArea(a) {
-  if (!a.colori) return iconaHtml(a.icona);
+  if (!a.colori) {
+    // Documenti, pagamenti e schede create: sotto l'icona quanti ce ne sono, se più di uno.
+    const n = attive().filter(s => s.areaId === a.id).length;
+    return n > 1 ? `<span class="icona-contata">${iconaHtml(a.icona)}<small>${n}</small></span>` : iconaHtml(a.icona);
+  }
   const veicoli = veicoliDi(a.id), generi = generiDiversi(veicoli);
   // Il primo veicolo di ogni genere, al massimo due; con la scheda vuota un'auto e una moto di esempio.
   // Se di un genere ce n'è più di uno, vicino al disegno c'è quanti sono.
