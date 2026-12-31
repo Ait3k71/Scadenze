@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.37';
+const VERSIONE = '1.38';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.38', cose: [
+    'Il cestino nella schermata iniziale è più piccolo',
+  ] },
   { versione: '1.37', cose: [
     'Tieni premuta una scheda nella schermata iniziale e trascinala sul cestino in basso per eliminarla',
   ] },
@@ -801,13 +804,13 @@ function trascinaScheda(el, dito, puntatore) {
   // Cestino in basso: compare mentre si trascina. Lasciandoci sopra la scheda la si elimina.
   const cestino = document.createElement('div');
   cestino.className = 'cestino';
-  cestino.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>Elimina</span>';
+  cestino.innerHTML = '<svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg>';
   document.body.appendChild(cestino);
   // Vale solo dopo un vero trascinamento: una scheda in fondo allo schermo può essere già lì sopra.
   const partenza = { ...dito };
   let sulCestino = false, mossa = false;
   const guardaCestino = () => {
-    const c = cestino.getBoundingClientRect(), m = 14;
+    const c = cestino.getBoundingClientRect(), m = 26; // il cestino è piccolo: basta arrivarci vicino
     mossa = mossa || Math.hypot(dito.x - partenza.x, dito.y - partenza.y) > 30;
     sulCestino = mossa && dito.x > c.left - m && dito.x < c.right + m && dito.y > c.top - m;
     cestino.classList.toggle('sopra', sulCestino);
