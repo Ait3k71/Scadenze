@@ -7,8 +7,8 @@
 const CHIAVE = 'scadenze-dati-v1';
 
 const AREE_BASE = [
-  { id: 'auto', nome: 'AUTO', icona: '🚗', base: true, importo: true, colori: true,
-    rif: 'Auto / moto', rifNuovo: 'Nuova auto', rifEs: 'es. Panda AB123CD',
+  { id: 'auto', nome: 'VEICOLI', icona: '🚗', base: true, importo: true, colori: true,
+    rif: 'Veicolo', rifNuovo: 'Nuovo veicolo', rifEs: 'es. Panda AB123CD',
     tipi: ['Revisione', 'Bollo', 'Assicurazione', 'Tagliando', 'Altro'] },
   { id: 'documenti', nome: 'DOCUMENTI', icona: '📄', base: true, importo: false, foto: true, numDoc: true,
     rif: 'Titolare', rifNuovo: 'Nuovo titolare', rifEs: 'es. Ale', rifObbligatorio: true, aggiungi: 'Nuovo Documento', aRiquadri: true,
@@ -18,14 +18,23 @@ const AREE_BASE = [
     tipi: ['Bolletta', 'Abbonamento', 'Rata', 'Tassa', 'Altro'] },
 ];
 const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 'BMW', 'BYD', 'Chevrolet', 'Citroën',
-  'Cupra', 'Dacia', 'DR', 'DS', 'Ferrari', 'Fiat', 'Ford', 'Honda', 'Hyundai', 'Infiniti', 'Jaguar', 'Jeep', 'Kia',
+  'Cupra', 'Dacia', 'DR', 'DS', 'Ferrari', 'Fiat', 'Ford', 'Honda', 'Hyundai', 'Infiniti', 'Iveco', 'Jaguar', 'Jeep', 'Kia',
   'Lamborghini', 'Lancia', 'Land Rover', 'Lexus', 'Lynk & Co', 'Maserati', 'Mazda', 'Mercedes-Benz', 'MG', 'Mini',
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
+const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'Harley-Davidson', 'Honda', 'Husqvarna', 'Kawasaki', 'KTM',
+  'Kymco', 'Moto Guzzi', 'MV Agusta', 'Peugeot', 'Piaggio', 'Royal Enfield', 'Suzuki', 'SYM', 'Triumph', 'Vespa', 'Yamaha', 'Altro'];
+const FORME_MOTO = ['moto', 'scooter'];
+const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.31';
+const VERSIONE = '1.32';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.32', cose: [
+    'La scheda Auto ora è per tutti i veicoli: prende da sola il nome e il disegno di quello che hai, per esempio Camper o Moto',
+    'Ci sono anche le marche delle moto e degli scooter',
+    'Al posto del triangolo c\'è una campanella con quante scadenze arrivano entro 30 giorni',
+  ] },
   { versione: '1.31', cose: [
     'Accanto alla marca dell\'auto c\'è il suo simbolo, anche nell\'elenco da cui la scegli',
     'Le auto hanno disegni nuovi e colori più vivi',
@@ -62,9 +71,10 @@ const ROSSO_AUTO = '#e80f1e';
 const COLORI_VECCHI = { '#f4f4f4': '#f7f9fb', '#222222': '#15181d', '#7f8c8d': '#59646f', '#c0c6cc': '#c4ccd3',
   '#d64545': '#e80f1e', '#7b1e3a': '#86102f', '#2a6fdb': '#0a55f0', '#5dade2': '#1fb0f2',
   '#2e9e5b': '#0a9a48', '#f1c40f': '#ffd000', '#e67e22': '#ff6a00', '#8e5b3a': '#7a4320' };
-// Simbolo della marca: i file sono icons/marca-*.webp. Senza simbolo: DR e Altro.
-const SENZA_SIMBOLO = ['DR', 'Altro'];
-const simboloMarca = marca => !MARCHE_AUTO.includes(marca) || SENZA_SIMBOLO.includes(marca) ? ''
+// Simbolo della marca: i file sono icons/marca-*.webp. Per quelle senza simbolo, nell'elenco si vede la sigla.
+const SENZA_SIMBOLO = ['DR', 'Aprilia', 'Benelli', 'Beta', 'Gilera', 'Harley-Davidson', 'Kawasaki', 'Kymco', 'Moto Guzzi', 'MV Agusta', 'Royal Enfield', 'SYM', 'Triumph', 'Altro'];
+const siglaMarca = marca => marca.length <= 3 ? marca : marca.split(/[ -]/).map(x => x[0]).join('');
+const simboloMarca = marca => ![...MARCHE_AUTO, ...MARCHE_MOTO].includes(marca) || SENZA_SIMBOLO.includes(marca) ? ''
   : `<span class="marca"><img src="icons/marca-${marca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.webp" alt="" draggable="false"></span>`;
 // Disegno di un'auto che si può colorare (al posto dell'emoji sempre rossa).
 // Vista di lato, muso a destra, in un riquadro 120 x 60. corpo: carrozzeria; vetri: vetri scuri; montanti e porte: righe verticali (x);
@@ -130,9 +140,28 @@ const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="
 const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
 const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || ROSSO_AUTO; };
 const formaAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.forma) || 'berlina'; };
-const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Auto' : 'Auto';
-function iconaArea(a, classe = '') {
-  return a.colori ? svgAuto(a.colore || ROSSO_AUTO, classe) : iconaHtml(a.icona);
+const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Veicolo' : 'Veicolo';
+// Scheda dei veicoli: vuota si chiama VEICOLI. Se sono tutti dello stesso genere prende il loro nome (tre auto = AUTO),
+// se sono mescolati torna VEICOLI con due disegni. Un nome scelto a mano vince sempre.
+const GENERI_VEICOLO = { moto: ['MOTO'], scooter: ['SCOOTER'], camper: ['CAMPER'], furgone: ['FURGONE', 'FURGONI'] };
+const genereVeicolo = v => GENERI_VEICOLO[v.forma] ? v.forma : 'auto';
+const generiDiversi = () => [...new Set((dati.auto || []).map(genereVeicolo))];
+function nomeArea(a) {
+  if (!a.colori || a.nomeMio) return a.nome;
+  const generi = generiDiversi();
+  if (generi.length !== 1) return 'VEICOLI';
+  const [uno, tanti] = GENERI_VEICOLO[generi[0]] || ['AUTO'];
+  return dati.auto.length > 1 && tanti ? tanti : uno;
+}
+function iconaArea(a) {
+  if (!a.colori) return iconaHtml(a.icona);
+  const generi = generiDiversi();
+  // Il primo veicolo di ogni genere, al massimo due; con la scheda vuota un'auto e una moto di esempio.
+  // Se di un genere ce n'è più di uno, vicino al disegno c'è quanti sono.
+  const disegno = (v, n = 1) => `<span class="veicolo-contato">${svgAuto(v.colore || ROSSO_AUTO, '', v.forma)}${n > 1 ? `<small>${n}</small>` : ''}</span>`;
+  if (!generi.length) return `<span class="due-veicoli">${disegno({ colore: '#0a55f0', forma: 'berlina' })}${disegno({ forma: 'moto' })}</span>`;
+  const disegni = generi.slice(0, 2).map(g => { const suoi = dati.auto.filter(v => genereVeicolo(v) === g); return disegno(suoi[0], suoi.length); }).join('');
+  return generi.length > 1 ? `<span class="due-veicoli">${disegni}</span>` : disegni;
 }
 async function copia(testo) {
   try { await navigator.clipboard.writeText(testo); }
@@ -204,6 +233,8 @@ function aggiorna(d) {
     delete s.veicolo;
     if (s.rif === undefined) s.rif = '';
   });
+  // Chi ha salvato la scheda senza cambiarle nome non ha scelto lui "AUTO".
+  d.aree.forEach(a => { if (a.id === 'auto' && a.nomeMio === 'AUTO') { delete a.nomeMio; a.nome = 'VEICOLI'; } });
   // Le scadenze delle auto vanno sotto la loro auto (una scheda per ogni auto).
   if (!d.auto) d.auto = [];
   d.scadenze.filter(s => s.areaId === 'auto' && !s.autoId).forEach(s => {
@@ -242,15 +273,13 @@ const attive = () => dati.scadenze.filter(s => !archiviata(s));
 // "Sta per scadere" = da oggi ai prossimi 30 giorni (le scadute non contano).
 const imminente = s => { const g = giorniMancanti(s.data); return g >= 0 && g <= 30; };
 const perData = (a, b) => a.data.localeCompare(b.data);
-const SVG_TRIANGOLO = '<svg class="triangolo" viewBox="0 0 24 24" role="img" aria-label="Sta per scadere"><path d="M12 3.2 22 20.5H2Z" fill="#ffc720" stroke="#e0a100" stroke-width="2" stroke-linejoin="round"/><path d="M12 9.5v5" stroke="#3a2c00" stroke-width="2.2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.3" fill="#3a2c00"/></svg>';
-// Triangolo giallo con dentro il numero di scadenze che stanno per scadere (voluto da Ale).
-const triangoloNumero = n => `<svg class="triangolo numero" viewBox="0 0 24 24" role="img" aria-label="${n} entro 30 giorni"><path d="M12 2.6 22.6 21H1.4Z" fill="#ffc720" stroke="#e0a100" stroke-width="1.8" stroke-linejoin="round"/><text x="12" y="18.8" text-anchor="middle" font-size="${n > 9 ? 9.5 : 13}" font-weight="800" fill="#3a2c00">${n}</text></svg>`;
-// "2 scadenze" (tutte) e, se qualcuna sta per scadere, il triangolo con quante sono.
-function contaScadenze(lista, vuoto) {
-  if (!lista.length) return vuoto;
+const SVG_CAMPANELLA = '<svg class="campanella" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6a1.6 1.6 0 0 1 1.6 1.7A6.4 6.4 0 0 1 18.4 10.5c0 4.6 1.6 5.7 2.2 6.7a.9.9 0 0 1-.8 1.3H4.2a.9.9 0 0 1-.8-1.3c.6-1 2.2-2.1 2.2-6.7a6.4 6.4 0 0 1 4.8-6.2A1.6 1.6 0 0 1 12 2.6ZM9.6 20a2.5 2.5 0 0 0 4.8 0Z" fill="#ffd23f"/></svg>';
+// In alto a destra nella scheda: campanella con quante scadenze arrivano entro 30 giorni.
+function campanella(lista) {
   const n = lista.filter(imminente).length;
-  return `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}${n ? ' ' + triangoloNumero(n) : ''}`;
+  return n ? `<span class="avviso-vicine" role="img" aria-label="${n} entro 30 giorni">${SVG_CAMPANELLA}<b>${n}</b></span>` : '';
 }
+const contaScadenze = (lista, vuoto) => lista.length ? `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}` : vuoto;
 
 // ---------- Date ----------
 function oggi() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -315,13 +344,13 @@ function apriRuota(titolo, colonne) {
   });
 }
 // Elenco delle marche con il simbolo davanti: il menu del telefono non può mostrare immagini.
-function apriMarche(attuale) {
+function apriMarche(attuale, marche) {
   return new Promise(fine => {
     const sfondo = document.createElement('div'); sfondo.className = 'ruota-sfondo';
     sfondo.innerHTML = `<div class="ruota-box">
       <div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>Scegli la marca</b><span class="ruota-vuoto"></span></div>
-      <div class="elenco-marche">${MARCHE_AUTO.map(m => `<button type="button" data-marca="${esc(m)}" class="${m === attuale ? 'scelto' : ''}">
-        ${simboloMarca(m) || `<span class="marca senza">${m === 'Altro' ? '🚗' : esc(m)}</span>`}<span>${esc(m)}</span></button>`).join('')}</div></div>`;
+      <div class="elenco-marche">${marche.map(m => `<button type="button" data-marca="${esc(m)}" class="${m === attuale ? 'scelto' : ''}">
+        ${simboloMarca(m) || `<span class="marca senza">${m === 'Altro' ? '•••' : esc(siglaMarca(m))}</span>`}<span>${esc(m)}</span></button>`).join('')}</div></div>`;
     document.body.appendChild(sfondo);
     const scelta = sfondo.querySelector('.scelto');
     if (scelta) scelta.scrollIntoView({ block: 'center' });
@@ -395,7 +424,7 @@ function eventiScadenza(s) {
   const titolo = titoloScadenza(s);
   const ripeti = s.ripeti ? `RRULE:FREQ=MONTHLY;INTERVAL=${s.ripeti}\r\n` : '';
   const timbro = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const dettagli = [area ? area.nome : '', 'Scadenza: ' + dataBella(s.data),
+  const dettagli = [area ? nomeArea(area) : '', 'Scadenza: ' + dataBella(s.data),
     s.importo ? 'Importo: € ' + s.importo : '', testoPezzi(s) ? 'Da cambiare: ' + testoPezzi(s) : '', s.note || ''].filter(Boolean).join('\n');
   return (s.avvisi || []).map(g => {
     const d = daTesto(s.data); d.setDate(d.getDate() - g); const giorno = aTesto(d);
@@ -648,14 +677,14 @@ function schermataHome() {
   const inArrivo = future.filter(imminente);
   let riep;
   if (!dati.scadenze.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
-  else if (inArrivo.length) riep = `${SVG_TRIANGOLO} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
+  else if (inArrivo.length) riep = `${SVG_CAMPANELLA} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
 
   // Prima le schede con la scadenza più vicina; quelle senza scadenze in arrivo restano in fondo.
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
   const riquadri = [...dati.aree].sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
-    `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0"><span class="ico">${iconaArea(a)}</span>
-      <span class="nome">${esc(a.nome)}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
+    `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0">${campanella(att.filter(s => s.areaId === a.id))}<span class="ico">${iconaArea(a)}</span>
+      <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
 
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
@@ -770,7 +799,7 @@ function attivaScorrimento(v) {
 
 function schermataArea(id) {
   const a = trovaArea(id); if (!a) return vai('#/');
-  intestazione(a.colori ? a.nome : a.icona + ' ' + a.nome, '#/');
+  intestazione(a.colori ? nomeArea(a) : a.icona + ' ' + a.nome, '#/');
   if (!a.colori) $('#titolo').innerHTML = iconaHtml(a.icona) + ' ' + esc(a.nome);
   const sue = attive().filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
   let elenco;
@@ -779,13 +808,13 @@ function schermataArea(id) {
     elenco = `<div class="griglia">${(dati.auto || []).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
       return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
-        <span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
-        <span class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span></span>
+        ${campanella(sueAu)}<span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
+        <span class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></span>
         <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
         <span class="conta">${contaScadenze(sueAu, 'nessuna scadenza')}</span></div>`;
     }).join('')}
-      <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">Nuova auto</span></button></div>`;
+      <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">Nuovo veicolo</span></button></div>`;
   } else if (a.aRiquadri) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
     elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
@@ -807,7 +836,7 @@ function schermataArea(id) {
   document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
   $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto' : '#/nuova/' + id);
-  if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + a.nome);
+  if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeArea(a));
 }
 
 function schermataAuto(autoId) {
@@ -818,7 +847,7 @@ function schermataAuto(autoId) {
     <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
       <div><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(nomeAuto(au))}</span></div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
     ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
-      : `<div class="vuoto">Nessuna scadenza per quest'auto.<br>Aggiungi la prima qui sotto.</div>`}
+      : `<div class="vuoto">Nessuna scadenza per questo veicolo.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
     ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
@@ -829,8 +858,8 @@ function schermataAuto(autoId) {
       <button class="btn secondario" id="registra-tagliando">➕ Registra tagliando</button>
     </div>
     ${schedaRicambi(au)}
-    <button class="btn secondario" id="modifica-auto">✏️ Modifica auto</button>
-    <button class="btn pericolo" id="elimina-auto">Elimina auto</button>`;
+    <button class="btn secondario" id="modifica-auto">✏️ Modifica veicolo</button>
+    <button class="btn pericolo" id="elimina-auto">Elimina veicolo</button>`;
   collegaVoci();
   collegaRicambi(au);
   $('#aggiungi').onclick = () => vai('#/nuova/auto/' + autoId);
@@ -839,12 +868,12 @@ function schermataAuto(autoId) {
   $('#registra-tagliando').onclick = () => vai('#/tagliando/' + autoId);
   document.querySelectorAll('[data-tagliando]').forEach(el => el.onclick = () => { if (!el.dataset.scorsa) vai('#/tagliando/' + autoId + '/' + el.dataset.tagliando); });
   $('#elimina-auto').onclick = () => {
-    const msg = sue.length ? `Eliminare l'auto ${nomeAuto(au)} e le sue ${sue.length} scadenze?` : `Eliminare l'auto ${nomeAuto(au)}?`;
+    const msg = sue.length ? `Eliminare ${nomeAuto(au)} e le sue ${sue.length} scadenze?` : `Eliminare ${nomeAuto(au)}?`;
     if (!confirm(msg)) return;
     dati.auto = dati.auto.filter(x => x.id !== autoId);
     dati.scadenze = dati.scadenze.filter(s => s.autoId !== autoId);
     dati.tagliandi = (dati.tagliandi || []).filter(t => t.autoId !== autoId);
-    salva(); toast('Auto eliminata'); vai('#/area/auto');
+    salva(); toast('Veicolo eliminato'); vai('#/area/auto');
   };
 }
 
@@ -852,6 +881,7 @@ function schermataAuto(autoId) {
 const AUTODOC = 'https://www.auto-doc.it/ricambi-auto';
 const linkValido = t => /^https:\/\/(www\.)?auto-doc\.it\//i.test((t || '').trim());
 function schedaRicambi(au) {
+  if (FORME_MOTO.includes(au.forma) && !au.ricambi) return ''; // le istruzioni valgono solo per le auto
   if (au.ricambi) return `<button class="btn verde" id="apri-ricambi">🛒 Apri ricambi su Autodoc</button>`;
   return `<div class="scheda ricambi"><h2>🛒 Ricambi</h2>
       <p class="nota">Salva una volta il link di Autodoc della tua auto: poi si apre con un tocco.</p>
@@ -934,7 +964,7 @@ function schermataModuloAuto(autoId) {
   if (autoId && !esistente) return vai('#/area/auto');
   const au = esistente || { titolare: '', marca: '', targa: '', colore: '#f7f9fb', forma: 'berlina' };
   let forma = au.forma || 'berlina';
-  intestazione(esistente ? 'Modifica auto' : 'Nuova auto', esistente ? '#/auto/' + autoId : '#/area/auto');
+  intestazione(esistente ? 'Modifica veicolo' : 'Nuovo veicolo', esistente ? '#/auto/' + autoId : '#/area/auto');
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
   let colore = au.colore || ROSSO_AUTO;
   $('#contenuto').innerHTML = `
@@ -942,31 +972,31 @@ function schermataModuloAuto(autoId) {
       <label for="titolare">Titolare</label>
       <input id="titolare" list="lista-titolari" value="${esc(esistente ? au.titolare : mioNome())}" placeholder="${esc(esempioNome())}" required>
       <datalist id="lista-titolari">${titolari.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
+      <label>Tipo di veicolo</label>
+      <div class="forme" id="forme"></div>
       <label for="scegli-marca">Marca</label>
       <input type="hidden" id="marca" value="${esc(au.marca)}">
       <button type="button" class="campo-marca" id="scegli-marca"></button>
-      <label for="targa">Targa Auto</label>
+      <label for="targa">Targa</label>
       <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" required>
-      <label>Tipo di auto</label>
-      <div class="forme" id="forme"></div>
       <label>Colore</label>
       <div class="colori" id="colori"></div>
       ${esistente ? `<label for="ricambi">Link ricambi (Autodoc) <span class="nota">(facoltativo)</span></label>
       <input id="ricambi" type="url" inputmode="url" value="${esc(au.ricambi || '')}" placeholder="https://www.auto-doc.it/ricambi-auto/...">` : ''}
-      <button class="btn" type="submit">💾 Salva auto</button>
+      <button class="btn" type="submit">💾 Salva veicolo</button>
     </form>`;
   $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
   const mostraMarca = () => { const m = $('#marca').value; $('#scegli-marca').innerHTML = `${simboloMarca(m)}<span>${esc(m || '— scegli la marca —')}</span>`; };
   mostraMarca();
   $('#scegli-marca').onclick = async () => {
-    const m = await apriMarche($('#marca').value);
+    const m = await apriMarche($('#marca').value, marchePer(forma));
     if (m && $('#marca')) { $('#marca').value = m; mostraMarca(); }
   };
   // Le anteprime si aggiornano: forme nel colore scelto, colori nella forma scelta.
   const disegna = () => {
     $('#forme').innerHTML = Object.entries(FORME_AUTO).map(([k, f]) => `<button type="button" data-forma="${k}" class="${k === forma ? 'scelto' : ''}">${svgAuto(colore, '', k)}<span>${f.nome}</span></button>`).join('');
     $('#colori').innerHTML = COLORI_AUTO.map(([c, n]) => `<button type="button" data-colore="${c}" title="${n}" class="${c === colore ? 'scelto' : ''}">${svgAuto(c, '', forma)}</button>`).join('');
-    document.querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { forma = b.dataset.forma; disegna(); });
+    document.querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { forma = b.dataset.forma; if (!marchePer(forma).includes($('#marca').value)) { $('#marca').value = ''; mostraMarca(); } disegna(); });
     document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => { colore = b.dataset.colore; disegna(); });
   };
   disegna();
@@ -982,7 +1012,7 @@ function schermataModuloAuto(autoId) {
     if (n.ricambi && !linkValido(n.ricambi)) return toast('Il link ricambi deve essere di auto-doc.it');
     if (esistente) Object.assign(esistente, n);
     else { n.id = nuovoId(); dati.auto = dati.auto || []; dati.auto.push(n); }
-    salva(); toast(esistente ? 'Auto aggiornata' : 'Auto aggiunta');
+    salva(); toast(esistente ? 'Veicolo aggiornato' : 'Veicolo aggiunto');
     vai('#/auto/' + (esistente ? esistente.id : n.id));
   };
 }
@@ -1160,7 +1190,6 @@ function schermataModuloScheda(id) {
   if (id && !a) return vai('#/');
   intestazione(a ? 'Modifica scheda' : 'Nuova scheda', '#/');
   let icona = a ? a.icona : ICONE[0];
-  let colore = (a && a.colore) || ROSSO_AUTO;
   const baseDi = a && a.base ? AREE_BASE.find(b => b.id === a.id) : null;
   // In cima l'icona di base e quella attuale, se non sono già nei gruppi qui sotto.
   const altre = [...new Set([...(baseDi ? [baseDi.icona] : []), ...(a ? [a.icona] : [])])].filter(i => !ICONE.includes(i));
@@ -1169,10 +1198,9 @@ function schermataModuloScheda(id) {
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       <label for="nome">Nome della scheda</label>
-      <input id="nome" required value="${esc(a ? a.nome : '')}" placeholder="es. CASA, SALUTE, ANIMALI">
-      <label>Icona</label>
-      ${a && a.colori ? `<div class="colori">${COLORI_AUTO.map(([c, n]) => `<button type="button" class="${c === colore ? 'scelto' : ''}" data-colore="${c}" title="${n}">${svgAuto(c)}</button>`).join('')}</div>`
-        : gruppi.map(([n, l]) => `<div class="nota gruppo-icone">${n}</div><div class="icone">${l.map(tastoIcona).join('')}</div>`).join('')}
+      <input id="nome" required value="${esc(a ? nomeArea(a) : '')}" placeholder="es. CASA, SALUTE, ANIMALI">
+      ${a && a.colori ? '<p class="nota">Il disegno cambia da solo in base ai veicoli che inserisci.</p>'
+        : '<label>Icona</label>' + gruppi.map(([n, l]) => `<div class="nota gruppo-icone">${n}</div><div class="icone">${l.map(tastoIcona).join('')}</div>`).join('')}
       ${a && a.base ? '' : `<label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
       <input id="tipi" value="${esc(a ? (a.tipi || []).filter(t => t !== 'Altro').join(', ') : '')}" placeholder="es. Affitto, Condominio, Caldaia">`}
       <button class="btn" type="submit">${a ? '💾 Salva scheda' : 'Crea scheda'}</button>
@@ -1180,9 +1208,6 @@ function schermataModuloScheda(id) {
     ${a && !a.base ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
   document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
     document.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('scelta', x === b)); icona = b.dataset.i;
-  });
-  document.querySelectorAll('[data-colore]').forEach(b => b.onclick = () => {
-    document.querySelectorAll('[data-colore]').forEach(x => x.classList.toggle('scelto', x === b)); colore = b.dataset.colore;
   });
   $('#modulo').onsubmit = e => {
     e.preventDefault();
@@ -1194,9 +1219,10 @@ function schermataModuloScheda(id) {
       const area = { ...AREA_NUOVA, id: nuovoId(), nome, icona, tipi };
       dati.aree.push(area); salva(); toast('Scheda creata'); return vai('#/area/' + area.id);
     }
-    a.nome = nome;
-    if (a.colori) a.colore = colore; else a.icona = icona;
-    if (a.base) { a.nomeMio = nome; if (!a.colori) a.iconaMia = icona; } else a.tipi = tipi;
+    const nomeCambiato = nome !== nomeArea(a);
+    if (!a.colori || nomeCambiato) a.nome = nome;
+    if (!a.colori) a.icona = icona;
+    if (a.base) { if (!a.colori || nomeCambiato) a.nomeMio = nome; if (!a.colori) a.iconaMia = icona; } else a.tipi = tipi;
     salva(); toast('Scheda aggiornata'); vai('#/');
   };
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
@@ -1243,7 +1269,7 @@ const FAQ = [
     <p>Apri il sito <b>scadenze.ale71app.workers.dev/scarica.html</b>, tocca <b>Scarica per Android</b> e apri il file scaricato. Se il telefono lo chiede, <b>consenti</b> l'installazione, poi tocca <b>Installa</b>. Basta così.</p>`],
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
-    <p>Per la scheda <b>Auto</b> crea prima la tua auto: le scadenze (bollo, revisione, assicurazione…) si aggiungono dentro ogni auto.</p>
+    <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
     <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Per cambiare nome o icona a una scheda, tienila premuta.</p>`],
   ['⭕', 'Cosa indica il cerchio in alto?', `
     <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
@@ -1342,7 +1368,7 @@ function schermataImpostazioni() {
       <input id="ora" type="time" value="${esc(imp.ora)}">
     </div>
     <div class="scheda"><h2>👤 Il tuo nome</h2>
-      <p class="nota">Viene scritto in automatico come titolare di documenti e auto nuovi.</p>
+      <p class="nota">Viene scritto in automatico come titolare di documenti e veicoli nuovi.</p>
       <input id="mio-nome" value="${esc(imp.nome || '')}" placeholder="es. Mario">
     </div>
     <div class="scheda"><h2>🔒 Blocco con PIN</h2>
