@@ -349,6 +349,11 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 /* Scheda veicoli con più di un veicolo: due disegni, uno sopra l'altro */
 .due-veicoli { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .area .ico .due-veicoli .svg-auto { width: 42px; height: 21px; display: block; }
+.veicolo-contato { display: flex; flex-direction: column; align-items: center; }
+.veicolo-contato small { font-size: 13px; font-weight: 700; line-height: 13px; color: #1f2a26; }
+.due-veicoli .veicolo-contato { flex-direction: row; gap: 1px; }
+.due-veicoli .veicolo-contato small { font-size: 11px; line-height: 11px; }
+.area .ico .due-veicoli .veicolo-contato:has(small) .svg-auto { width: 36px; height: 18px; }
 
 /* Campanella con le scadenze vicine */
 .campanella { width: 20px; height: 20px; vertical-align: -4px; }
