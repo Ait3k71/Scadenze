@@ -826,7 +826,7 @@ function scegliFoto() {
     const box = document.createElement('div'); box.className = 'ruota-sfondo';
     box.innerHTML = `<div class="ruota-box" role="dialog" aria-modal="true" aria-label="Carica foto">
       <div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>Foto del fronte</b><span class="ruota-vuoto"></span></div>
-      <div class="scelta-foto"><p class="nota">Inquadra il documento da vicino, dritto e senza riflessi.</p>
+      <div class="scelta-foto"><p class="nota">Inquadra bene il documento, da vicino e con una buona luce.</p>
         <label class="btn">Scatta<input type="file" accept="image/*" capture="environment" hidden></label>
         <label class="btn secondario">Galleria<input type="file" accept="image/*" hidden></label></div></div>`;
     document.body.appendChild(box);
@@ -846,7 +846,7 @@ function spiegaFoto() {
   box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="spiega-titolo">
     <h2 id="spiega-titolo">📷 Compila con una foto</h2>
     <p>Tocca <b>Carica foto</b> e fotografa il fronte del documento: numero, data di emissione e data di scadenza si compilano da soli.</p>
-    <p><b>Controllali sempre prima di salvare</b>: con riflessi o foto storte qualcosa può essere sbagliato.</p>
+    <p>Inquadra bene il documento, con una buona luce. Prima di salvare, <b>dai sempre un'occhiata ai dati</b>.</p>
     <p class="nota">La foto resta sul tuo telefono.</p>
     <button type="button" class="btn" id="spiega-ok">Ho capito</button></div>`;
   document.body.appendChild(box);
@@ -1695,7 +1695,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       const messi = letti.filter(x => sostituisci || !diversi.includes(x));
       messi.forEach(([id, k]) => { imposta(id, d[k]); visibile(id).classList.add('da-controllare'); });
       const mancano = CAMPI.filter(([id]) => !$('#' + id).value && !(id === 'emissione' && tipo === 'Tessera sanitaria')).map(x => x[2]);
-      if (!CAMPI.some(([, k]) => d[k])) return dici('Non riesco a leggere i dati. Riprova con una foto più vicina, dritta e senza riflessi, oppure scrivili a mano.', 'attento');
+      if (!CAMPI.some(([, k]) => d[k])) return dici('Non sono riuscito a leggere i dati. Prova con un'altra foto, più da vicino e con una buona luce, oppure scrivili a mano.', 'attento');
       dici((messi.length ? `Ho compilato ${elenco(messi.map(x => x[2]))}. Controlla prima di salvare.` : 'I dati scritti restano quelli di prima.')
         + (mancano.length ? ` Non ho letto: ${elenco(mancano)}.` : ''), mancano.length ? 'attento' : 'fatto');
     };
