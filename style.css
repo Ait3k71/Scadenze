@@ -347,3 +347,7 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 .elenco-marche .marca { width: 40px; height: 40px; border-radius: 10px; }
 .elenco-marche .marca img { width: 33px; height: 33px; }
 .marca.senza { color: #1f2a26; font-size: 15px; font-weight: 700; }
+
+/* Scheda veicoli con più di un veicolo: due disegni, uno sopra l'altro */
+.due-veicoli { display: flex; flex-direction: column; align-items: center; gap: 1px; }
+.area .ico .due-veicoli .svg-auto { width: 42px; height: 21px; display: block; }
