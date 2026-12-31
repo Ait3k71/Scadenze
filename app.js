@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.35';
+const VERSIONE = '1.36';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.36', cose: [
+    'Toccando la matita di un veicolo ora puoi anche eliminarlo',
+  ] },
   { versione: '1.35', cose: [
     'Una matita su veicoli, documenti e scadenze ti porta subito alla modifica',
     'La matita accanto al titolo di una scheda ne cambia nome e icona',
@@ -953,6 +956,18 @@ function schermataArea(id) {
   $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto/' + id : '#/nuova/' + id);
 }
 
+function eliminaVeicolo(au) {
+  const sue = attive().filter(s => s.autoId === au.id);
+  const msg = sue.length ? `Eliminare ${nomeAuto(au)} e ${sue.length === 1 ? 'la sua scadenza' : `le sue ${sue.length} scadenze`}?` : `Eliminare ${nomeAuto(au)}?`;
+  if (!confirm(msg)) return;
+  const scheda = schedaDi(au);
+  dati.auto = dati.auto.filter(x => x.id !== au.id);
+  dati.scadenze = dati.scadenze.filter(s => s.autoId !== au.id);
+  dati.tagliandi = (dati.tagliandi || []).filter(t => t.autoId !== au.id);
+  togliSchedeVuote();
+  salva(); toast('Veicolo eliminato'); vai(trovaArea(scheda) && schedaVisibile(trovaArea(scheda)) ? '#/area/' + scheda : '#/');
+}
+
 function schermataAuto(autoId) {
   const au = trovaAuto(autoId); if (!au) return vai('#/');
   intestazione(nomeAuto(au), '#/area/' + schedaDi(au));
@@ -979,16 +994,7 @@ function schermataAuto(autoId) {
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
   $('#registra-tagliando').onclick = () => vai('#/tagliando/' + autoId);
   document.querySelectorAll('[data-tagliando]').forEach(el => el.onclick = () => { if (!el.dataset.scorsa) vai('#/tagliando/' + autoId + '/' + el.dataset.tagliando); });
-  $('#elimina-auto').onclick = () => {
-    const msg = sue.length ? `Eliminare ${nomeAuto(au)} e le sue ${sue.length} scadenze?` : `Eliminare ${nomeAuto(au)}?`;
-    if (!confirm(msg)) return;
-    const scheda = schedaDi(au);
-    dati.auto = dati.auto.filter(x => x.id !== autoId);
-    dati.scadenze = dati.scadenze.filter(s => s.autoId !== autoId);
-    dati.tagliandi = (dati.tagliandi || []).filter(t => t.autoId !== autoId);
-    togliSchedeVuote();
-    salva(); toast('Veicolo eliminato'); vai(trovaArea(scheda) && schedaVisibile(trovaArea(scheda)) ? '#/area/' + scheda : '#/');
-  };
+  $('#elimina-auto').onclick = () => eliminaVeicolo(au);
 }
 
 // ---------- Ricambi (Autodoc) ----------
@@ -1105,7 +1111,9 @@ function schermataModuloAuto(autoId, scheda = 'auto') {
       ${esistente ? `<label for="ricambi">Link ricambi (Autodoc) <span class="nota">(facoltativo)</span></label>
       <input id="ricambi" type="url" inputmode="url" value="${esc(au.ricambi || '')}" placeholder="https://www.auto-doc.it/ricambi-auto/...">` : ''}
       <button class="btn" type="submit">💾 Salva veicolo</button>
-    </form>`;
+    </form>
+    ${esistente ? '<button class="btn pericolo" id="elimina-auto">Elimina veicolo</button>' : ''}`;
+  if (esistente) $('#elimina-auto').onclick = () => eliminaVeicolo(esistente);
   $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
   const mostraMarca = () => { const m = $('#marca').value; $('#scegli-marca').innerHTML = `${simboloMarca(m)}<span>${esc(m || '— scegli la marca —')}</span>`; };
   mostraMarca();
