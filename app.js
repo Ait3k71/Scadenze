@@ -768,7 +768,7 @@ function orbiteProssime(future) {
   const giorni = voci.map(s => giorniMancanti(s.data));
   const palla = (i, tot, testo, attr = '') => {
     const posto = n ? giorni.indexOf(giorni[i]) : i; // stesso giorno = stessa grandezza
-    const pulsa = n && posto === 0 && giorni[0] < 5; // mancano meno di 5 giorni: il numero si attenua e si illumina
+    const pulsa = n && posto === 0 && giorni[0] <= 10; // mancano al massimo 10 giorni: il numero si attenua e si illumina
     const durata = i ? GIRO_ORBITE : GIRO_ORBITE / 2;
     const ritardo = i ? GIRO_ORBITE * (i - 1) / Math.max(1, tot - 1) : 0;
     return `<i class="orb-palla${testo.length > 2 ? ' lunga' : ''}${pulsa ? ' pulsa' : ''}" ${attr} style="--r:${i ? 62 : 31}px;--m:${MISURE_ORBITE[posto]}px;--c:${n ? COLORI_ORBITE[i] : '#5d6f67'};animation-duration:${durata}s;animation-delay:-${ritardo.toFixed(2)}s"><span>${testo}</span></i>`;
@@ -1653,7 +1653,7 @@ const FAQ = [
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
     <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
   ['🪐', 'Cosa sono i pianeti in alto?', `
-    <p>Sono le tue prossime scadenze, al massimo 4, che girano intorno a <b>Oggi</b>. Il numero dice quanti giorni mancano: la più vicina sta sul cerchio interno e, se mancano meno di 5 giorni, si illumina.</p>
+    <p>Sono le tue prossime scadenze, al massimo 4, che girano intorno a <b>Oggi</b>. Il numero dice quanti giorni mancano: la più vicina sta sul cerchio interno e, se mancano 10 giorni o meno, si illumina.</p>
     <p>Tocca un pianeta per aprire quella scadenza. Se non hai scadenze in arrivo i pianeti sono grigi.</p>`],
   ['🔔', 'Come ricevo gli avvisi?', NATIVO ? `
     <p>Arrivano da soli come notifiche, nei giorni scelti, anche ad app chiusa. <b>Non devi aggiungere niente al calendario</b>: basta salvare la scadenza.</p>
