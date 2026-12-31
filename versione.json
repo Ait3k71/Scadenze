@@ -1,6 +1,12 @@
 {
-  "versione": "1.43",
+  "versione": "1.44",
   "novita": [
+    {
+      "versione": "1.44",
+      "cose": [
+        "Su Android le schede si spostano e si eliminano di nuovo tenendole premute"
+      ]
+    },
     {
       "versione": "1.43",
       "cose": [
