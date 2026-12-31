@@ -141,15 +141,26 @@ const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
 const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || ROSSO_AUTO; };
 const formaAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.forma) || 'berlina'; };
 const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Veicolo' : 'Veicolo';
-// Scheda dei veicoli: con un veicolo solo prende il suo nome, con più di uno (o vuota) resta VEICOLI. Un nome scelto a mano vince sempre.
-const NOMI_VEICOLO = { moto: 'MOTO', scooter: 'SCOOTER', camper: 'CAMPER', furgone: 'FURGONE' };
-const nomeArea = a => !a.colori || a.nomeMio ? a.nome : dati.auto && dati.auto.length === 1 ? NOMI_VEICOLO[dati.auto[0].forma] || 'AUTO' : 'VEICOLI';
+// Scheda dei veicoli: vuota si chiama VEICOLI. Se sono tutti dello stesso genere prende il loro nome (tre auto = AUTO),
+// se sono mescolati torna VEICOLI con due disegni. Un nome scelto a mano vince sempre.
+const GENERI_VEICOLO = { moto: ['MOTO'], scooter: ['SCOOTER'], camper: ['CAMPER'], furgone: ['FURGONE', 'FURGONI'] };
+const genereVeicolo = v => GENERI_VEICOLO[v.forma] ? v.forma : 'auto';
+const generiDiversi = () => [...new Set((dati.auto || []).map(genereVeicolo))];
+function nomeArea(a) {
+  if (!a.colori || a.nomeMio) return a.nome;
+  const generi = generiDiversi();
+  if (generi.length !== 1) return 'VEICOLI';
+  const [uno, tanti] = GENERI_VEICOLO[generi[0]] || ['AUTO'];
+  return dati.auto.length > 1 && tanti ? tanti : uno;
+}
 function iconaArea(a) {
   if (!a.colori) return iconaHtml(a.icona);
-  const tutti = dati.auto && dati.auto.length ? dati.auto : [{ colore: '#0a55f0', forma: 'berlina' }, { colore: ROSSO_AUTO, forma: 'moto' }];
-  const primo = tutti[0], altro = tutti.find(x => (x.forma || 'berlina') !== (primo.forma || 'berlina')) || tutti[1];
-  const disegno = x => svgAuto(x.colore || ROSSO_AUTO, '', x.forma);
-  return altro ? `<span class="due-veicoli">${disegno(primo)}${disegno(altro)}</span>` : disegno(primo);
+  const generi = generiDiversi();
+  // Il primo veicolo di ogni genere, al massimo due; con la scheda vuota un'auto e una moto di esempio.
+  const mostrati = generi.length ? generi.slice(0, 2).map(g => dati.auto.find(v => genereVeicolo(v) === g))
+    : [{ colore: '#0a55f0', forma: 'berlina' }, { colore: ROSSO_AUTO, forma: 'moto' }];
+  const disegni = mostrati.map(v => svgAuto(v.colore || ROSSO_AUTO, '', v.forma)).join('');
+  return mostrati.length > 1 ? `<span class="due-veicoli">${disegni}</span>` : disegni;
 }
 async function copia(testo) {
   try { await navigator.clipboard.writeText(testo); }
@@ -1257,7 +1268,7 @@ const FAQ = [
     <p>Apri il sito <b>scadenze.ale71app.workers.dev/scarica.html</b>, tocca <b>Scarica per Android</b> e apri il file scaricato. Se il telefono lo chiede, <b>consenti</b> l'installazione, poi tocca <b>Installa</b>. Basta così.</p>`],
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
-    <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. Se hai un solo veicolo, la scheda prende il suo nome.</p>
+    <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
     <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Per cambiare nome o icona a una scheda, tienila premuta.</p>`],
   ['⭕', 'Cosa indica il cerchio in alto?', `
     <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
