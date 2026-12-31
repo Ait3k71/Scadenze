@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.38';
+const VERSIONE = '1.39';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.39', cose: [
+    'Quando elimini una scheda la domanda di conferma è più breve',
+  ] },
   { versione: '1.38', cose: [
     'Il cestino nella schermata iniziale è più piccolo',
   ] },
@@ -179,12 +182,12 @@ const schedeVeicoli = () => dati.aree.filter(a => a.colori && (!a.base || veicol
 const nascosta = a => !!a.nascosta && !dati.scadenze.some(s => s.areaId === a.id) && !(a.colori && veicoliDi(a.id).length);
 // La scheda di base vuota non si mostra se i veicoli stanno tutti nelle altre.
 const schedaVisibile = a => !nascosta(a) && (a.id !== 'auto' || veicoliDi('auto').length || !dati.aree.some(x => x.colori && !x.base));
+// Domanda breve voluta da Ale, con il nome non tutto in maiuscolo: SCOOTER diventa Scooter.
+const domandaElimina = a => `Sei sicuro di eliminare la scheda ${nomeArea(a).toLowerCase().replace(/(^|\s)\S/g, l => l.toUpperCase())}?`;
 // Elimina una scheda dalla home con tutto quello che contiene. Restituisce false se l'utente ci ripensa.
 function eliminaScheda(a) {
   const veicoli = a.colori ? veicoliDi(a.id) : [], sue = dati.scadenze.filter(s => s.areaId === a.id);
-  const parti = [veicoli.length && (veicoli.length === 1 ? '1 veicolo' : `${veicoli.length} veicoli`),
-    sue.length && (sue.length === 1 ? '1 scadenza' : `${sue.length} scadenze`)].filter(Boolean);
-  if (!confirm(`Eliminare la scheda "${nomeArea(a)}"?${parti.length ? ` Contiene ${parti.join(' e ')}: si elimina tutto e non si può annullare.` : ''}`)) return false;
+  if (!confirm(domandaElimina(a))) return false;
   sue.forEach(s => cancellaFotoDi(s.id));
   const via = veicoli.map(v => v.id);
   dati.scadenze = dati.scadenze.filter(s => s.areaId !== a.id);
@@ -1484,8 +1487,7 @@ function schermataModuloScheda(id) {
   };
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
     const sue = dati.scadenze.filter(s => s.areaId === id);
-    const msg = sue.length ? `Eliminare la scheda "${a.nome}" e ${sue.length === 1 ? 'la sua scadenza' : `le sue ${sue.length} scadenze`}?` : `Eliminare la scheda "${a.nome}"?`;
-    if (!confirm(msg)) return;
+    if (!confirm(domandaElimina(a))) return;
     sue.forEach(x => cancellaFotoDi(x.id));
     dati.aree = dati.aree.filter(x => x.id !== id);
     dati.scadenze = dati.scadenze.filter(s => s.areaId !== id);
