@@ -1,6 +1,13 @@
 {
-  "versione": "1.33",
+  "versione": "1.34",
   "novita": [
+    {
+      "versione": "1.34",
+      "cose": [
+        "Tieni premuta una scheda e trascinala per metterla dove vuoi",
+        "Per cambiare nome o icona, apri la scheda e tocca Modifica scheda"
+      ]
+    },
     {
       "versione": "1.33",
       "cose": [
