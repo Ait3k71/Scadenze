@@ -1,6 +1,12 @@
 {
-  "versione": "1.45",
+  "versione": "1.46",
   "novita": [
+    {
+      "versione": "1.46",
+      "cose": [
+        "In cima alla home le prossime scadenze girano intorno a \"Oggi\": toccane una per aprirla"
+      ]
+    },
     {
       "versione": "1.45",
       "cose": [
