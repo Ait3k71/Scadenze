@@ -27,7 +27,7 @@ const VERSIONE = '1.31';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
   { versione: '1.31', cose: [
-    'Accanto alla marca dell\'auto c\'è il suo simbolo',
+    'Accanto alla marca dell\'auto c\'è il suo simbolo, anche nell\'elenco da cui la scegli',
     'I colori delle auto sono più vivi',
   ] },
   { versione: '1.30', cose: [
@@ -291,6 +291,27 @@ function apriRuota(titolo, colonne) {
     sfondo.onclick = e => { if (e.target === sfondo) chiudi(null); };
     sfondo.querySelector('.ruota-ok').onclick = () => chiudi(ruote.map((r, i) =>
       Math.max(0, Math.min(colonne[i].voci.length - 1, Math.round(r.scrollTop / ALTEZZA_VOCE)))));
+  });
+}
+// Elenco delle marche con il simbolo davanti: il menu del telefono non può mostrare immagini.
+function apriMarche(attuale) {
+  return new Promise(fine => {
+    const sfondo = document.createElement('div'); sfondo.className = 'ruota-sfondo';
+    sfondo.innerHTML = `<div class="ruota-box">
+      <div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>Scegli la marca</b><span class="ruota-vuoto"></span></div>
+      <div class="elenco-marche">${MARCHE_AUTO.map(m => `<button type="button" data-marca="${esc(m)}" class="${m === attuale ? 'scelto' : ''}">
+        ${simboloMarca(m) || `<span class="marca senza">${m === 'Altro' ? '🚗' : esc(m)}</span>`}<span>${esc(m)}</span></button>`).join('')}</div></div>`;
+    document.body.appendChild(sfondo);
+    const scelta = sfondo.querySelector('.scelto');
+    if (scelta) scelta.scrollIntoView({ block: 'center' });
+    const chiudi = val => { window.removeEventListener('hashchange', annulla); sfondo.remove(); fine(val); };
+    const annulla = () => chiudi(null);
+    window.addEventListener('hashchange', annulla); // tasto indietro del telefono
+    sfondo.querySelector('.ruota-annulla').onclick = annulla;
+    sfondo.onclick = e => {
+      const b = e.target.closest('[data-marca]');
+      if (b) chiudi(b.dataset.marca); else if (e.target === sfondo) annulla();
+    };
   });
 }
 const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'luglio', 'agosto', 'settembre', 'ottobre', 'novembre', 'dicembre'];
@@ -900,11 +921,9 @@ function schermataModuloAuto(autoId) {
       <label for="titolare">Titolare</label>
       <input id="titolare" list="lista-titolari" value="${esc(esistente ? au.titolare : mioNome())}" placeholder="${esc(esempioNome())}" required>
       <datalist id="lista-titolari">${titolari.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
-      <label for="marca">Marca</label>
-      <div class="scelta-marca"><span id="simbolo"></span><select id="marca" required>
-        <option value="">— scegli la marca —</option>
-        ${MARCHE_AUTO.map(m => `<option ${m === au.marca ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-      </select></div>
+      <label for="scegli-marca">Marca</label>
+      <input type="hidden" id="marca" value="${esc(au.marca)}">
+      <button type="button" class="campo-marca" id="scegli-marca"></button>
       <label for="targa">Targa Auto</label>
       <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" required>
       <label>Tipo di auto</label>
@@ -916,8 +935,12 @@ function schermataModuloAuto(autoId) {
       <button class="btn" type="submit">💾 Salva auto</button>
     </form>`;
   $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
-  const mostraSimbolo = () => { $('#simbolo').innerHTML = simboloMarca($('#marca').value); };
-  $('#marca').onchange = mostraSimbolo; mostraSimbolo();
+  const mostraMarca = () => { const m = $('#marca').value; $('#scegli-marca').innerHTML = `${simboloMarca(m)}<span>${esc(m || '— scegli la marca —')}</span>`; };
+  mostraMarca();
+  $('#scegli-marca').onclick = async () => {
+    const m = await apriMarche($('#marca').value);
+    if (m && $('#marca')) { $('#marca').value = m; mostraMarca(); }
+  };
   // Le anteprime si aggiornano: forme nel colore scelto, colori nella forma scelta.
   const disegna = () => {
     $('#forme').innerHTML = Object.entries(FORME_AUTO).map(([k, f]) => `<button type="button" data-forma="${k}" class="${k === forma ? 'scelto' : ''}">${svgAuto(colore, '', k)}<span>${f.nome}</span></button>`).join('');

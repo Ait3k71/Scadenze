@@ -332,7 +332,18 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 .riquadro-auto .nome.con-marca { display: flex; gap: 6px; min-height: 26px; margin-top: 7px; margin-bottom: 1px; }
 .riquadro-auto .marca { width: 26px; height: 26px; border-radius: 7px; }
 .riquadro-auto .marca img { width: 22px; height: 22px; }
-.scelta-marca { display: flex; align-items: center; gap: 10px; }
-.scelta-marca select { flex: 1; min-width: 0; }
-.scelta-marca .marca { width: 48px; height: 48px; border-radius: 12px; }
-.scelta-marca .marca img { width: 40px; height: 40px; }
+.campo-marca {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 8px 14px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--testo); border: 1px solid var(--bordo); border-radius: 14px; background: var(--carta);
+}
+.campo-marca::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 auto; border: solid var(--testo); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ruota-vuoto { width: 66px; }
+.elenco-marche { max-height: 65vh; overflow-y: auto; overscroll-behavior: contain; padding: 6px 10px 14px; }
+.elenco-marche button {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--bordo);
+  background: none; color: var(--testo); font: inherit; font-size: 18px; text-align: left; cursor: pointer;
+}
+.elenco-marche button.scelto { background: var(--accento-tenue); color: var(--accento); font-weight: 700; border-radius: 10px; }
+.elenco-marche .marca { width: 40px; height: 40px; border-radius: 10px; }
+.elenco-marche .marca img { width: 33px; height: 33px; }
+.marca.senza { color: #1f2a26; font-size: 15px; font-weight: 700; }
