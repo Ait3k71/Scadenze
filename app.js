@@ -761,16 +761,20 @@ function intestazione(titolo, indietro) {
 // La più vicina sta sul cerchio interno; il testo accanto si alterna, una scadenza alla volta.
 // Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo si apre la guida.
 const COLORI_ORBITE = ['#ff6b6b', '#ffb93d', '#cfe84a', '#4fcf80'];
+const MISURE_ORBITE = [30, 23, 20, 17]; // la più vicina a oggi è la pallina più grande
 const GIRO_ORBITE = 10, TURNO_ORBITE = 2.5; // secondi: un giro del cerchio esterno, e quanto resta ogni testo
 function orbiteProssime(future) {
   const voci = future.slice(0, 4), n = voci.length, vuota = !dati.scadenze.length;
+  const giorni = voci.map(s => giorniMancanti(s.data));
   const palla = (i, tot, testo, attr = '') => {
+    const posto = n ? giorni.indexOf(giorni[i]) : i; // stesso giorno = stessa grandezza
+    const pulsa = n && posto === 0 && giorni[0] < 5; // mancano meno di 5 giorni: il numero si attenua e si illumina
     const durata = i ? GIRO_ORBITE : GIRO_ORBITE / 2;
     const ritardo = i ? GIRO_ORBITE * (i - 1) / Math.max(1, tot - 1) : 0;
-    return `<i class="orb-palla${testo.length > 2 ? ' lunga' : ''}" ${attr} style="--r:${i ? 56 : 33}px;--c:${n ? COLORI_ORBITE[i] : '#5d6f67'};animation-duration:${durata}s;animation-delay:-${ritardo.toFixed(2)}s">${testo}</i>`;
+    return `<i class="orb-palla${testo.length > 2 ? ' lunga' : ''}${pulsa ? ' pulsa' : ''}" ${attr} style="--r:${i ? 60 : 33}px;--m:${MISURE_ORBITE[posto]}px;--c:${n ? COLORI_ORBITE[i] : '#5d6f67'};animation-duration:${durata}s;animation-delay:-${ritardo.toFixed(2)}s"><span>${testo}</span></i>`;
   };
   const palle = n
-    ? voci.map((s, i) => { const g = giorniMancanti(s.data); return palla(i, n, g > 99 ? '99+' : String(g), `data-orbita="${esc(s.id)}"`); }).join('')
+    ? voci.map((s, i) => { const g = giorni[i]; return palla(i, n, g > 99 ? '99+' : String(g), `data-orbita="${esc(s.id)}"`); }).join('')
     : [0, 1, 2].map(i => palla(i, 3, '')).join('');
   const testi = n
     ? voci.map((s, i) => {
@@ -781,7 +785,7 @@ function orbiteProssime(future) {
     }).join('')
     : `<div class="orb-voce"><div class="orb-sopra">Prossima scadenza</div><div class="orb-nome">${vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo'}</div><div class="orb-data">${vuota ? 'Come si fa? Tocca qui per la guida ›' : 'Qui vedrai i giorni che mancano'}</div></div>`;
   return `<div class="orbite${n || vuota ? '' : ' fermo'}" id="orbite" ${n || vuota ? 'role="button" tabindex="0"' : ''}>
-    <div class="orb-cielo" aria-hidden="true"><i class="orb-giro" style="--r:33px"></i><i class="orb-giro" style="--r:56px"></i><i class="orb-oggi">Oggi</i>${palle}</div>
+    <div class="orb-cielo" aria-hidden="true"><i class="orb-giro" style="--r:33px"></i><i class="orb-giro" style="--r:60px"></i><i class="orb-oggi">Oggi</i>${palle}</div>
     <div class="orb-info">${testi}</div></div>`;
 }
 // Toccando una pallina si apre quella scadenza; altrove, quella scritta in quel momento.
