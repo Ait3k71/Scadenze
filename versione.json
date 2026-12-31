@@ -1,6 +1,13 @@
 {
-  "versione": "1.46",
+  "versione": "1.47",
   "novita": [
+    {
+      "versione": "1.47",
+      "cose": [
+        "Nei documenti tocca Carica foto: numero, data di emissione e data di scadenza si compilano da soli. Controllali prima di salvare",
+        "Nei documenti puoi segnare anche la data di emissione"
+      ]
+    },
     {
       "versione": "1.46",
       "cose": [
