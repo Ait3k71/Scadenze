@@ -375,3 +375,5 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 .ico-doc { width: 72px; flex: none; text-align: center; font-size: 34px; line-height: 1; }
 .scelta-veicolo .ico-doc { width: 44px; }
 .ico-doc .svg-doc { width: 42px; height: 42px; display: block; margin: auto; }
+/* Scheda tenuta premuta e trascinata: segue il dito, sopra le altre */
+.area.sollevata { z-index: 5; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 3px var(--accento); transition: none; }

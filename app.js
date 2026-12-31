@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.33';
+const VERSIONE = '1.34';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.34', cose: [
+    'Tieni premuta una scheda e trascinala per metterla dove vuoi',
+    'Per cambiare nome o icona, apri la scheda e tocca Modifica scheda',
+  ] },
   { versione: '1.33', cose: [
     'Puoi avere più schede per i veicoli, per esempio una per l\'auto e una per il camper: tocca Nuova scheda e scegli Veicolo',
     'Lo stesso per i documenti, per esempio una scheda per ogni persona della famiglia',
@@ -304,7 +308,7 @@ if (NATIVO && PLUGIN.SystemBars) PLUGIN.SystemBars.setStyle({ style: 'DARK' }).c
 // Colore di ogni scheda: fisso per quelle di base, a rotazione per quelle create.
 const TINTE = ['giallo', 'rosso', 'arancio'];
 const TINTE_BASE = { auto: 'verde', documenti: 'blu', pagamenti: 'petrolio' };
-const tintaArea = a => 'tinta-' + (TINTE_BASE[a.colori ? 'auto' : a.aRiquadri ? 'documenti' : a.id] || TINTE[Math.max(0, dati.aree.filter(x => !x.base && !x.colori && !x.aRiquadri).indexOf(a)) % TINTE.length]);
+const tintaArea = a => 'tinta-' + (TINTE_BASE[a.colori ? 'auto' : a.aRiquadri ? 'documenti' : a.id] || a.tinta || TINTE[Math.max(0, dati.aree.filter(x => !x.base && !x.colori && !x.aRiquadri).indexOf(a)) % TINTE.length]);
 const nuovoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
@@ -721,9 +725,9 @@ function schermataHome() {
   else if (inArrivo.length) riep = `${SVG_CAMPANELLA} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
 
-  // Prima le schede con la scadenza più vicina; quelle senza scadenze in arrivo restano in fondo.
+  // Finché l'utente non le sposta: prima le schede con la scadenza più vicina, in fondo quelle senza scadenze in arrivo.
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
-  const riquadri = dati.aree.filter(schedaVisibile).sort((a, b) => piuVicina(a).localeCompare(piuVicina(b))).map(a =>
+  const riquadri = dati.aree.filter(schedaVisibile).sort((a, b) => dati.impostazioni.ordineMio ? 0 : piuVicina(a).localeCompare(piuVicina(b))).map(a =>
     `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0">${campanella(att.filter(s => s.areaId === a.id))}<span class="ico">${iconaArea(a)}</span>
       <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
 
@@ -735,7 +739,7 @@ function schermataHome() {
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
     </div>
-    <p class="nota" style="text-align:center;margin:10px 0 0">Tieni premuta una scheda per modificarla</p>
+    <p class="nota" style="text-align:center;margin:10px 0 0">Tieni premuta una scheda per spostarla</p>
     ${future.length ? `<h2 class="titolo-sezione">Prossime scadenze</h2>
       <ul class="lista">${future.slice(0, 5).map(voceLista).join('')}</ul>` : ''}
     ${scadute.length ? `<h2 class="titolo-sezione">Scadute</h2>
@@ -751,24 +755,85 @@ function schermataHome() {
   collegaVoci();
 }
 
-// Tocco = apre la scheda. Tocco lungo = modifica la scheda.
+// Tocco = apre la scheda. Tocco lungo = la solleva e la si trascina dove si vuole.
 let ignoraClic = false; // dopo un tocco lungo, alzare il dito non deve premere niente nella pagina nuova
 document.addEventListener('click', e => { if (ignoraClic) { e.preventDefault(); e.stopPropagation(); } }, true);
 ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, () => { if (ignoraClic) setTimeout(() => { ignoraClic = false; }, 350); }, true));
+function trascinaScheda(el, dito, puntatore) {
+  const griglia = $('#griglia');
+  let dx = 0, dy = 0, ultima = null, cambiato = false, giro;
+  const pagina = () => ({ x: dito.x + window.scrollX, y: dito.y + window.scrollY });
+  let presa = pagina();
+  const posa = () => { const o = pagina(); dx = o.x - presa.x; dy = o.y - presa.y; el.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`; };
+  const sposta = () => {
+    posa();
+    const sotto = document.elementFromPoint(dito.x, dito.y);
+    const altra = sotto && sotto.closest('#griglia [data-area]');
+    if (altra === ultima) return;
+    ultima = altra;
+    if (!altra) return;
+    const schede = [...griglia.querySelectorAll('[data-area]')];
+    const prima = schede.map(x => [x, x.offsetLeft, x.offsetTop]);
+    griglia.insertBefore(el, schede.indexOf(el) < schede.indexOf(altra) ? altra.nextSibling : altra);
+    cambiato = true;
+    prima.forEach(([x, l, t]) => {
+      const a = l - x.offsetLeft, b = t - x.offsetTop;
+      if (x === el) { presa.x -= a; presa.y -= b; }
+      else if ((a || b) && x.animate) x.animate([{ transform: `translate(${a}px, ${b}px)` }, { transform: 'none' }], { duration: 180, easing: 'ease' });
+    });
+    posa();
+  };
+  // Vicino al bordo dello schermo la pagina scorre da sola.
+  const scorri = () => {
+    const v = dito.y < 110 ? -7 : dito.y > innerHeight - 70 ? 7 : 0, y = window.scrollY;
+    if (v) { window.scrollBy(0, v); if (window.scrollY !== y) sposta(); }
+    giro = requestAnimationFrame(scorri);
+  };
+  const muovi = e => { if (e.pointerId === puntatore) { dito = { x: e.clientX, y: e.clientY }; sposta(); } };
+  const fine = e => {
+    if (e && e.pointerId !== puntatore) return;
+    cancelAnimationFrame(giro);
+    document.removeEventListener('pointermove', muovi);
+    ['pointerup', 'pointercancel'].forEach(n => document.removeEventListener(n, fine));
+    window.removeEventListener('hashchange', fineSecca);
+    schedaSollevata = false;
+    el.classList.remove('sollevata');
+    el.style.transform = '';
+    if (!cambiato) return;
+    const ordine = [...griglia.querySelectorAll('[data-area]')].map(x => x.dataset.area);
+    const posto = a => { const i = ordine.indexOf(a.id); return i < 0 ? ordine.length : i; };
+    // Il colore delle schede create dipende dal posto: si fissa, così spostandole non cambia.
+    dati.aree.forEach(a => { if (!a.base) a.tinta = tintaArea(a).slice(6); });
+    dati.aree.sort((a, b) => posto(a) - posto(b));
+    dati.impostazioni.ordineMio = true;
+    salva();
+  };
+  const fineSecca = () => fine();
+  schedaSollevata = true;
+  el.classList.add('sollevata');
+  posa();
+  document.addEventListener('pointermove', muovi);
+  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, fine));
+  window.addEventListener('hashchange', fineSecca);
+  giro = requestAnimationFrame(scorri);
+}
+let schedaSollevata = false;
 function collegaSchede() {
+  // Con una scheda sollevata il dito trascina lei, non la pagina.
+  $('#griglia').addEventListener('touchmove', e => { if (schedaSollevata && e.cancelable) e.preventDefault(); }, { passive: false });
   document.querySelectorAll('#griglia [data-area]').forEach(el => {
     let timer = null, inizio = null;
     const annulla = () => { clearTimeout(timer); timer = null; };
     el.addEventListener('contextmenu', e => e.preventDefault());
     el.onclick = () => vai('#/area/' + el.dataset.area);
     el.addEventListener('pointerdown', e => {
-      if (e.button) return;
+      if (e.button || schedaSollevata) return;
       annulla(); inizio = { x: e.clientX, y: e.clientY };
       timer = setTimeout(() => {
         timer = null; ignoraClic = true;
         if (navigator.vibrate) navigator.vibrate(30);
-        vai('#/modifica-scheda/' + el.dataset.area);
-      }, 500);
+        trascinaScheda(el, inizio, e.pointerId);
+      }, 400);
     });
     el.addEventListener('pointermove', e => {
       if (timer && Math.hypot(e.clientX - inizio.x, e.clientY - inizio.y) > 10) annulla();
@@ -872,7 +937,9 @@ function schermataArea(id) {
   }
   $('#contenuto').innerHTML = `
     ${elenco}
-    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}`;
+    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}
+    <button class="btn secondario" id="modifica-area">✏️ Modifica scheda</button>`;
+  $('#modifica-area').onclick = () => vai('#/modifica-scheda/' + id);
   collegaVoci();
   document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
@@ -1284,7 +1351,7 @@ function schermataSchedaDocumenti() {
 function schermataModuloScheda(id) {
   const a = id ? trovaArea(id) : null;
   if (id && !a) return vai('#/');
-  intestazione(a ? 'Modifica scheda' : 'Nuova scheda', '#/');
+  intestazione(a ? 'Modifica scheda' : 'Nuova scheda', a ? '#/area/' + id : '#/');
   let icona = a ? a.icona : ICONE[0];
   const baseDi = a && a.base ? AREE_BASE.find(b => b.id === a.id) : null;
   // In cima l'icona di base e quella attuale, se non sono già nei gruppi qui sotto.
@@ -1331,7 +1398,7 @@ function schermataModuloScheda(id) {
     if (!a.colori || nomeCambiato) a.nome = nome;
     if (!a.colori) a.icona = icona;
     if (a.base || a.colori) { if (!a.colori || nomeCambiato) a.nomeMio = nome; if (!a.colori) a.iconaMia = icona; } else if (!a.aRiquadri) a.tipi = tipi;
-    salva(); toast('Scheda aggiornata'); vai('#/');
+    salva(); toast('Scheda aggiornata'); vai('#/area/' + id);
   };
   if ($('#elimina-area')) $('#elimina-area').onclick = () => {
     const sue = dati.scadenze.filter(s => s.areaId === id);
@@ -1378,7 +1445,7 @@ const FAQ = [
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
-    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona a una scheda, tienila premuta.</p>`],
+    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca <b>Modifica scheda</b>. Per spostarla, nella schermata iniziale tienila premuta e trascinala.</p>`],
   ['⭕', 'Cosa indica il cerchio in alto?', `
     <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
     <p>Se non hai scadenze in arrivo segna 0.</p>`],
