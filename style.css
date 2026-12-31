@@ -422,3 +422,13 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 /* Le schermate con le schede si toccano a lungo: lì il testo non si seleziona (nei campi da scrivere sì). */
 html.trascina, html.trascina * { -webkit-user-select: none !important; user-select: none !important; -webkit-touch-callout: none; }
 #griglia, #griglia ~ *, .titolo-sezione, .riepilogo, .versione-home, .barra { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+
+/* Descrizione in evidenza nella pagina di una scadenza */
+.banner-nome { display: flex; align-items: center; gap: 14px; margin: 14px 0 22px; padding: 18px 16px; border-radius: 22px; color: #fff; background: linear-gradient(var(--da), var(--a)); }
+.banner-nome.tinta-giallo { color: #1f2a26; }
+.banner-nome .ico { flex: none; font-size: 44px; line-height: 1; }
+.banner-nome > div { flex: 1; min-width: 0; }
+.banner-nome label { margin: 0; font-size: 15px; }
+.banner-nome textarea { display: block; min-height: 0; padding: 2px 0 4px; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; background: none; color: inherit; font-size: 28px; line-height: 1.2; font-weight: 800; resize: none; overflow: hidden; }
+.banner-nome textarea:focus { outline: 0; }
+.banner-nome textarea::placeholder { color: inherit; opacity: .75; }
