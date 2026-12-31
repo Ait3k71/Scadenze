@@ -816,7 +816,7 @@ function schermataHome() {
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
   $('#contenuto').innerHTML = `<div id="fascia-aggiorna"></div>${orbiteProssime(future)}
-    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? `<span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>` : ''}</div>
+    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo">${riep}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
     </div>
@@ -830,7 +830,6 @@ function schermataHome() {
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#orbite').onclick = apriOrbita;
   else if (!dati.scadenze.length) $('#orbite').onclick = () => vai('#/faq/home');
-  if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   fasciaAggiorna();
   collegaSchede();
@@ -1653,9 +1652,9 @@ const FAQ = [
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
     <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
-  ['⭕', 'Cosa indica il cerchio in alto?', `
-    <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
-    <p>Se non hai scadenze in arrivo segna 0.</p>`],
+  ['🪐', 'Cosa sono i pianeti in alto?', `
+    <p>Sono le tue prossime scadenze, al massimo 4, che girano intorno a <b>Oggi</b>. Il numero dice quanti giorni mancano: la più vicina sta sul cerchio interno e, se mancano meno di 5 giorni, si illumina.</p>
+    <p>Tocca un pianeta per aprire quella scadenza. Se non hai scadenze in arrivo i pianeti sono grigi.</p>`],
   ['🔔', 'Come ricevo gli avvisi?', NATIVO ? `
     <p>Arrivano da soli come notifiche, nei giorni scelti, anche ad app chiusa. <b>Non devi aggiungere niente al calendario</b>: basta salvare la scadenza.</p>
     <p>Al primo avvio, quando il telefono te lo chiede, tocca <b>Consenti</b>.</p>
