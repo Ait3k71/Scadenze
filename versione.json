@@ -1,6 +1,14 @@
 {
-  "versione": "1.31",
+  "versione": "1.32",
   "novita": [
+    {
+      "versione": "1.32",
+      "cose": [
+        "La scheda Auto ora è per tutti i veicoli: prende da sola il nome e il disegno di quello che hai, per esempio Camper o Moto",
+        "Ci sono anche le marche delle moto e degli scooter",
+        "Al posto del triangolo c'è una campanella con quante scadenze arrivano entro 30 giorni"
+      ]
+    },
     {
       "versione": "1.31",
       "cose": [
