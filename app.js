@@ -761,7 +761,7 @@ function intestazione(titolo, indietro) {
 // La più vicina sta sul cerchio interno; il testo accanto si alterna, una scadenza alla volta.
 // Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo si apre la guida.
 const COLORI_ORBITE = ['#ff6b6b', '#ffb93d', '#cfe84a', '#4fcf80'];
-const MISURE_ORBITE = [18, 22, 27, 32]; // la più vicina a oggi è la pallina più piccola, la più lontana la più grande (voluto da Ale)
+const MISURE_ORBITE = [22, 24, 26, 28]; // la più vicina a oggi è la pallina più piccola, la più lontana la più grande (voluto da Ale)
 const GIRO_ORBITE = 10, TURNO_ORBITE = 2.5; // secondi: un giro del cerchio esterno, e quanto resta ogni testo
 function orbiteProssime(future) {
   const voci = future.slice(0, 4), n = voci.length, vuota = !dati.scadenze.length;
