@@ -269,9 +269,11 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .area:not(.nuova) { border: 0; color: #fff; background: linear-gradient(var(--da), var(--a)); }
 .tinta-verde { --da: #58a92c; --a: #006f33; } .tinta-blu { --da: #1580cf; --a: #00549a; } .tinta-petrolio { --da: #169a75; --a: #075f45; }
 .tinta-giallo { --da: #ffd522; --a: #dfae00; } .tinta-rosso { --da: #b3201f; --a: #760b0e; } .tinta-arancio { --da: #ef7d1a; --a: #b84a00; }
+.tinta-rosa { --da: #d3477d; --a: #96245a; } .tinta-bordeaux { --da: #9a2c47; --a: #5a1226; } .tinta-viola { --da: #7a58c4; --a: #4b3090; }
 .area.tinta-giallo { color: #1f2a26; }
 .area:not(.nuova) .conta { color: inherit; }
-.area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
+.area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 700; font-size: 16px; border-radius: 9px; padding: 5px 9px; margin-top: 8px; }
+.riquadro-doc .etichetta { font-size: 16px; font-weight: 700; padding: 5px 11px; margin-top: 4px; }
 
 /* Anello in cima alla home */
 .anello { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; min-height: 132px; padding: 16px 18px; margin-bottom: 14px;
@@ -315,3 +317,5 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 /* Contatti */
 .contatti textarea, .contatti input { background: var(--rialzo); }
 .btn:disabled { opacity: .6; }
+/* Telefoni stretti: "tra 1500 giorni" deve stare dentro la scheda */
+@media (max-width: 379px) { .riquadro-doc .etichetta { font-size: 14px; padding: 5px 9px; } }
