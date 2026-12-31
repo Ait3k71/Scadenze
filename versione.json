@@ -1,6 +1,14 @@
 {
-  "versione": "1.32",
+  "versione": "1.33",
   "novita": [
+    {
+      "versione": "1.33",
+      "cose": [
+        "Puoi avere più schede per i veicoli, per esempio una per l'auto e una per il camper: tocca Nuova scheda e scegli Veicolo",
+        "Lo stesso per i documenti, per esempio una scheda per ogni persona della famiglia",
+        "Sotto l'icona di ogni scheda c'è quanti documenti, pagamenti o veicoli contiene"
+      ]
+    },
     {
       "versione": "1.32",
       "cose": [
