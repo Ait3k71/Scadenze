@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.36';
+const VERSIONE = '1.37';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.37', cose: [
+    'Tieni premuta una scheda nella schermata iniziale e trascinala sul cestino in basso per eliminarla',
+  ] },
   { versione: '1.36', cose: [
     'Toccando la matita di un veicolo ora puoi anche eliminarlo',
   ] },
@@ -169,8 +172,29 @@ const generiDiversi = lista => [...new Set(lista.map(genereVeicolo))];
 const schedaDi = v => { const a = v.scheda && trovaArea(v.scheda); return a && a.colori ? a.id : 'auto'; };
 const veicoliDi = id => (dati.auto || []).filter(v => schedaDi(v) === id);
 const schedeVeicoli = () => dati.aree.filter(a => a.colori && (!a.base || veicoliDi(a.id).length));
+// Le schede di base eliminate dall'utente restano nei dati, vuote e nascoste: si rimettono da "Nuova scheda".
+const nascosta = a => !!a.nascosta && !dati.scadenze.some(s => s.areaId === a.id) && !(a.colori && veicoliDi(a.id).length);
 // La scheda di base vuota non si mostra se i veicoli stanno tutti nelle altre.
-const schedaVisibile = a => a.id !== 'auto' || veicoliDi('auto').length || !dati.aree.some(x => x.colori && !x.base);
+const schedaVisibile = a => !nascosta(a) && (a.id !== 'auto' || veicoliDi('auto').length || !dati.aree.some(x => x.colori && !x.base));
+// Elimina una scheda dalla home con tutto quello che contiene. Restituisce false se l'utente ci ripensa.
+function eliminaScheda(a) {
+  const veicoli = a.colori ? veicoliDi(a.id) : [], sue = dati.scadenze.filter(s => s.areaId === a.id);
+  const parti = [veicoli.length && (veicoli.length === 1 ? '1 veicolo' : `${veicoli.length} veicoli`),
+    sue.length && (sue.length === 1 ? '1 scadenza' : `${sue.length} scadenze`)].filter(Boolean);
+  if (!confirm(`Eliminare la scheda "${nomeArea(a)}"?${parti.length ? ` Contiene ${parti.join(' e ')}: si elimina tutto e non si può annullare.` : ''}`)) return false;
+  sue.forEach(s => cancellaFotoDi(s.id));
+  const via = veicoli.map(v => v.id);
+  dati.scadenze = dati.scadenze.filter(s => s.areaId !== a.id);
+  dati.auto = (dati.auto || []).filter(v => !via.includes(v.id));
+  dati.tagliandi = (dati.tagliandi || []).filter(x => !via.includes(x.autoId));
+  if (a.base) {
+    const base = AREE_BASE.find(b => b.id === a.id);
+    delete a.nomeMio; delete a.iconaMia;
+    Object.assign(a, base, { nascosta: true });
+  } else dati.aree = dati.aree.filter(x => x.id !== a.id);
+  salva(); toast('Scheda eliminata');
+  return true;
+}
 function spostaVeicolo(v, id) {
   // Se quella di base è libera si usa lei, senza crearne un'altra.
   if (id === 'nuova' && !veicoliDi('auto').length && !trovaArea('auto').nomeMio) id = 'auto';
@@ -748,7 +772,7 @@ function schermataHome() {
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
     </div>
-    <p class="nota" style="text-align:center;margin:10px 0 0">Tieni premuta una scheda per spostarla</p>
+    <p class="nota" style="text-align:center;margin:10px 0 0">Tieni premuta una scheda per spostarla o eliminarla</p>
     ${future.length ? `<h2 class="titolo-sezione">Prossime scadenze</h2>
       <ul class="lista">${future.slice(0, 5).map(voceLista).join('')}</ul>` : ''}
     ${scadute.length ? `<h2 class="titolo-sezione">Scadute</h2>
@@ -774,8 +798,24 @@ function trascinaScheda(el, dito, puntatore) {
   const pagina = () => ({ x: dito.x + window.scrollX, y: dito.y + window.scrollY });
   let presa = pagina();
   const posa = () => { const o = pagina(); dx = o.x - presa.x; dy = o.y - presa.y; el.style.transform = `translate(${dx}px, ${dy}px) scale(1.05)`; };
+  // Cestino in basso: compare mentre si trascina. Lasciandoci sopra la scheda la si elimina.
+  const cestino = document.createElement('div');
+  cestino.className = 'cestino';
+  cestino.innerHTML = '<svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg><span>Elimina</span>';
+  document.body.appendChild(cestino);
+  // Vale solo dopo un vero trascinamento: una scheda in fondo allo schermo può essere già lì sopra.
+  const partenza = { ...dito };
+  let sulCestino = false, mossa = false;
+  const guardaCestino = () => {
+    const c = cestino.getBoundingClientRect(), m = 14;
+    mossa = mossa || Math.hypot(dito.x - partenza.x, dito.y - partenza.y) > 30;
+    sulCestino = mossa && dito.x > c.left - m && dito.x < c.right + m && dito.y > c.top - m;
+    cestino.classList.toggle('sopra', sulCestino);
+    el.classList.toggle('da-eliminare', sulCestino);
+  };
   const sposta = () => {
-    posa();
+    posa(); guardaCestino();
+    if (sulCestino) return;
     const sotto = document.elementFromPoint(dito.x, dito.y);
     const altra = sotto && sotto.closest('#griglia [data-area]');
     if (altra === ultima) return;
@@ -794,7 +834,7 @@ function trascinaScheda(el, dito, puntatore) {
   };
   // Vicino al bordo dello schermo la pagina scorre da sola.
   const scorri = () => {
-    const v = dito.y < 110 ? -7 : dito.y > innerHeight - 70 ? 7 : 0, y = window.scrollY;
+    const v = sulCestino ? 0 : dito.y < 110 ? -7 : dito.y > innerHeight - 70 ? 7 : 0, y = window.scrollY;
     if (v) { window.scrollBy(0, v); if (window.scrollY !== y) sposta(); }
     giro = requestAnimationFrame(scorri);
   };
@@ -806,8 +846,15 @@ function trascinaScheda(el, dito, puntatore) {
     ['pointerup', 'pointercancel'].forEach(n => document.removeEventListener(n, fine));
     window.removeEventListener('hashchange', fineSecca);
     schedaSollevata = false;
-    el.classList.remove('sollevata');
+    cestino.remove();
+    el.classList.remove('sollevata', 'da-eliminare');
     el.style.transform = '';
+    if (sulCestino && e && e.type === 'pointerup') {
+      const a = trovaArea(el.dataset.area);
+      // Eliminata o no, la home si ridisegna: passando sulle altre schede l'ordine non deve cambiare.
+      setTimeout(() => { eliminaScheda(a); if (/^(#\/)?$/.test(location.hash)) schermataHome(); }, 60);
+      return;
+    }
     if (!cambiato) return;
     const ordine = [...griglia.querySelectorAll('[data-area]')].map(x => x.dataset.area);
     const posto = a => { const i = ordine.indexOf(a.id); return i < 0 ? ordine.length : i; };
@@ -1168,7 +1215,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     ...(a.rifObbligatorio && mioNome() ? [mioNome()] : [])])].sort();
   if (!esistente && a.rifObbligatorio && mioNome()) s.rif = mioNome();
   // Un documento già salvato si può spostare in un'altra scheda di documenti.
-  const schedeDoc = esistente && a.aRiquadri ? dati.aree.filter(x => x.aRiquadri) : [];
+  const schedeDoc = esistente && a.aRiquadri ? dati.aree.filter(x => x.aRiquadri && schedaVisibile(x)) : [];
   const fotoNuove = {}; // lato -> nuova foto (testo) oppure null = da eliminare
 
   $('#contenuto').innerHTML = `
@@ -1390,6 +1437,8 @@ function schermataModuloScheda(id) {
       <span><b>Veicolo</b><small>Auto, moto, camper o furgone in una scheda sua</small></span><span class="freccia">›</span></button>
     <button type="button" class="scheda scheda-veicolo" id="per-documenti"><span class="ico-doc">📄</span>
       <span><b>Documenti</b><small>Per esempio quelli di un'altra persona</small></span><span class="freccia">›</span></button>
+    ${dati.aree.filter(x => !x.colori && nascosta(x)).map(x => `<button type="button" class="scheda scheda-veicolo" data-rimetti="${esc(x.id)}"><span class="ico-doc">${iconaHtml(x.icona)}</span>
+      <span><b>${esc(x.nome)}</b><small>Rimetti la scheda che avevi eliminato</small></span><span class="freccia">›</span></button>`).join('')}
     <h2 class="titolo-sezione">Oppure un'altra scheda</h2>`}
     <form id="modulo" autocomplete="off">
       <label for="nome">Nome della scheda</label>
@@ -1402,6 +1451,9 @@ function schermataModuloScheda(id) {
     </form>
     ${a && a.colori && !a.base && veicoliDi('auto').length ? `<button class="btn secondario" id="riunisci">Unisci alla scheda ${esc(nomeArea(trovaArea('auto')))}</button>`
       : a && !a.base && !a.colori ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
+  document.querySelectorAll('[data-rimetti]').forEach(b => b.onclick = () => {
+    delete trovaArea(b.dataset.rimetti).nascosta; salva(); toast('Scheda rimessa'); vai('#/');
+  });
   if ($('#per-documenti')) $('#per-documenti').onclick = () => vai('#/scheda-documenti');
   if ($('#per-veicolo')) $('#per-veicolo').onclick = () => vai(dati.auto && dati.auto.some(v => veicoliDi(schedaDi(v)).length > 1) ? '#/scheda-veicolo' : '#/nuova-auto/nuova');
   if ($('#riunisci')) $('#riunisci').onclick = () => {
@@ -1472,7 +1524,7 @@ const FAQ = [
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
-    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala.</p>`],
+    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
   ['⭕', 'Cosa indica il cerchio in alto?', `
     <p>I giorni che mancano alla scadenza più vicina. Negli ultimi 30 giorni si riempie sempre di più. Toccalo per aprire quella scadenza.</p>
     <p>Se non hai scadenze in arrivo segna 0.</p>`],

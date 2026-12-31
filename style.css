@@ -385,3 +385,10 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 @media (max-width: 374px) { .riquadro-auto .ico { width: 52px; height: 52px; } .riquadro-auto .ico .svg-auto { width: 46px; height: 25px; } }
 .voce .matita { margin: -4px 0 7px; width: 34px; height: 34px; background: rgba(255,255,255,.1); color: var(--accento); }
 .matita-titolo { background: none; color: var(--accento); vertical-align: middle; margin: -8px -8px -8px 0; }
+/* Cestino in basso, visibile solo mentre si trascina una scheda */
+.cestino { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 40; width: 92px; height: 92px; margin-left: -46px; border-radius: 50%; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; background: #3a1614; border: 2px solid #ff5a50; color: #ffb9b5; font-size: 13px; font-weight: 600;
+  box-shadow: 0 8px 26px rgba(0,0,0,.7); transition: transform .15s ease, background .15s ease; animation: cestino-su .2s ease; }
+.cestino.sopra { background: #e0291f; color: #fff; transform: scale(1.18); }
+.area.da-eliminare { opacity: .55; }
+@keyframes cestino-su { from { transform: translateY(120px); } }
