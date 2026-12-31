@@ -1,6 +1,12 @@
 {
-  "versione": "1.47",
+  "versione": "1.48",
   "novita": [
+    {
+      "versione": "1.48",
+      "cose": [
+        "Nelle schede create da te la descrizione è più grande, in un riquadro del colore della scheda"
+      ]
+    },
     {
       "versione": "1.47",
       "cose": [
