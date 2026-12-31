@@ -1,6 +1,12 @@
 {
-  "versione": "1.35",
+  "versione": "1.36",
   "novita": [
+    {
+      "versione": "1.36",
+      "cose": [
+        "Toccando la matita di un veicolo ora puoi anche eliminarlo"
+      ]
+    },
     {
       "versione": "1.35",
       "cose": [
