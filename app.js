@@ -33,6 +33,7 @@ const NOVITA = [
   { versione: '1.35', cose: [
     'Una matita su veicoli, documenti e scadenze ti porta subito alla modifica',
     'La matita accanto al titolo di una scheda ne cambia nome e icona',
+    'Su iPhone, dopo ogni scadenza nuova, l\'app ti chiede di aggiungerla al calendario per avere gli avvisi',
   ] },
   { versione: '1.34', cose: [
     'Tieni premuta una scheda e trascinala per metterla dove vuoi',
@@ -942,8 +943,7 @@ function schermataArea(id) {
     <button class="btn" id="aggiungi">+ ${esc(a.aggiungi || 'Aggiungi scadenza')}</button>`;
   }
   $('#contenuto').innerHTML = `
-    ${elenco}
-    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-area">📅 Aggiungi al Calendario</button>' : ''}`;
+    ${elenco}`;
   $('#titolo').insertAdjacentHTML('beforeend', `<button type="button" class="matita matita-titolo" id="modifica-area" aria-label="Modifica scheda">${SVG_MATITA}</button>`);
   $('#modifica-area').onclick = () => vai('#/modifica-scheda/' + id);
   collegaVoci();
@@ -951,7 +951,6 @@ function schermataArea(id) {
   document.querySelectorAll('[data-matita]').forEach(el => el.onclick = e => { e.stopPropagation(); vai('#/modifica-auto/' + el.dataset.matita); });
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
   $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto/' + id : '#/nuova/' + id);
-  if ($('#cal-area')) $('#cal-area').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeArea(a));
 }
 
 function schermataAuto(autoId) {
@@ -964,7 +963,6 @@ function schermataAuto(autoId) {
     ${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per questo veicolo.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
-    ${sue.length && !NATIVO ? '<button class="btn secondario" id="cal-auto">📅 Aggiungi al Calendario</button>' : ''}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
       ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => riga(`data-tagliando="${esc(t.id)}"`, `
         <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(kmBelli(t.km)) + ' km' : ''}</div>
@@ -978,7 +976,6 @@ function schermataAuto(autoId) {
   collegaVoci();
   collegaRicambi(au);
   $('#aggiungi').onclick = () => vai('#/nuova/' + schedaDi(au) + '/' + autoId);
-  if ($('#cal-auto')) $('#cal-auto').onclick = () => aggiungiACalendario(sue, 'Scadenze-' + nomeAuto(au));
   $('#modifica-auto').onclick = () => vai('#/modifica-auto/' + autoId);
   $('#registra-tagliando').onclick = () => vai('#/tagliando/' + autoId);
   document.querySelectorAll('[data-tagliando]').forEach(el => el.onclick = () => { if (!el.dataset.scorsa) vai('#/tagliando/' + autoId + '/' + el.dataset.tagliando); });
@@ -1282,7 +1279,8 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     salva();
     if (!esistente) {
       vai('#/modifica/' + n.id);
-      toast(NATIVO ? 'Salvata! Riceverai le notifiche nei giorni scelti.' : 'Salvata! Ora tocca "Aggiungi al calendario" per ricevere gli avvisi.');
+      if (NATIVO || !n.avvisi.length) toast(NATIVO ? 'Salvata! Riceverai le notifiche nei giorni scelti.' : 'Scadenza salvata');
+      else chiediCalendario(n);
     } else {
       toast(NATIVO ? 'Modifiche salvate' : 'Modifiche salvate. Se avevi già messo gli avvisi nel calendario, aggiungili di nuovo.');
       vai(indietro);
@@ -1312,6 +1310,20 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
     salva(); toast(NATIVO ? 'Scadenza eliminata' : 'Scadenza eliminata. Ricordati di toglierla anche dal calendario.'); vai(indietro);
   };
+}
+
+// Senza calendario su iPhone non arriva nessun avviso: dopo ogni scadenza nuova lo si chiede, e resta finché non si risponde.
+function chiediCalendario(s) {
+  const box = document.createElement('div');
+  box.className = 'novita';
+  box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="cal-titolo">
+    <h2 id="cal-titolo">✅ Scadenza salvata</h2>
+    <p>Manca un passo: aggiungila al calendario del telefono. <b>Senza, non ti arriva nessun avviso.</b></p>
+    <button type="button" class="btn" id="cal-si">📅 Aggiungi al calendario</button>
+    <button type="button" class="btn secondario" id="cal-no">Non ora</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector('#cal-si').onclick = () => { box.remove(); aggiungiACalendario([s], titoloScadenza(s) + '-' + s.data); };
+  box.querySelector('#cal-no').onclick = () => { box.remove(); toast('Puoi aggiungerla dopo, aprendo la scadenza'); };
 }
 
 // Nuova scheda per un veicolo: se ne sposta uno che c'è già oppure se ne inserisce uno nuovo.
