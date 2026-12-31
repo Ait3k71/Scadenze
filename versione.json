@@ -1,6 +1,12 @@
 {
-  "versione": "1.40",
+  "versione": "1.41",
   "novita": [
+    {
+      "versione": "1.41",
+      "cose": [
+        "Il cestino parte in basso e sale quando ti avvicini, con un colore nuovo"
+      ]
+    },
     {
       "versione": "1.40",
       "cose": [
