@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.43';
+const VERSIONE = '1.44';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.44', cose: [
+    'Su Android le schede si spostano e si eliminano di nuovo tenendole premute',
+  ] },
   { versione: '1.43', cose: [
     'Su Android l\'avviso di una nuova versione resta in cima alla schermata iniziale finché non aggiorni',
     'Su Android trovi anche Cerca aggiornamenti in Impostazioni',
@@ -907,6 +910,7 @@ function trascinaScheda(el, dito, puntatore, modo) {
     window.removeEventListener('hashchange', fineSecca);
     window.removeEventListener('resize', misura);
     schedaSollevata = null;
+    document.documentElement.classList.remove('trascina');
     setTimeout(() => { ignoraClic = false; }, 350);
     cestino.remove();
     el.classList.remove('sollevata', 'da-eliminare');
@@ -920,6 +924,8 @@ function trascinaScheda(el, dito, puntatore, modo) {
   };
   const fineSecca = () => fine();
   schedaSollevata = fineSecca;
+  document.documentElement.classList.add('trascina');
+  getSelection().removeAllRanges();
   guardaCestino();
   el.classList.add('sollevata');
   posa();
@@ -932,6 +938,8 @@ function trascinaScheda(el, dito, puntatore, modo) {
   window.addEventListener('resize', misura);
   giro = requestAnimationFrame(scorri);
 }
+// Tenendo premuto, Android seleziona da solo il testo più vicino e fa scorrere la pagina fin lì: il trascinamento si interromperebbe.
+['selectstart', 'contextmenu', 'dragstart'].forEach(n => document.addEventListener(n, e => { if (schedaSollevata || ignoraClic) e.preventDefault(); }, true));
 let schedaSollevata = null; // mentre si trascina: la funzione che rimette giù la scheda
 // Primo dito sullo schermo con una scheda ancora sollevata: il trascinamento di prima era rimasto a metà, si chiude.
 document.addEventListener('pointerdown', e => { if (schedaSollevata && e.isPrimary) schedaSollevata(); }, true);
