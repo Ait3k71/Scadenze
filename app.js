@@ -1695,7 +1695,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       const messi = letti.filter(x => sostituisci || !diversi.includes(x));
       messi.forEach(([id, k]) => { imposta(id, d[k]); visibile(id).classList.add('da-controllare'); });
       const mancano = CAMPI.filter(([id]) => !$('#' + id).value && !(id === 'emissione' && tipo === 'Tessera sanitaria')).map(x => x[2]);
-      if (!CAMPI.some(([, k]) => d[k])) return dici('Non sono riuscito a leggere i dati. Prova con un'altra foto, più da vicino e con una buona luce, oppure scrivili a mano.', 'attento');
+      if (!CAMPI.some(([, k]) => d[k])) return dici('Non sono riuscito a leggere i dati. Prova con un\'altra foto, più da vicino e con una buona luce, oppure scrivili a mano.', 'attento');
       dici((messi.length ? `Ho compilato ${elenco(messi.map(x => x[2]))}. Controlla prima di salvare.` : 'I dati scritti restano quelli di prima.')
         + (mancano.length ? ` Non ho letto: ${elenco(mancano)}.` : ''), mancano.length ? 'attento' : 'fatto');
     };
