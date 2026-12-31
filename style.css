@@ -225,6 +225,19 @@ form .testata-auto { margin: 4px 0 6px; }
 .foto-azioni { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px; }
 .foto-azioni .btn { margin: 0; font-size: 15px; padding-left: 6px; padding-right: 6px; }
 
+/* Dati letti dalla foto del documento */
+.carica-foto { margin-top: 16px; }
+.esito-foto { margin: 8px 2px 0; font-size: 15px; color: var(--grigio); }
+.esito-foto.fatto { color: var(--verde); }
+.esito-foto.attento { color: var(--giallo); }
+.esito-foto.legge { color: var(--accento); animation: legge 1.2s ease-in-out infinite alternate; }
+@keyframes legge { to { opacity: .45; } }
+form input.da-controllare, form .campo-data.da-controllare { border-color: var(--giallo); box-shadow: 0 0 0 1px var(--giallo); }
+.link-piccolo[hidden] { display: none; }
+.scelta-foto { padding: 14px 16px 18px; }
+.scelta-foto .btn { display: block; text-align: center; color: #14180a; }
+.scelta-foto .btn.secondario { color: var(--accento); }
+
 /* Data e avvisi con il menu a ruota */
 .campo-data {
   display: block; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--bordo); border-radius: 14px;
