@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.49';
+const VERSIONE = '1.50';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.50', cose: [
+    'Quando aggiungi un documento scegli prima di che tipo è',
+    'La foto del documento si ritaglia: l\'app cerca i contorni da sola e, se serve, sposti tu gli angoli',
+  ] },
   { versione: '1.49', cose: [
     'Il numero della scadenza più vicina si illumina quando mancano 10 giorni o meno',
     'In alto i pianeti vicini a "Oggi" sono più piccoli e quelli lontani più grandi',
@@ -799,12 +803,13 @@ function datiDalTesto(testo, tipo) {
 const SCRITTE = { nascita: /NASCITA|BIRTH/, emissione: /EMISS|ISSU|RILASC/, scadenza: /SCADEN|EXPIR/ };
 // Legge la foto più volte, preparata in modi un po' diversi: un dato vale solo se esce uguale almeno due volte, altrimenti resta vuoto.
 const PREPARAZIONI = [[900, 1.6], [1100, 1.6], [900, 1.2], [800, 1.6], [1000, 1.4], [1300, 1.6]]; // lato corto in punti, contrasto
-async function leggiDocumento(file, tipo, avanza) {
+// `riempie`: la foto è ritagliata sul documento, quindi bastano meno punti (di più rallentano e confondono la lettura).
+async function leggiDocumento(file, tipo, avanza, riempie) {
   const img = await apriImmagine(file), w = await preparaLettore(), inizio = Date.now(), letture = [];
   const CAMPI = tipo === 'Tessera sanitaria' ? ['numDoc', 'scadenza'] : ['numDoc', 'emissione', 'scadenza'];
   const leggi = async ([lato, contrasto], giri) => {
     // Su una foto molto confusa una lettura può non finire mai: dopo 30 secondi si lascia perdere.
-    const { data } = await Promise.race([w.recognize(preparaFoto(img, lato, giri, contrasto)),
+    const { data } = await Promise.race([w.recognize(preparaFoto(img, riempie ? Math.round(lato * .62) : lato, giri, contrasto)),
       new Promise((ok, ko) => setTimeout(() => ko(new Error('tempo')), 30000))]);
     const r = datiDalTesto(data.text, tipo); letture.push(r);
     return CAMPI.some(c => r[c]);
@@ -845,6 +850,194 @@ function scegliFoto() {
     box.onclick = e => { if (e.target === box) annulla(); };
     box.querySelectorAll('input').forEach(i => i.onchange = () => { if (i.files[0]) chiudi(i.files[0]); });
   });
+}
+// ---------- Ritaglio della foto ----------
+// Cerca il documento nella foto: quattro bordi dritti e continui che formano un rettangolo grande, anche visto un po' di lato.
+// Restituisce gli angoli (alto sinistra, alto destra, basso destra, basso sinistra) da 0 a 1, oppure null se non è sicuro.
+function trovaContorni(img) {
+  const scala = 300 / Math.max(img.width, img.height), W = Math.round(img.width * scala), H = Math.round(img.height * scala);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data, N = W * H;
+  // Media 5x5 di ogni colore, poi quanto cambia in orizzontale e in verticale (vale il colore che cambia di più).
+  const canali = [0, 1, 2].map(k => {
+    let a = new Float32Array(N); for (let i = 0; i < N; i++) a[i] = d[i * 4 + k];
+    for (const passo of [1, W]) { const b = a.slice(); for (let i = 2 * passo; i < N - 2 * passo; i++) b[i] = (a[i - 2 * passo] + a[i - passo] + a[i] + a[i + passo] + a[i + 2 * passo]) / 5; a = b; }
+    return a;
+  });
+  const gx = new Float32Array(N), gy = new Float32Array(N), forza = new Float32Array(N);
+  for (let y = 3; y < H - 3; y++) for (let k = 3; k < W - 3; k++) {
+    const i = y * W + k;
+    for (const a of canali) {
+      const dx = a[i + 2] - a[i - 2], dy = a[i + 2 * W] - a[i - 2 * W], f = Math.hypot(dx, dy);
+      if (f > forza[i]) { forza[i] = f; gx[i] = dx; gy[i] = dy; }
+    }
+  }
+  const soglia = Math.max(10, [...forza].sort((a, b) => a - b)[Math.floor(N * .85)]);
+  // Ogni punto di bordo vota le rette che possono passarci, solo nella sua direzione.
+  const R = Math.ceil(Math.hypot(W, H)), voti = new Float32Array(180 * (2 * R + 1));
+  const COS = [], SIN = []; for (let t = 0; t < 180; t++) { COS.push(Math.cos(t * Math.PI / 180)); SIN.push(Math.sin(t * Math.PI / 180)); }
+  for (let y = 3; y < H - 3; y++) for (let k = 3; k < W - 3; k++) {
+    const i = y * W + k; if (forza[i] < soglia) continue;
+    const t0 = Math.round(Math.atan2(gy[i], gx[i]) * 180 / Math.PI);
+    for (let u = t0 - 6; u <= t0 + 6; u++) { const t = (u + 360) % 180; voti[t * (2 * R + 1) + Math.round(k * COS[t] + y * SIN[t]) + R]++; }
+  }
+  const rette = verticali => {
+    const tutte = [];
+    for (let t = 0; t < 180; t++) {
+      if ((t < 35 || t > 145) !== verticali || (!verticali && Math.abs(t - 90) > 35)) continue;
+      for (let q = 0; q <= 2 * R; q++) { const v = voti[t * (2 * R + 1) + q]; if (v > Math.min(W, H) * .1) tutte.push({ t, rho: q - R, v }); }
+    }
+    tutte.sort((a, b) => b.v - a.v);
+    const scelte = [];
+    for (const l of tutte) {
+      const vicina = m => { const g = Math.abs(l.t - m.t); return g < 8 ? Math.abs(l.rho - m.rho) < 6 : g > 172 && Math.abs(l.rho + m.rho) < 6; };
+      if (!scelte.some(vicina)) scelte.push(l);
+      if (scelte.length === 14) break;
+    }
+    return scelte;
+  };
+  const incrocio = (a, b) => {
+    const det = COS[a.t] * SIN[b.t] - SIN[a.t] * COS[b.t];
+    return [(a.rho * SIN[b.t] - b.rho * SIN[a.t]) / det, (b.rho * COS[a.t] - a.rho * COS[b.t]) / det];
+  };
+  // Quanta parte del lato si vede davvero come bordo.
+  const continuita = (a, b, l) => {
+    let si = 0; const n = 50;
+    for (let j = 0; j < n; j++) {
+      const q = .04 + .92 * j / (n - 1), px = a[0] + (b[0] - a[0]) * q, py = a[1] + (b[1] - a[1]) * q;
+      for (let o = -2; o <= 2; o++) {
+        const X = Math.round(px + COS[l.t] * o), Y = Math.round(py + SIN[l.t] * o); if (X < 0 || Y < 0 || X >= W || Y >= H) continue;
+        const i = Y * W + X;
+        if (forza[i] >= soglia * .7 && Math.abs(gx[i] * COS[l.t] + gy[i] * SIN[l.t]) > forza[i] * .9) { si++; break; }
+      }
+    }
+    return si / n;
+  };
+  const oriz = rette(false), vert = rette(true); let migliore = null;
+  const yA = l => (l.rho - W / 2 * COS[l.t]) / SIN[l.t], xA = l => (l.rho - H / 2 * SIN[l.t]) / COS[l.t];
+  for (const su of oriz) for (const giu of oriz) {
+    if (yA(giu) - yA(su) < H * .15) continue;
+    for (const sx of vert) for (const dx of vert) {
+      if (xA(dx) - xA(sx) < W * .15) continue;
+      const q = [incrocio(su, sx), incrocio(su, dx), incrocio(giu, dx), incrocio(giu, sx)];
+      if (q.some(([a, b]) => a < -W * .03 || a > W * 1.03 || b < -H * .03 || b > H * 1.03)) continue;
+      const lungo = (a, b) => Math.hypot(q[a][0] - q[b][0], q[a][1] - q[b][1]);
+      const l = [lungo(0, 1), lungo(1, 2), lungo(2, 3), lungo(3, 0)];
+      if (Math.min(l[0], l[2]) < Math.max(l[0], l[2]) * .65 || Math.min(l[1], l[3]) < Math.max(l[1], l[3]) * .65) continue;
+      const area = Math.abs(q.reduce((z, p, i) => z + p[0] * q[(i + 1) % 4][1] - q[(i + 1) % 4][0] * p[1], 0)) / 2 / N;
+      if (area < .07) continue;
+      // Due lati attaccati al margine sono il margine della foto, non il documento.
+      if ([[0, 1, 1, 0], [1, 2, 0, 1], [2, 3, 1, 1], [3, 0, 0, 0]].filter(([a, b, asse, fine]) => [q[a], q[b]].every(z => { const v = z[asse] / (asse ? H : W); return fine ? v > .97 : v < .035; })).length > 1) continue;
+      const base = (l[0] + l[2]) / (l[1] + l[3]), forma = Math.max(base, 1 / base); // tessera 1,59 - passaporto 1,42
+      if (forma > 2) continue;
+      const lati = [continuita(q[0], q[1], su), continuita(q[1], q[2], dx), continuita(q[2], q[3], giu), continuita(q[3], q[0], sx)];
+      const minimo = Math.min(...lati), media = lati.reduce((a, b) => a + b) / 4;
+      if (minimo < .5 || media < .7) continue;
+      const punti = media + minimo * .5 + Math.min(area, .8) * .6 - Math.min(Math.abs(forma - 1.59), Math.abs(forma - 1.42)) * .8;
+      if (!migliore || punti > migliore.punti) migliore = { punti, q };
+    }
+  }
+  return migliore && migliore.q.map(([a, b]) => [Math.max(0, Math.min(1, a / W)), Math.max(0, Math.min(1, b / H))]);
+}
+// Raddrizza il pezzo di foto dentro i quattro angoli.
+function raddrizza(img, angoli) {
+  const scala = Math.min(1, 2600 / Math.max(img.width, img.height)), W = Math.round(img.width * scala), H = Math.round(img.height * scala);
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(img, 0, 0, W, H);
+  const da = x.getImageData(0, 0, W, H).data, [A, B, C, D] = angoli.map(([a, b]) => [a * (W - 1), b * (H - 1)]);
+  const lungo = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]);
+  let w = Math.max(lungo(A, B), lungo(D, C)), h = Math.max(lungo(A, D), lungo(B, C)); const k = Math.min(1, 2000 / Math.max(w, h));
+  w = Math.max(2, Math.round(w * k)); h = Math.max(2, Math.round(h * k));
+  // Prospettiva: dal quadrato 0-1 ai quattro angoli.
+  const sx = A[0] - B[0] + C[0] - D[0], sy = A[1] - B[1] + C[1] - D[1], d1 = [B[0] - C[0], B[1] - C[1]], d2 = [D[0] - C[0], D[1] - C[1]];
+  const det = d1[0] * d2[1] - d2[0] * d1[1], g = (sx * d2[1] - d2[0] * sy) / det, i = (d1[0] * sy - sx * d1[1]) / det;
+  const a = B[0] - A[0] + g * B[0], b = D[0] - A[0] + i * D[0], e = B[1] - A[1] + g * B[1], f = D[1] - A[1] + i * D[1];
+  const out = document.createElement('canvas'); out.width = w; out.height = h;
+  const y = out.getContext('2d'), im = y.createImageData(w, h), p = im.data;
+  for (let r = 0, o = 0; r < h; r++) for (let q = 0; q < w; q++, o += 4) {
+    const u = q / (w - 1), v = r / (h - 1), z = g * u + i * v + 1;
+    const X = Math.max(0, Math.min(W - 1.001, (a * u + b * v + A[0]) / z)), Y = Math.max(0, Math.min(H - 1.001, (e * u + f * v + A[1]) / z));
+    const X0 = X | 0, Y0 = Y | 0, fx = X - X0, fy = Y - Y0, n = (Y0 * W + X0) * 4;
+    for (let m = 0; m < 3; m++) p[o + m] = (da[n + m] * (1 - fx) + da[n + 4 + m] * fx) * (1 - fy) + (da[n + W * 4 + m] * (1 - fx) + da[n + W * 4 + 4 + m] * fx) * fy;
+    p[o + 3] = 255;
+  }
+  y.putImageData(im, 0, 0);
+  return new Promise((ok, ko) => out.toBlob(z => z ? ok(z) : ko(new Error('foto')), 'image/jpeg', .92));
+}
+// Schermata per ritagliare: angoli già sul documento se li trova, e si spostano col dito. Restituisce la foto da usare, o null se si annulla.
+async function ritagliaFoto(file) {
+  const img = await apriImmagine(file);
+  let trovati = null; try { trovati = trovaContorni(img); } catch {}
+  const angoli = trovati || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]];
+  return new Promise(fine => {
+    const box = document.createElement('div'); box.className = 'ritaglio';
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Ritaglia la foto');
+    box.innerHTML = `<div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>Ritaglia la foto</b><span class="ruota-vuoto"></span></div>
+      <p class="nota">${trovati ? 'Ho trovato i contorni. Se serve, sposta gli angoli.' : 'Sposta gli angoli sui bordi del documento.'}</p>
+      <div class="ritaglio-spazio"><div class="ritaglio-foto"><canvas></canvas>
+        <svg aria-hidden="true"><path class="fuori" fill-rule="evenodd"/><path class="bordo"/></svg>
+        ${['in alto a sinistra', 'in alto a destra', 'in basso a destra', 'in basso a sinistra'].map((n, i) => `<button type="button" class="angolo" data-i="${i}" aria-label="Angolo ${n}"></button>`).join('')}
+        <canvas class="lente" width="220" height="220" hidden></canvas></div></div>
+      <div class="ritaglio-tasti"><button type="button" class="btn" data-uso="ritaglio">Usa la foto ritagliata</button>
+        <button type="button" class="btn secondario" data-uso="intera">Usa la foto intera</button></div>`;
+    document.body.appendChild(box);
+    const spazio = box.querySelector('.ritaglio-spazio'), foto = box.querySelector('.ritaglio-foto'), tela = foto.querySelector('canvas'), lente = box.querySelector('.lente');
+    // Copia della foto a misura di schermo: le foto del telefono sono troppo grandi per ridisegnarle a ogni movimento.
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)); tela.width = Math.round(img.width * k); tela.height = Math.round(img.height * k);
+    tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+    let w = 0, h = 0;
+    const disegna = () => {
+      const p = angoli.map(([a, b]) => [a * w, b * h]), giro = 'M' + p.map(q => q.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
+      box.querySelector('.fuori').setAttribute('d', `M0 0H${w}V${h}H0Z${giro}`); box.querySelector('.bordo').setAttribute('d', giro);
+      box.querySelectorAll('.angolo').forEach((t, i) => { t.style.left = p[i][0] + 'px'; t.style.top = p[i][1] + 'px'; });
+    };
+    const misura = () => {
+      const s = Math.min(spazio.clientWidth / img.width, spazio.clientHeight / img.height);
+      w = img.width * s; h = img.height * s; foto.style.width = w + 'px'; foto.style.height = h + 'px'; disegna();
+    };
+    // Il dito copre l'angolo: una lente lo mostra ingrandito dalla parte opposta.
+    const ingrandisci = ([a, b]) => {
+      const x = lente.getContext('2d'), lato = 80 * tela.width / w, X = a * tela.width, Y = b * tela.height;
+      x.fillStyle = '#000'; x.fillRect(0, 0, 220, 220); x.drawImage(tela, X - lato / 2, Y - lato / 2, lato, lato, 0, 0, 220, 220);
+      x.strokeStyle = '#cfe84a'; x.lineWidth = 3; x.beginPath(); x.moveTo(110, 90); x.lineTo(110, 130); x.moveTo(90, 110); x.lineTo(130, 110); x.stroke();
+      lente.hidden = false; lente.style.left = a < .5 ? 'auto' : '8px'; lente.style.right = a < .5 ? '8px' : 'auto'; lente.style.top = '8px';
+    };
+    const regolare = q => q.every((p, i) => { // gli angoli restano al loro posto, senza incrociarsi
+      const n = q[(i + 1) % 4], m = q[(i + 2) % 4];
+      return (n[0] - p[0]) * w * (m[1] - n[1]) * h - (n[1] - p[1]) * h * (m[0] - n[0]) * w > 400;
+    });
+    box.querySelectorAll('.angolo').forEach((t, i) => {
+      let da = null;
+      t.onpointerdown = e => { e.preventDefault(); t.setPointerCapture(e.pointerId); da = { x: e.clientX, y: e.clientY, a: angoli[i] }; ingrandisci(angoli[i]); };
+      t.onpointermove = e => {
+        if (!da) return;
+        const nuovo = [Math.max(0, Math.min(1, da.a[0] + (e.clientX - da.x) / w)), Math.max(0, Math.min(1, da.a[1] + (e.clientY - da.y) / h))];
+        if (regolare(angoli.map((p, j) => j === i ? nuovo : p))) { angoli[i] = nuovo; disegna(); }
+        ingrandisci(angoli[i]);
+      };
+      t.onpointerup = t.onpointercancel = () => { da = null; lente.hidden = true; };
+    });
+    const chiudi = f => { window.removeEventListener('hashchange', annulla); window.removeEventListener('resize', misura); box.remove(); fine(f); };
+    const annulla = () => chiudi(null);
+    window.addEventListener('hashchange', annulla); window.addEventListener('resize', misura);
+    box.querySelector('.ruota-annulla').onclick = annulla;
+    box.querySelector('[data-uso="intera"]').onclick = () => chiudi(file);
+    box.querySelector('[data-uso="ritaglio"]').onclick = async e => {
+      e.target.disabled = true; let f = file;
+      try { f = await raddrizza(img, angoli); } catch { toast('Non riesco a ritagliare: uso la foto intera'); }
+      if (box.isConnected) chiudi(f);
+    };
+    misura();
+  });
+}
+// Primo passo di un documento nuovo: di che tipo è.
+function schermataTipoDocumento(a) {
+  intestazione('Nuovo Documento', '#/area/' + a.id);
+  $('#contenuto').innerHTML = `<h2 class="domanda-tipo">Che documento è?</h2>
+    <div class="scelta-tipo">${a.tipi.map(t => `<button type="button" data-tipo="${esc(t)}"><span class="ico-doc">${iconaDocumento({ areaId: a.id, tipo: t })}</span><span>${esc(t)}</span></button>`).join('')}</div>`;
+  document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { window.scrollTo(0, 0); schermataModulo(a.id, null, undefined, b.dataset.tipo); });
+  spiegaFoto();
 }
 // La prima volta che si apre un documento nuovo: spiega che la foto compila i campi.
 const CHIAVE_SPIEGAZIONE = 'scadenze-spiegata-foto';
@@ -1558,7 +1751,7 @@ function schermataModuloAuto(autoId, scheda = 'auto') {
   };
 }
 
-function schermataModulo(areaId, scadenzaId, autoId) {
+function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   const esistente = scadenzaId ? trovaScadenza(scadenzaId) : null;
   if (scadenzaId && !esistente) return vai('#/');
   const s = esistente || { areaId, autoId, tipo: '', nome: '', rif: '', data: '', ripeti: 0, importo: '', note: '',
@@ -1566,11 +1759,12 @@ function schermataModulo(areaId, scadenzaId, autoId) {
   const a = trovaArea(s.areaId); if (!a) return vai('#/');
   const auto = a.colori ? trovaAuto(s.autoId) : null;
   if (a.colori && !auto) return vai('#/');
+  if (!esistente && a.foto && !tipoScelto && a.tipi && a.tipi.length > 1) return schermataTipoDocumento(a);
   const indietro = auto ? '#/auto/' + auto.id : '#/area/' + a.id;
   const titoloNuovo = auto ? 'Nuova scadenza' : a.aRiquadri ? 'Nuovo Documento' : a.aggiungi === 'Aggiungi Pagamento' ? 'Nuovo pagamento' : 'Nuova scadenza';
   intestazione(esistente ? 'Modifica' : titoloNuovo, indietro);
   // I tipi della scheda si possono cambiare: una scadenza già salvata tiene comunque il suo.
-  const tipoAttuale = esistente ? s.tipo || 'Altro' : '';
+  const tipoAttuale = esistente ? s.tipo || 'Altro' : tipoScelto || '';
   let tipi = a.tipi && a.tipi.length > 1 ? a.tipi : null;
   if (esistente && s.tipo && !(tipi || []).includes(s.tipo)) tipi = [s.tipo, ...(tipi || ['Altro'])];
   // Elenco di auto / persone / ecc. già usate in quest'area, per sceglierle con un tocco.
@@ -1678,10 +1872,12 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       const f = inp.files[0]; inp.value = ''; if (!f) return;
       caricaFoto(inp.dataset.carica, f);
     });
-    const caricaFoto = async (lato, f) => {
+    const caricaFoto = async (lato, scattata) => {
+      let f; try { f = await ritagliaFoto(scattata); } catch { return toast('Non riesco a leggere questa foto'); }
+      if (!f || !modulo.isConnected) return;
       try { const src = await comprimiFoto(f); fotoNuove[lato] = src; mostraAnteprima(lato, src); }
       catch { return toast('Non riesco a leggere questa foto'); }
-      if (lato === 'fronte') compilaDaFoto(f);
+      if (lato === 'fronte') compilaDaFoto(f, f !== scattata);
     };
     const modulo = $('#modulo'), esito = $('#esito-foto');
     const CAMPI = [['numdoc', 'numDoc', 'numero'], ['emissione', 'emissione', 'data di emissione'], ['data', 'scadenza', 'data di scadenza']];
@@ -1699,13 +1895,13 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     })));
     $('#togli-emissione').onclick = () => imposta('emissione', '');
     let lettura = 0;
-    const compilaDaFoto = async f => {
+    const compilaDaFoto = async (f, riempie) => {
       const mia = ++lettura, prima = Object.fromEntries(CAMPI.map(([id]) => [id, $('#' + id).value]));
       const dici = (t, classe) => { esito.textContent = t; esito.className = 'esito-foto ' + (classe || ''); };
       const tipo = tipi ? $('#tipo').value : '';
       dici('Leggo la foto… ci vuole qualche secondo', 'legge');
       let d;
-      try { d = await leggiDocumento(f, tipo, () => { if (mia === lettura) dici('Ricontrollo i dati…', 'legge'); }); }
+      try { d = await leggiDocumento(f, tipo, () => { if (mia === lettura) dici('Ricontrollo i dati…', 'legge'); }, riempie); }
       catch { if (mia === lettura) dici('La foto è caricata, ma non riesco a leggerla. Scrivi i dati a mano.', 'attento'); return; }
       finally { if (mia === lettura) spegniLettore(); }
       if (mia !== lettura || !modulo.isConnected) return;

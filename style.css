@@ -238,6 +238,29 @@ form input.da-controllare, form .campo-data.da-controllare { border-color: var(-
 .scelta-foto .btn { display: block; text-align: center; color: #14180a; }
 .scelta-foto .btn.secondario { color: var(--accento); }
 
+/* Ritaglio della foto */
+.ritaglio { position: fixed; inset: 0; z-index: 55; background: #000; display: flex; flex-direction: column;
+  padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.ritaglio > .nota { margin: 12px 16px 0; text-align: center; font-size: 16px; }
+.ritaglio-spazio { flex: 1; min-height: 0; margin: 20px 24px; display: flex; align-items: center; justify-content: center; }
+.ritaglio-foto { position: relative; flex: none; }
+.ritaglio-foto > canvas:first-child { width: 100%; height: 100%; display: block; }
+.ritaglio-foto svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.ritaglio-foto .fuori { fill: rgba(0,0,0,.6); }
+.ritaglio-foto .bordo { fill: none; stroke: var(--accento); stroke-width: 2.5; stroke-linejoin: round; }
+.angolo { position: absolute; width: 52px; height: 52px; margin: -26px 0 0 -26px; padding: 0; border: 0; background: none; touch-action: none; cursor: grab; }
+.angolo::after { content: ''; position: absolute; inset: 14px; border-radius: 50%; background: var(--accento); border: 3px solid #000; }
+.lente { position: absolute; width: 110px; height: 110px; border-radius: 50%; border: 3px solid var(--accento); pointer-events: none; }
+.lente[hidden] { display: none; }
+.ritaglio-tasti { padding: 0 16px 14px; }
+.ritaglio-tasti .btn { margin-top: 8px; }
+/* Tipo di documento */
+.domanda-tipo { font-size: 24px; margin: 18px 2px 14px; }
+.scelta-tipo { display: grid; gap: 10px; }
+.scelta-tipo button { display: flex; min-height: 74px; align-items: center; gap: 16px; width: 100%; padding: 14px 16px; text-align: left; border: 1px solid var(--bordo); border-radius: 18px;
+  background: var(--carta); color: var(--testo); font: inherit; font-size: 19px; font-weight: 600; cursor: pointer; }
+.scelta-tipo .ico-doc { flex: none; width: 46px; text-align: center; font-size: 30px; line-height: 1; }
+
 /* Data e avvisi con il menu a ruota */
 .campo-data {
   display: block; width: 100%; text-align: left; padding: 12px 14px; border: 1px solid var(--bordo); border-radius: 14px;
