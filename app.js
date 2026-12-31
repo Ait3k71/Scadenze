@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.44';
+const VERSIONE = '1.45';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.45', cose: [
+    'Versione di prova per controllare l\'avviso di aggiornamento su Android: il resto non cambia',
+  ] },
   { versione: '1.44', cose: [
     'Su Android le schede si spostano e si eliminano di nuovo tenendole premute',
   ] },
