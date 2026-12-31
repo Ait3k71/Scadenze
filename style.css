@@ -386,12 +386,11 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 .voce .matita { margin: -4px 0 7px; width: 34px; height: 34px; background: rgba(255,255,255,.1); color: var(--accento); }
 .matita-titolo { background: none; color: var(--accento); vertical-align: middle; margin: -8px -8px -8px 0; }
 /* Cestino in basso, visibile solo mentre si trascina una scheda */
-.cestino { --giu: 1; --su: max(46px, 18px + env(safe-area-inset-bottom)); position: fixed; left: 50%; bottom: var(--su); z-index: 40; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; pointer-events: none;
+.cestino { position: fixed; left: 50%; bottom: max(76px, 46px + env(safe-area-inset-bottom)); z-index: 40; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; pointer-events: none;
   display: flex; align-items: center; justify-content: center; background: #1c1f1e; border: 2px solid #fff; color: #fff;
-  box-shadow: 0 8px 26px rgba(0,0,0,.7); transform: translateY(calc((var(--su) - 14px) * var(--giu))); transition: transform .12s linear, background .15s ease; animation: cestino-su .2s ease; }
-.cestino.sopra { background: #fff; color: #15181d; transform: scale(1.18); }
+  box-shadow: 0 8px 26px rgba(0,0,0,.7); will-change: transform; transform: translateY(140px); transition: background .15s ease, color .15s ease; } /* il movimento è in app.js */
+.cestino.sopra { background: #fff; color: #15181d; }
 .area.da-eliminare { opacity: .55; }
-@keyframes cestino-su { from { transform: translateY(120px); } }
 /* Anche le righe delle scadenze si tengono premute e si trascinano sul cestino */
 .voce { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .voce.sollevata { z-index: 5; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 3px var(--accento); }

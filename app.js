@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.41';
+const VERSIONE = '1.42';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.42', cose: [
+    'Il cestino si muove in modo più fluido, insieme al dito, e sale un po\' più in alto',
+  ] },
   { versione: '1.41', cose: [
     'Il cestino parte in basso e sale quando ti avvicini, con un colore nuovo',
   ] },
@@ -822,14 +825,30 @@ function trascinaScheda(el, dito, puntatore, modo) {
   // Vale solo dopo un vero trascinamento: una scheda in fondo allo schermo può essere già lì sopra.
   const partenza = { ...dito };
   let sulCestino = false, mossa = false;
+  // Il posto d'arrivo si misura una volta sola: rifarlo a ogni movimento rallenterebbe il trascinamento.
+  const casa = () => ({ x: cestino.offsetLeft + cestino.offsetWidth / 2, y: cestino.offsetTop + cestino.offsetHeight / 2, r: cestino.offsetWidth / 2, giu: innerHeight - cestino.offsetTop - cestino.offsetHeight - 14 });
+  let c = casa();
+  const misura = () => { c = casa(); };
+  const distanza = () => Math.hypot(dito.x - c.x, dito.y - c.y);
+  const strada = Math.min(420, Math.max(220, distanza()));
+  // Parte poco sopra il fondo e sale insieme al dito, per tutta la strada: `vicino` va da 0 (partenza) a 1 (arrivato).
+  const arrivo = () => {
+    const vicino = Math.min(1, Math.max(0, 1 - (distanza() - 30) / (strada - 30)));
+    return { x: Math.max(-12, Math.min(12, (dito.x - c.x) * .12)) * vicino, y: c.giu * (1 - vicino), s: sulCestino ? 1.25 : 1 + .1 * vicino };
+  };
+  const qui = { x: 0, y: c.giu + 70, s: .8 };
+  let tempo = 0;
+  const muoviCestino = t => {
+    // Insegue il posto giusto a ogni fotogramma, alla stessa velocità su tutti gli schermi.
+    const k = 1 - Math.exp(-(tempo ? Math.min(50, t - tempo) : 16) / 55), a = arrivo();
+    tempo = t;
+    for (const q in qui) qui[q] += (a[q] - qui[q]) * k;
+    cestino.style.transform = `translate3d(${qui.x.toFixed(2)}px, ${qui.y.toFixed(2)}px, 0) scale(${qui.s.toFixed(3)})`;
+  };
   const guardaCestino = () => {
-    // Si misura il posto d'arrivo, non quello in cui si trova mentre sale. È piccolo: basta arrivarci vicino.
-    const m = 26, c = { left: cestino.offsetLeft, right: cestino.offsetLeft + cestino.offsetWidth, top: cestino.offsetTop };
-    // Parte poco sopra il fondo dello schermo (1) e sale fino al suo posto (0) man mano che il dito si avvicina.
-    const lontano = Math.hypot(dito.x - (c.left + c.right) / 2, dito.y - c.top - cestino.offsetHeight / 2);
-    cestino.style.setProperty('--giu', Math.min(1, Math.max(0, (lontano - 80) / 180)).toFixed(3));
+    const m = c.r + 26; // il cestino è piccolo: basta arrivarci vicino
     mossa = mossa || Math.hypot(dito.x - partenza.x, dito.y - partenza.y) > 30;
-    sulCestino = mossa && dito.x > c.left - m && dito.x < c.right + m && dito.y > c.top - m;
+    sulCestino = mossa && Math.abs(dito.x - c.x) < m && dito.y > c.y - m;
     cestino.classList.toggle('sopra', sulCestino);
     el.classList.toggle('da-eliminare', sulCestino);
   };
@@ -853,23 +872,41 @@ function trascinaScheda(el, dito, puntatore, modo) {
     posa();
   };
   // Vicino al bordo dello schermo la pagina scorre da sola.
-  const scorri = () => {
-    const v = sulCestino ? 0 : dito.y < 110 ? -7 : dito.y > innerHeight - 70 ? 7 : 0, y = window.scrollY;
+  const scorri = t => {
+    muoviCestino(t);
+    const versoCestino = Math.abs(dito.x - c.x) < 90; // lì sotto la pagina resta ferma
+    const v = dito.y < 110 ? -7 : dito.y > innerHeight - 70 && !versoCestino ? 7 : 0, y = window.scrollY;
     if (v) { window.scrollBy(0, v); if (window.scrollY !== y) sposta(); }
     giro = requestAnimationFrame(scorri);
   };
   const muovi = e => { if (e.pointerId === puntatore) { dito = { x: e.clientX, y: e.clientY }; sposta(); } };
-  const fine = e => {
-    if (e && e.pointerId !== puntatore) return;
+  // Su iPhone il telefono può interrompere il "puntatore" con il dito ancora giù, o non dire che si è alzato:
+  // per questo si ascolta anche il tocco vero, che resta legato alla scheda.
+  const tocco = e => {
+    if (e.cancelable) e.preventDefault();
+    const d = e.targetTouches[0]; if (d) { dito = { x: d.clientX, y: d.clientY }; sposta(); }
+  };
+  const interrotto = e => { if (e.pointerId === puntatore && e.pointerType !== 'touch') fine(); };
+  const alzato = e => { if (!e.targetTouches.length) fine(e.type === 'touchend'); };
+  const suDito = e => { if (e.pointerId === puntatore) fine(true); };
+  let finita = false;
+  const fine = lasciata => {
+    if (finita) return;
+    finita = true;
     cancelAnimationFrame(giro);
     document.removeEventListener('pointermove', muovi);
-    ['pointerup', 'pointercancel'].forEach(n => document.removeEventListener(n, fine));
+    document.removeEventListener('pointerup', suDito);
+    document.removeEventListener('pointercancel', interrotto);
+    el.removeEventListener('touchmove', tocco);
+    ['touchend', 'touchcancel'].forEach(n => el.removeEventListener(n, alzato));
     window.removeEventListener('hashchange', fineSecca);
-    schedaSollevata = false;
+    window.removeEventListener('resize', misura);
+    schedaSollevata = null;
+    setTimeout(() => { ignoraClic = false; }, 350);
     cestino.remove();
     el.classList.remove('sollevata', 'da-eliminare');
     el.style.transform = '';
-    if (sulCestino && e && e.type === 'pointerup') {
+    if (sulCestino && lasciata === true) {
       // Eliminata o no, la pagina si ridisegna: passando sulle altre schede l'ordine non deve cambiare.
       setTimeout(() => { modo.elimina(el); modo.ridisegna(); }, 60);
       return;
@@ -877,16 +914,22 @@ function trascinaScheda(el, dito, puntatore, modo) {
     if (cambiato) { modo.ordina(tutte()); salva(); }
   };
   const fineSecca = () => fine();
-  schedaSollevata = true;
+  schedaSollevata = fineSecca;
   guardaCestino();
   el.classList.add('sollevata');
   posa();
   document.addEventListener('pointermove', muovi);
-  ['pointerup', 'pointercancel'].forEach(n => document.addEventListener(n, fine));
+  document.addEventListener('pointerup', suDito);
+  document.addEventListener('pointercancel', interrotto);
+  el.addEventListener('touchmove', tocco, { passive: false });
+  ['touchend', 'touchcancel'].forEach(n => el.addEventListener(n, alzato));
   window.addEventListener('hashchange', fineSecca);
+  window.addEventListener('resize', misura);
   giro = requestAnimationFrame(scorri);
 }
-let schedaSollevata = false;
+let schedaSollevata = null; // mentre si trascina: la funzione che rimette giù la scheda
+// Primo dito sullo schermo con una scheda ancora sollevata: il trascinamento di prima era rimasto a metà, si chiude.
+document.addEventListener('pointerdown', e => { if (schedaSollevata && e.isPrimary) schedaSollevata(); }, true);
 // Ordine dei dati uguale a quello degli elementi sullo schermo; quelli che non si vedono restano in fondo.
 function ordinaCome(lista, ids) {
   const posto = x => { const i = ids.indexOf(x.id); return i < 0 ? ids.length : i; };
@@ -925,17 +968,19 @@ function eliminaScadenza(s) {
 function collegaTrascina(modo) {
   const elementi = [...document.querySelectorAll(modo.quali)];
   if (!elementi.length) return;
-  // Con una scheda sollevata il dito trascina lei, non la pagina.
-  elementi[0].parentElement.addEventListener('touchmove', e => { if (schedaSollevata && e.cancelable) e.preventDefault(); }, { passive: false });
   elementi.forEach(el => {
     let timer = null, inizio = null;
     const annulla = () => { clearTimeout(timer); timer = null; };
     el.addEventListener('contextmenu', e => e.preventDefault());
+    // Con una scheda sollevata il dito trascina lei, non la pagina.
+    el.addEventListener('touchmove', e => { if (schedaSollevata && e.cancelable) e.preventDefault(); }, { passive: false });
     el.addEventListener('pointerdown', e => {
       if (e.button || schedaSollevata) return;
       annulla(); inizio = { x: e.clientX, y: e.clientY };
       timer = setTimeout(() => {
-        timer = null; ignoraClic = true;
+        timer = null;
+        if (!el.isConnected || schedaSollevata) return; // nel frattempo la pagina è cambiata
+        ignoraClic = true;
         if (navigator.vibrate) navigator.vibrate(30);
         trascinaScheda(el, inizio, e.pointerId, modo);
       }, 400);
