@@ -155,12 +155,12 @@ form label.mini, .mini {
 #visore p { color: #ccc; font-size: 14px; }
 
 .area { position: relative; }
-.area .ico .svg-auto { width: 44px; height: 30px; }
+.area .ico .svg-auto { width: 54px; height: 30px; }
 /* Disegni dei documenti: grandi nei riquadri, piccoli negli elenchi */
 .svg-doc { width: 1.3em; height: 1.3em; vertical-align: -.32em; }
 .area .ico .svg-doc { width: 46px; height: 46px; }
 
-.svg-auto.piccola { display: inline-block; width: 24px; height: 15px; vertical-align: -2px; }
+.svg-auto.piccola { display: inline-block; width: 30px; height: 15px; vertical-align: -2px; }
 .colori { display: flex; flex-wrap: wrap; gap: 8px; }
 .colori button {
   width: 58px; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer;
@@ -183,7 +183,7 @@ form label.mini, .mini {
 .riga-stato .mini { flex: none; }
 
 .testata-auto { display: flex; align-items: center; gap: 14px; }
-.testata-auto .svg-auto { width: 70px; height: 44px; flex: none; }
+.testata-auto .svg-auto { width: 88px; height: 44px; flex: none; }
 .testata-auto .nome { font-weight: 700; font-size: 18px; }
 .riquadro-auto .nome, .riquadro-doc .nome { font-size: 16px; }
 form .testata-auto { margin: 4px 0 6px; }
@@ -322,3 +322,28 @@ body:not(.in-home) main > .lista .voce-contenuto { padding: 16px 14px; }
 body:not(.in-home) main > .lista .nome { font-size: 20px; line-height: 1.25; }
 body:not(.in-home) main > .lista .sotto { font-size: 16px; margin-top: 2px; }
 body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px; }
+
+/* Simbolo della marca, vicino al nome */
+.nome.con-marca { display: flex; align-items: center; gap: 8px; }
+.con-marca > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.marca { flex: none; display: inline-flex; width: 30px; height: 30px; border-radius: 8px; background: var(--cerchio); align-items: center; justify-content: center; }
+.marca img { width: 26px; height: 26px; object-fit: contain; }
+/* nelle schede il simbolo occupa lo spazio che c'era già: l'altezza non cambia */
+.riquadro-auto .nome.con-marca { display: flex; gap: 6px; min-height: 26px; margin-top: 7px; margin-bottom: 1px; }
+.riquadro-auto .marca { width: 26px; height: 26px; border-radius: 7px; }
+.riquadro-auto .marca img { width: 22px; height: 22px; }
+.campo-marca {
+  display: flex; align-items: center; gap: 12px; width: 100%; min-height: 50px; padding: 8px 14px; text-align: left; cursor: pointer;
+  font: inherit; color: var(--testo); border: 1px solid var(--bordo); border-radius: 14px; background: var(--carta);
+}
+.campo-marca::after { content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 auto; border: solid var(--testo); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ruota-vuoto { width: 66px; }
+.elenco-marche { max-height: 65vh; overflow-y: auto; overscroll-behavior: contain; padding: 6px 10px 14px; }
+.elenco-marche button {
+  display: flex; align-items: center; gap: 14px; width: 100%; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--bordo);
+  background: none; color: var(--testo); font: inherit; font-size: 18px; text-align: left; cursor: pointer;
+}
+.elenco-marche button.scelto { background: var(--accento-tenue); color: var(--accento); font-weight: 700; border-radius: 10px; }
+.elenco-marche .marca { width: 40px; height: 40px; border-radius: 10px; }
+.elenco-marche .marca img { width: 33px; height: 33px; }
+.marca.senza { color: #1f2a26; font-size: 15px; font-weight: 700; }
