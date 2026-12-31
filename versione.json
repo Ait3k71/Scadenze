@@ -1,6 +1,12 @@
 {
-  "versione": "1.37",
+  "versione": "1.38",
   "novita": [
+    {
+      "versione": "1.38",
+      "cose": [
+        "Il cestino nella schermata iniziale è più piccolo"
+      ]
+    },
     {
       "versione": "1.37",
       "cose": [
