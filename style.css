@@ -155,12 +155,12 @@ form label.mini, .mini {
 #visore p { color: #ccc; font-size: 14px; }
 
 .area { position: relative; }
-.area .ico .svg-auto { width: 44px; height: 30px; }
+.area .ico .svg-auto { width: 54px; height: 30px; }
 /* Disegni dei documenti: grandi nei riquadri, piccoli negli elenchi */
 .svg-doc { width: 1.3em; height: 1.3em; vertical-align: -.32em; }
 .area .ico .svg-doc { width: 46px; height: 46px; }
 
-.svg-auto.piccola { display: inline-block; width: 24px; height: 15px; vertical-align: -2px; }
+.svg-auto.piccola { display: inline-block; width: 30px; height: 15px; vertical-align: -2px; }
 .colori { display: flex; flex-wrap: wrap; gap: 8px; }
 .colori button {
   width: 58px; height: 44px; padding: 4px; border-radius: 10px; cursor: pointer;
@@ -183,7 +183,7 @@ form label.mini, .mini {
 .riga-stato .mini { flex: none; }
 
 .testata-auto { display: flex; align-items: center; gap: 14px; }
-.testata-auto .svg-auto { width: 70px; height: 44px; flex: none; }
+.testata-auto .svg-auto { width: 88px; height: 44px; flex: none; }
 .testata-auto .nome { font-weight: 700; font-size: 18px; }
 .riquadro-auto .nome, .riquadro-doc .nome { font-size: 16px; }
 form .testata-auto { margin: 4px 0 6px; }

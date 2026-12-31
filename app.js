@@ -28,7 +28,7 @@ const VERSIONE = '1.31';
 const NOVITA = [
   { versione: '1.31', cose: [
     'Accanto alla marca dell\'auto c\'è il suo simbolo, anche nell\'elenco da cui la scegli',
-    'I colori delle auto sono più vivi',
+    'Le auto hanno disegni nuovi e colori più vivi',
   ] },
   { versione: '1.30', cose: [
     'In Documenti ogni scheda ha la sua icona e il suo colore: carta d\'identità, patente, passaporto o tessera sanitaria',
@@ -53,57 +53,78 @@ const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro ab
   'Pastiglie davanti', 'Pastiglie dietro', 'Dischi davanti', 'Dischi dietro', 'Ganasce', 'Pneumatici inversione', 'Batteria', 'Spazzole tergicristallo'];
 const testoPezzi = s => [...(s.pezzi || []), s.pezziAltro].filter(Boolean).join(', ');
 const COLORI_AUTO = [
-  ['#ffffff', 'Bianco'], ['#111111', 'Nero'], ['#66727c', 'Grigio'], ['#c3ccd4', 'Argento'],
-  ['#f20d18', 'Rosso'], ['#8c0b33', 'Bordeaux'], ['#0b4dff', 'Blu'], ['#0fb4ff', 'Azzurro'],
-  ['#00a838', 'Verde'], ['#ffd500', 'Giallo'], ['#ff7200', 'Arancione'], ['#7d3f12', 'Marrone'],
+  ['#f7f9fb', 'Bianco'], ['#15181d', 'Nero'], ['#59646f', 'Grigio'], ['#c4ccd3', 'Argento'],
+  ['#e80f1e', 'Rosso'], ['#86102f', 'Bordeaux'], ['#0a55f0', 'Blu'], ['#1fb0f2', 'Azzurro'],
+  ['#0a9a48', 'Verde'], ['#ffd000', 'Giallo'], ['#ff6a00', 'Arancione'], ['#7a4320', 'Marrone'],
 ];
-const ROSSO_AUTO = '#f20d18';
+const ROSSO_AUTO = '#e80f1e';
 // Colori più spenti usati fino alla 1.30: le auto già salvate passano a quello nuovo corrispondente.
-const COLORI_VECCHI = { '#f4f4f4': '#ffffff', '#222222': '#111111', '#7f8c8d': '#66727c', '#c0c6cc': '#c3ccd4',
-  '#d64545': '#f20d18', '#7b1e3a': '#8c0b33', '#2a6fdb': '#0b4dff', '#5dade2': '#0fb4ff',
-  '#2e9e5b': '#00a838', '#f1c40f': '#ffd500', '#e67e22': '#ff7200', '#8e5b3a': '#7d3f12' };
+const COLORI_VECCHI = { '#f4f4f4': '#f7f9fb', '#222222': '#15181d', '#7f8c8d': '#59646f', '#c0c6cc': '#c4ccd3',
+  '#d64545': '#e80f1e', '#7b1e3a': '#86102f', '#2a6fdb': '#0a55f0', '#5dade2': '#1fb0f2',
+  '#2e9e5b': '#0a9a48', '#f1c40f': '#ffd000', '#e67e22': '#ff6a00', '#8e5b3a': '#7a4320' };
 // Simbolo della marca: i file sono icons/marca-*.webp. Senza simbolo: DR e Altro.
 const SENZA_SIMBOLO = ['DR', 'Altro'];
 const simboloMarca = marca => !MARCHE_AUTO.includes(marca) || SENZA_SIMBOLO.includes(marca) ? ''
   : `<span class="marca"><img src="icons/marca-${marca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.webp" alt="" draggable="false"></span>`;
 // Disegno di un'auto che si può colorare (al posto dell'emoji sempre rossa).
-// Forme delle auto (vista di lato, muso a destra): carrozzeria, vetri, ruote [x, y, raggio] ed eventuali parti sotto e sopra.
+// Vista di lato, muso a destra, in un riquadro 120 x 60. corpo: carrozzeria; vetri: vetri scuri; montanti e porte: righe verticali (x);
+// ruote: centro (x), con raggio e altezza; faro e coda: luci [x1, y1, x2, y2]; piega: riflesso sulla fiancata; sotto e sopra: parti in più.
 const FORME_AUTO = {
-  citycar: { nome: 'Citycar', corpo: 'M8 27 Q8 22 12 21 L16 13 Q18 9 23 9 H42 Q47 9 50 14 L54 21 Q58 22 58 27 V30 Q58 32 56 32 H10 Q8 32 8 30Z',
-    vetri: 'M18.5 14 Q20 11 23 11 H31 V20 H16Z M33 11 H41 Q45 11 47.5 15 L50 20 H33Z', ruote: [[18, 32, 6], [48, 32, 6]] },
-  berlina: { nome: 'Berlina', corpo: 'M3 28 Q2 22 8 21 Q15 13 25 12 H33 Q39 12 44 16 L50 21 L58 23 Q62 24 62 28 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
-    vetri: 'M15 20.5 Q20 14.5 26 14 H30 V20.5Z M32 14 Q38 14 42 17 L46 20.5 H32Z', ruote: [[15, 32, 6], [49, 32, 6]] },
-  station: { nome: 'Station wagon', corpo: 'M3 30 V14 Q3 11 6 11 H40 Q45 11 49 16 L54 21 H58 Q62 21 62 26 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
-    vetri: 'M6 14 H19 V21 H6Z M21 14 H28 V21 H21Z M30 14 H39 Q43 14 46 18 L48 21 H30Z', ruote: [[15, 32, 6], [49, 32, 6]] },
-  suv: { nome: 'SUV', corpo: 'M3 28 V14 Q3 9 8 9 H40 Q45 9 49 14 L53 19 H58 Q62 19 62 24 V29 Q62 31 60 31 H5 Q3 31 3 29Z',
-    vetri: 'M7 12 H22 V19 H7Z M24 12 H38 Q42 12 45 15 L48 19 H24Z', ruote: [[15, 31, 7], [49, 31, 7]] },
-  monovolume: { nome: 'Monovolume', corpo: 'M3 29 V12 Q3 7 9 7 H34 Q40 7 46 13 L56 21 Q62 22 62 26 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
-    vetri: 'M7 10 H20 V20 H7Z M22 10 H33 Q38 10 42 14 L48 20 H22Z', ruote: [[15, 32, 6], [49, 32, 6]] },
-  furgone: { nome: 'Furgone', corpo: 'M3 30 V8 Q3 5 6 5 H44 Q47 5 49 8 L54 18 H59 Q62 18 62 22 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
-    vetri: 'M36 9 H43 V18 H36Z M45 9 H47 Q48 9 48.5 10 L52 18 H45Z', ruote: [[14, 32, 6], [50, 32, 6]] },
-  microcar: { nome: 'Microcar', corpo: 'M14 28 Q14 23 17 21 L19 12 Q20 8 25 8 H38 Q43 8 46 13 L49 20 Q53 21 53 26 V30 Q53 32 51 32 H16 Q14 32 14 30Z',
-    vetri: 'M22 13 Q22.6 10.5 25 10.5 H31 V20 H20.4Z M33 10.5 H38 Q41.5 10.5 43.5 14 L46.4 20 H33Z', ruote: [[22, 32, 6], [45, 32, 6]] },
-  cabrio: { nome: 'Cabrio', corpo: 'M3 28 Q3 22 8 21 L16 20.5 Q17 18 20 18 H24 L26 21 H40 L58 22.5 Q62 23.5 62 27.5 V30 Q62 32 60 32 H5 Q3 32 3 30Z',
-    vetri: 'M37 12 L39 11.4 L45.5 21.4 H42Z', dettagli: '<path d="M27 21 L25.5 15.5 Q25.5 14 27 14 H28.6 L31 21Z" fill="#5b4636"/><path d="M34 21 q2-3.6 4.6-3.2" fill="none" stroke="#222" stroke-width="1.3" stroke-linecap="round"/>', ruote: [[15, 32, 6], [49, 32, 6]] },
-  sportiva: { nome: 'Sportiva', corpo: 'M2 27 V18 L4 16.5 H11 L12 19 Q19 13.5 27 13.5 H31 Q37 13.5 43 19 L58 24 Q62 25.5 62 29 V30.5 Q62 32 60 32 H5 Q2 32 2 30Z',
-    vetri: 'M20 20.5 Q24 16 29 15.6 H31 Q35.5 15.6 40.5 20.5Z', dettagli: '<path d="M17 25 h7 l-2 3.4 h-5Z" fill="#222" opacity=".55"/>', ruote: [[14, 31.5, 6.5], [49, 31.5, 6.5]] },
-  fuoristrada: { nome: 'Fuoristrada', corpo: 'M5 28 V9 Q5 7 7 7 H39 Q41 7 41.8 9 L45 17 H58 Q61 17 61 20 V27 Q61 29 59 29 H7 Q5 29 5 28Z',
-    vetri: 'M8.5 10 H20 V17.5 H8.5Z M22.5 10 H31 V17.5 H22.5Z M33.5 10 H39 L41.8 17.5 H33.5Z', dettagli: '<rect x="1.2" y="12" width="3.6" height="12" rx="1.6" fill="#222" stroke="#a5a5aa" stroke-width=".8"/>', ruote: [[16, 30.5, 7.5], [50, 30.5, 7.5]] },
-  pickup: { nome: 'Pick-up', corpo: 'M2 29 V18 H25 V10 Q25 8 27 8 H39 Q42 8 44 11 L48 18 H58 Q62 18 62 22 V29 Q62 31 60 31 H4 Q2 31 2 29Z',
-    vetri: 'M27.8 10.5 H33 V18 H27.8Z M35 10.5 H39 Q41 10.5 42.2 12.4 L45.4 18 H35Z', ruote: [[14, 31, 7], [50, 31, 7]] },
-  camper: { nome: 'Camper', corpo: 'M2 30 V6 Q2 3 5 3 H50 Q54 3 54 7 Q54 10 51 11 L56 19 H59 Q62 19 62 23 V30 Q62 32 60 32 H4 Q2 32 2 30Z',
-    vetri: 'M7 9 H18 V16 H7Z M44 12 H48.5 L52.6 19 H44Z', dettagli: '<rect x="25" y="9" width="9" height="20" rx="1.4" fill="none" stroke="rgba(40,50,45,.55)" stroke-width="1.2"/><circle cx="32" cy="20" r=".9" fill="#333"/><path d="M4 24.5 H23 M36 24.5 H60" stroke="rgba(40,50,45,.45)" stroke-width="1.6"/>', ruote: [[14, 32, 6], [50, 32, 6]] },
-  moto: { nome: 'Moto', corpo: 'M9 16 Q15 14 22 17 H27 Q31 11 38 12 L43 15 L39 21 Q34 24 27 22 L17 20Z', vetri: 'M42.5 8 L46.5 13.5 L43.5 14.5 L40.5 10Z',
-    sotto: '<path d="M50 29 L42.5 11.5 H37.5 M14 29 L28 25 L32 21" fill="none" stroke="#8b9198" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M24 21.5 H38 L35.5 30 H27Z" fill="#4a5058"/><path d="M9 32.5 H26" stroke="#b9bec4" stroke-width="2.4" stroke-linecap="round"/>', ruote: [[14, 29, 8.5], [50, 29, 8.5]] },
-  scooter: { nome: 'Scooter', corpo: 'M9 26 Q8 17 16 16.5 H29 Q31 17 31 20 L32 26 H39 Q43 24 42 17 L41 10.5 Q44 8.5 46 11 Q49 19 51 25 L47 27 Q45 31 40 31 H26 Q25 26 19 25Z', vetri: 'M42 3 Q46 5 46.5 10.5 L43 11Z',
-    sotto: '<path d="M50 32 L45 12 L38 9.5" fill="none" stroke="#8b9198" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>', dettagli: '<path d="M13 16.8 Q13 13.4 17 13.4 H29 Q32 13.8 31 16.8Z" fill="#33383d"/>', ruote: [[19, 32, 6], [50, 32, 6]] },
+  citycar: { nome: 'Citycar', corpo: 'M14 40C13 30 15 20 24 14C32 10 50 9 62 11C74 13 82 19 90 26C100 27 106 31 107 38C107 43 106 46 102 46H18C15 45 14 43 14 40Z',
+    vetri: 'M24 26C26 18 32 14.6 42 14C58 13 69 16.5 81 26.5Z', montanti: [52], porte: [52], ruote: [33, 88], raggio: 10, faro: [98, 31, 105, 34], coda: [17, 28, 19, 22], piega: 'M20 31C45 28 75 29 96 32' },
+  berlina: { nome: 'Berlina', corpo: 'M5 40C4 33 7 29 14 27C26 22 36 13 54 12C70 11 80 16 90 24C102 25 112 28 115 35C117 40 116 45 112 46H8C6 45 5 43 5 40Z',
+    vetri: 'M29 25C38 18 46 15.6 55 15.5C68 15 77 19 86 25.5Z', montanti: [58], porte: [58], ruote: [27, 94], raggio: 10, faro: [105, 29.5, 113, 33], coda: [8, 30.5, 14, 28.5], piega: 'M16 31C45 28 80 28 103 31' },
+  station: { nome: 'Station wagon', corpo: 'M5 40C4 32 5 25 9 18C12 13 17 12 24 11.5H58C71 11.5 80 16 90 24C102 25 112 28 115 35C117 40 116 45 112 46H8C6 45 5 43 5 40Z',
+    vetri: 'M14 24.5C16 17 19 15.4 26 15.4H58C69 15.4 77 19 86 25.5Z', montanti: [35, 61], porte: [35, 61], ruote: [27, 94], raggio: 10, faro: [105, 29.5, 113, 33], coda: [7, 28, 13, 27], piega: 'M16 31C45 28 80 28 103 31' },
+  suv: { nome: 'SUV', corpo: 'M6 40V24C7 15 12 10 22 9H60C72 9 78 14 88 22C102 23 112 25 114 32C115 40 115 46 111 46H10C7 46 6 43 6 40Z',
+    vetri: 'M13 23.5C14 15.5 18 13 25 13H59C69 13 76 17 83 23.5Z', montanti: [33, 58], porte: [33, 58], ruote: [28, 93], raggio: 11.2, faro: [103, 26, 112, 29], coda: [8, 26, 14, 26], piega: 'M14 30C45 28 80 28 101 30' },
+  monovolume: { nome: 'Monovolume', corpo: 'M8 40V22C9 12 14 8 26 7.5H52C68 7.5 80 14 96 26C106 28 111 32 112 38C112 43 111 46 107 46H12C9 46 8 43 8 40Z',
+    vetri: 'M15 24C16 14 19 11.5 27 11.5H52C65 11.5 75 16 88 26Z', montanti: [35, 60], porte: [35, 60], ruote: [29, 92], raggio: 10, faro: [102, 31, 109, 35], coda: [10, 30, 10.5, 24], piega: 'M16 31C45 29 80 30 99 33' },
+  furgone: { nome: 'Furgone', corpo: 'M6 40V10C6 7 8 5.5 11 5.5H76C84 5.5 88 8 92 15L98 25C108 26 113 29 114 35C115 41 114 46 110 46H10C7 46 6 43 6 40Z',
+    vetri: 'M75 10H78C83 10 85 12 88 17L92 25H75Z', montanti: [], porte: [44, 71], ruote: [27, 94], raggio: 10, faro: [104, 29, 111, 32], coda: [8, 26, 8, 33], piega: 'M12 30H100' },
+  microcar: { nome: 'Microcar', corpo: 'M26 40C25 28 27 16 35 11C43 7.5 58 7.5 68 11C76 14 82 20 87 27C94 28 98 32 98 38C98 43 97 46 93 46H30C27 45 26 43 26 40Z',
+    vetri: 'M36 26C37 17 42 12.5 51 12C63 11.5 71 15 79 26.5Z', montanti: [57], porte: [57], ruote: [41, 83], raggio: 9.5, faro: [90, 31, 96, 34], coda: [29, 28, 30.5, 22], piega: 'M34 31C50 29 70 29 87 32' },
+  cabrio: { nome: 'Cabrio', corpo: 'M4 39C4 32 8 28 17 27L30 26.5H84C103 27 115 32 117 40C117 44 115 46 111 46H9C5 46 4 43 4 39Z',
+    vetri: 'M69 14.5L72 13.5L88 28H80Z', montanti: [], porte: [44, 72], ruote: [26, 94], raggio: 10.4, faro: [104, 31, 113, 35.5], coda: [6.5, 32, 14, 30], piega: 'M16 33C45 30 80 30 101 34',
+    sotto: '<path d="M18 28C21 22 33 21.5 38 28Z" fill="#262c33"/><path d="M46 28L43.5 18.5Q43.3 16 46 16H48.5Q50.5 16 51 18.5L54 28Z" fill="#39424b"/><path d="M66 27.5L69.5 21" stroke="#39424b" stroke-width="2" stroke-linecap="round"/>' },
+  sportiva: { nome: 'Sportiva', corpo: 'M4 38C4 30 8 27 18 26C32 18 44 14 58 14C72 14 82 20 92 27C106 29 115 33 117 40C117 44 115 46 111 46H9C5 46 4 42 4 38Z',
+    vetri: 'M36 26.5C44 19.5 50 17.6 58 17.5C69 17.5 77 21 86 27.5Z', montanti: [], porte: [60], ruote: [26, 94], raggio: 10.6, faro: [104, 31.5, 113, 36], coda: [6.5, 30, 15, 28], piega: 'M16 32C45 29 80 30 100 34',
+    sotto: '<path d="M5 20L19 19.5" stroke="#15181d" stroke-width="2.6" stroke-linecap="round"/><path d="M14 20V27" stroke="#15181d" stroke-width="2"/>', sopra: '<path d="M40 33L48 32L45 38H42Z" fill="#15181d" opacity=".8"/>' },
+  fuoristrada: { nome: 'Fuoristrada', corpo: 'M10 40V12C10 9.5 11.5 8 14 8H70C73 8 75 9 76 12L81 23H103C107 23 109 25 109 28V42C109 45 108 46 105 46H14C11 46 10 44 10 40Z',
+    vetri: 'M15 13H70L75 23.5H15Z', montanti: [33, 54], porte: [33, 54, 76], ruote: [30, 90], raggio: 12, faro: [105, 28, 107, 28], coda: [12, 27, 12, 32], piega: 'M16 28H98',
+    sotto: '<rect x="4" y="15" width="7" height="20" rx="3" fill="#16191d"/><rect x="5.6" y="21" width="3" height="8" rx="1.5" fill="#8d979f"/>' },
+  pickup: { nome: 'Pick-up', corpo: 'M4 38V25H46V13C46 10.5 48 9 51 9H68C75 9 79 12 84 19L88 24C103 24 113 27 115 33C116 40 115 46 111 46H9C5 46 4 43 4 38Z',
+    vetri: 'M51 13.5H67C73 13.5 76 15.5 80 20L83 25H51Z', montanti: [66], porte: [46, 66], ruote: [26, 93], raggio: 11.3, faro: [105, 28.5, 112, 31], coda: [6, 28, 6, 33], piega: 'M12 30.5H100' },
+  camper: { nome: 'Camper', corpo: 'M5 40V7C5 4.5 6.5 3 9 3H88C94 3 97 6 96 10C95 13 92 14 88 14.5L94 26C106 27 113 30 114 36C114 43 113 46 109 46H9C6 46 5 44 5 40Z',
+    vetri: 'M76 17H85L91 26H76Z M15 11H35Q36 11 36 12V20Q36 21 35 21H15Q14 21 14 20V12Q14 11 15 11Z', montanti: [], porte: [73], ruote: [27, 93], raggio: 10, faro: [104, 30, 111, 33], coda: [7, 27, 7, 33], piega: 'M10 28H40M62 28H97',
+    sopra: '<rect x="44" y="10" width="14" height="32" rx="2" fill="#fff" fill-opacity=".2" stroke="#15181d" stroke-opacity=".6" stroke-width="1"/><rect x="47" y="13" width="8" height="9" rx="1.2" fill="#1c252e"/><circle cx="55" cy="28" r="1" fill="#15181d"/>' },
+  moto: { nome: 'Moto', corpo: 'M12 17C22 16.5 30 20 40 23H49C53 14 62 10.5 73 12L82 14L91 20L87 26L79 24L74 28C66 32 54 32 46 29L26 24Z', vetri: 'M80 13L86 6.5L90.5 19Z',
+    montanti: [], porte: [], ruote: [26, 95], raggio: 14, altezza: 43, moto: true, faro: [88, 21, 90, 20], coda: [13, 17.5, 16, 18], piega: 'M53 17C60 14 68 14 76 16',
+    sotto: '<path d="M95 43L82 17" stroke="#aeb7be" stroke-width="3.6" stroke-linecap="round"/><path d="M26 43L50 35" stroke="#59646f" stroke-width="4" stroke-linecap="round"/><path d="M44 27H74L69 45H49Z" fill="#262c33"/><path d="M50 33H70M50 37H69M50 41H68" stroke="#59646f" stroke-width="1.6"/><path d="M58 46H42L25 38" fill="none" stroke="#c4ccd3" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>',
+    sopra: '<path d="M22 19.5C32 17.5 42 18.5 50 21L48 25C38 25 30 23 22 19.5Z" fill="#15181d"/><path d="M82 13L73 8.5" stroke="#15181d" stroke-width="2.6" stroke-linecap="round"/>' },
+  scooter: { nome: 'Scooter', corpo: 'M15 38C14 28 21 23 34 23H54C58 23 60 26 61 30L63 38H75C80 36 82 32 80 25L77 12C81 8.5 87 10 88 15C91 25 96 32 101 37L92 38C87 45 82 47 76 47H46C46 38 40 34 32 34C26 34 20 35 15 38Z', vetri: 'M79 11C79 5 82 1.5 85.5 1C88.5 5 89 10 88 14Z',
+    montanti: [], porte: [], ruote: [32, 93], raggio: 10, moto: true, faro: [87.5, 16, 88.5, 19], coda: [17, 30, 18.5, 27.5], piega: 'M26 28C36 26.5 48 26.5 55 28',
+    sotto: '<path d="M93 46L85 28" stroke="#aeb7be" stroke-width="3.6" stroke-linecap="round"/>', sopra: '<path d="M20 23.5C19 19 23 17.5 30 17.5H53C60 17.5 61 20.5 59 23.5Z" fill="#15181d"/><path d="M80 12L72 9" stroke="#15181d" stroke-width="2.6" stroke-linecap="round"/>' },
 };
+const scurisci = (c, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(c.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
+let numeroSvg = 0; // ogni disegno ha sfumature con nomi suoi, altrimenti si confondono tra loro
 function svgAuto(colore, classe = '', forma = 'berlina') {
   const f = FORME_AUTO[forma] || FORME_AUTO.berlina;
-  return `<svg class="svg-auto ${classe}" viewBox="0 0 64 40" aria-hidden="true">${f.sotto || ''}
-    <path d="${f.corpo}" fill="${colore}" stroke="rgba(140,150,145,.7)" stroke-width="1.2"/>
-    <path d="${f.vetri}" fill="#cfe6f5"/>${f.dettagli || ''}
-    ${f.ruote.map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="#222" stroke="#a5a5aa" stroke-width="1"/><circle cx="${x}" cy="${y}" r="${r * 0.42}" fill="#bbb"/>`).join('')}</svg>`;
+  const n = ++numeroSvg, y = f.altezza || 46, r = f.raggio;
+  const linea = ([x1, y1, x2, y2], c, w) => `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const ruota = x => `<circle cx="${x}" cy="${y}" r="${r}" fill="#16191d" stroke="#6b757e" stroke-width=".6"/><circle cx="${x}" cy="${y}" r="${r * .72}" fill="#3a424a" stroke="#cfd6dc"/>
+    <path d="${[0, 72, 144, 216, 288].map(a => { const g = a * Math.PI / 180; return `M${x} ${y}l${(Math.sin(g) * r * .62).toFixed(1)} ${(-Math.cos(g) * r * .62).toFixed(1)}`; }).join('')}" stroke="#dfe5ea" stroke-width="2" stroke-linecap="round"/><circle cx="${x}" cy="${y}" r="1.6" fill="#8d979f"/>`;
+  const ruote = f.ruote.map(ruota).join('');
+  return `<svg class="svg-auto ${classe}" viewBox="0 0 120 60" fill="none" aria-hidden="true">
+    <defs><linearGradient id="luce${n}" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".45"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-opacity=".38"/></linearGradient>
+    <linearGradient id="vetro${n}" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#5a6d7d"/><stop offset=".5" stop-color="#1c252e"/><stop offset="1" stop-color="#10161c"/></linearGradient><clipPath id="forma${n}"><path d="${f.corpo}"/></clipPath></defs>
+    <ellipse cx="60" cy="57.4" rx="50" ry="2" fill="#000" opacity=".18"/>${f.moto ? ruote : ''}${f.sotto || ''}
+    <path d="${f.corpo}" fill="${colore}"/><path d="${f.corpo}" fill="url(#luce${n})" stroke="${colore === '#15181d' ? '#6b757e' : scurisci(colore, .55)}" stroke-width=".8"/>
+    ${f.moto ? '' : `<g clip-path="url(#forma${n})"><path d="M0 42.5h120v5H0Z" fill="#15191e" opacity=".85"/>${f.ruote.map(x => `<circle cx="${x}" cy="${y}" r="${r + 1.8}" fill="#0d0f12"/>`).join('')}</g>`}
+    <path d="${f.vetri}" fill="url(#vetro${n})"/><g clip-path="url(#forma${n})">${f.montanti.map(x => `<path d="M${x} 9V27" stroke="${scurisci(colore, .7)}" stroke-width="2"/>`).join('')}</g>
+    <path d="${f.porte.map(x => `M${x} 27V42M${x - 9} 33h5`).join('')}" stroke="${colore === '#15181d' ? '#6b757e' : scurisci(colore, .5)}" stroke-width=".9" stroke-linecap="round"/>
+    <path d="${f.piega}" stroke="#fff" stroke-opacity=".55" stroke-linecap="round"/>${f.sopra || ''}${f.moto ? '' : ruote}
+    ${linea(f.faro, '#5c6a75', 3.4)}${linea(f.faro, '#f4fbff', 2.4)}${linea(f.coda, '#ff2b2b', 2.2)}</svg>`;
 }
 const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
@@ -911,7 +932,7 @@ function schermataTagliando(autoId, tagliandoId) {
 function schermataModuloAuto(autoId) {
   const esistente = autoId ? trovaAuto(autoId) : null;
   if (autoId && !esistente) return vai('#/area/auto');
-  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#ffffff', forma: 'berlina' };
+  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#f7f9fb', forma: 'berlina' };
   let forma = au.forma || 'berlina';
   intestazione(esistente ? 'Modifica auto' : 'Nuova auto', esistente ? '#/auto/' + autoId : '#/area/auto');
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
