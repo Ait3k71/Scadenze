@@ -825,7 +825,7 @@ function trascinaScheda(el, dito, puntatore, modo) {
   const guardaCestino = () => {
     // Si misura il posto d'arrivo, non quello in cui si trova mentre sale. È piccolo: basta arrivarci vicino.
     const m = 26, c = { left: cestino.offsetLeft, right: cestino.offsetLeft + cestino.offsetWidth, top: cestino.offsetTop };
-    // Sta mezzo nascosto sotto il bordo (1) e sale fino al suo posto (0) man mano che il dito si avvicina.
+    // Parte appoggiato al fondo dello schermo (1) e sale fino al suo posto (0) man mano che il dito si avvicina.
     const lontano = Math.hypot(dito.x - (c.left + c.right) / 2, dito.y - c.top - cestino.offsetHeight / 2);
     cestino.style.setProperty('--giu', Math.min(1, Math.max(0, (lontano - 80) / 180)).toFixed(3));
     mossa = mossa || Math.hypot(dito.x - partenza.x, dito.y - partenza.y) > 30;
