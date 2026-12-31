@@ -1,6 +1,12 @@
 {
-  "versione": "1.36",
+  "versione": "1.37",
   "novita": [
+    {
+      "versione": "1.37",
+      "cose": [
+        "Tieni premuta una scheda nella schermata iniziale e trascinala sul cestino in basso per eliminarla"
+      ]
+    },
     {
       "versione": "1.36",
       "cose": [
