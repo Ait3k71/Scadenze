@@ -1,6 +1,15 @@
 {
-  "versione": "1.29",
+  "versione": "1.30",
   "novita": [
+    {
+      "versione": "1.30",
+      "cose": [
+        "In Documenti ogni scheda ha la sua icona e il suo colore: carta d'identità, patente, passaporto o tessera sanitaria",
+        "Quando apri una scheda, le scadenze sono scritte più grandi",
+        "Ci sono nuovi tipi di auto tra cui scegliere, più moto e scooter",
+        "In Impostazioni trovi Contatti, per mandare un suggerimento"
+      ]
+    },
     {
       "versione": "1.29",
       "cose": [
