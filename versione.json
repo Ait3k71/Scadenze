@@ -1,6 +1,13 @@
 {
-  "versione": "1.39",
+  "versione": "1.40",
   "novita": [
+    {
+      "versione": "1.40",
+      "cose": [
+        "Anche dentro le schede puoi tenere premuto un veicolo, un documento o una scadenza e trascinarlo sul cestino",
+        "I veicoli si possono mettere nell'ordine che vuoi"
+      ]
+    },
     {
       "versione": "1.39",
       "cose": [
