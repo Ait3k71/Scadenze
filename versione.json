@@ -1,6 +1,13 @@
 {
-  "versione": "1.49",
+  "versione": "1.50",
   "novita": [
+    {
+      "versione": "1.50",
+      "cose": [
+        "Quando aggiungi un documento scegli prima di che tipo è",
+        "La foto del documento si ritaglia: l'app cerca i contorni da sola e, se serve, sposti tu gli angoli"
+      ]
+    },
     {
       "versione": "1.49",
       "cose": [
