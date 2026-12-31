@@ -1,6 +1,12 @@
 {
-  "versione": "1.41",
+  "versione": "1.42",
   "novita": [
+    {
+      "versione": "1.42",
+      "cose": [
+        "Il cestino si muove in modo più fluido, insieme al dito, e sale un po' più in alto"
+      ]
+    },
     {
       "versione": "1.41",
       "cose": [
