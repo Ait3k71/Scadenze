@@ -23,9 +23,13 @@ const MARCHE_AUTO = ['Abarth', 'Alfa Romeo', 'Aston Martin', 'Audi', 'Bentley', 
   'Mitsubishi', 'Nissan', 'Opel', 'Peugeot', 'Polestar', 'Porsche', 'Renault', 'Seat', 'Skoda', 'Smart', 'SsangYong',
   'Subaru', 'Suzuki', 'Tesla', 'Toyota', 'Volkswagen', 'Volvo', 'Altro'];
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.30';
+const VERSIONE = '1.31';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.31', cose: [
+    'Accanto alla marca dell\'auto c\'è il suo simbolo',
+    'I colori delle auto sono più vivi',
+  ] },
   { versione: '1.30', cose: [
     'In Documenti ogni scheda ha la sua icona e il suo colore: carta d\'identità, patente, passaporto o tessera sanitaria',
     'Quando apri una scheda, le scadenze sono scritte più grandi',
@@ -49,10 +53,19 @@ const PEZZI_TAGLIANDO = ['Olio motore', 'Filtro olio', 'Filtro aria', 'Filtro ab
   'Pastiglie davanti', 'Pastiglie dietro', 'Dischi davanti', 'Dischi dietro', 'Ganasce', 'Pneumatici inversione', 'Batteria', 'Spazzole tergicristallo'];
 const testoPezzi = s => [...(s.pezzi || []), s.pezziAltro].filter(Boolean).join(', ');
 const COLORI_AUTO = [
-  ['#f4f4f4', 'Bianco'], ['#222222', 'Nero'], ['#7f8c8d', 'Grigio'], ['#c0c6cc', 'Argento'],
-  ['#d64545', 'Rosso'], ['#7b1e3a', 'Bordeaux'], ['#2a6fdb', 'Blu'], ['#5dade2', 'Azzurro'],
-  ['#2e9e5b', 'Verde'], ['#f1c40f', 'Giallo'], ['#e67e22', 'Arancione'], ['#8e5b3a', 'Marrone'],
+  ['#ffffff', 'Bianco'], ['#111111', 'Nero'], ['#66727c', 'Grigio'], ['#c3ccd4', 'Argento'],
+  ['#f20d18', 'Rosso'], ['#8c0b33', 'Bordeaux'], ['#0b4dff', 'Blu'], ['#0fb4ff', 'Azzurro'],
+  ['#00a838', 'Verde'], ['#ffd500', 'Giallo'], ['#ff7200', 'Arancione'], ['#7d3f12', 'Marrone'],
 ];
+const ROSSO_AUTO = '#f20d18';
+// Colori più spenti usati fino alla 1.30: le auto già salvate passano a quello nuovo corrispondente.
+const COLORI_VECCHI = { '#f4f4f4': '#ffffff', '#222222': '#111111', '#7f8c8d': '#66727c', '#c0c6cc': '#c3ccd4',
+  '#d64545': '#f20d18', '#7b1e3a': '#8c0b33', '#2a6fdb': '#0b4dff', '#5dade2': '#0fb4ff',
+  '#2e9e5b': '#00a838', '#f1c40f': '#ffd500', '#e67e22': '#ff7200', '#8e5b3a': '#7d3f12' };
+// Simbolo della marca: i file sono icons/marca-*.webp. Senza simbolo: DR e Altro.
+const SENZA_SIMBOLO = ['DR', 'Altro'];
+const simboloMarca = marca => !MARCHE_AUTO.includes(marca) || SENZA_SIMBOLO.includes(marca) ? ''
+  : `<span class="marca"><img src="icons/marca-${marca.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.webp" alt="" draggable="false"></span>`;
 // Disegno di un'auto che si può colorare (al posto dell'emoji sempre rossa).
 // Forme delle auto (vista di lato, muso a destra): carrozzeria, vetri, ruote [x, y, raggio] ed eventuali parti sotto e sopra.
 const FORME_AUTO = {
@@ -94,11 +107,11 @@ function svgAuto(colore, classe = '', forma = 'berlina') {
 }
 const SVG_COPIA = `<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 const trovaAuto = id => (dati.auto || []).find(x => x.id === id);
-const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || '#d64545'; };
+const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.colore) || ROSSO_AUTO; };
 const formaAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.forma) || 'berlina'; };
 const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Auto' : 'Auto';
 function iconaArea(a, classe = '') {
-  return a.colori ? svgAuto(a.colore || '#d64545', classe) : iconaHtml(a.icona);
+  return a.colori ? svgAuto(a.colore || ROSSO_AUTO, classe) : iconaHtml(a.icona);
 }
 async function copia(testo) {
   try { await navigator.clipboard.writeText(testo); }
@@ -177,11 +190,12 @@ function aggiorna(d) {
     let au = d.auto.find(x => (x.targa || '').toUpperCase() === targa.toUpperCase());
     if (!au) {
       au = { id: Math.random().toString(36).slice(2, 10), titolare: '', marca: '', targa: targa.toUpperCase(),
-        colore: (d.coloriAuto || {})[targa] || '#d64545' };
+        colore: (d.coloriAuto || {})[targa] || ROSSO_AUTO };
       d.auto.push(au);
     }
     s.autoId = au.id;
   });
+  [...d.auto, ...d.aree].forEach(x => { if (COLORI_VECCHI[x.colore]) x.colore = COLORI_VECCHI[x.colore]; });
   return d;
 }
 const primaVolta = !localStorage.getItem(CHIAVE); // nessun dato: app appena installata
@@ -723,8 +737,8 @@ function schermataArea(id) {
     elenco = `<div class="griglia">${(dati.auto || []).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
       return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
-        <span class="ico">${svgAuto(au.colore || '#d64545', '', au.forma)}</span>
-        <span class="nome">${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span>
+        <span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
+        <span class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Auto')}</span></span>
         <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
         <span class="conta">${contaScadenze(sueAu, 'nessuna scadenza')}</span></div>`;
@@ -759,8 +773,8 @@ function schermataAuto(autoId) {
   intestazione(nomeAuto(au), '#/area/auto');
   const sue = attive().filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
-    <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545', '', au.forma)}
-      <div><div class="nome">${esc(nomeAuto(au))}</div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
+    <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
+      <div><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(nomeAuto(au))}</span></div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
     ${sue.length ? `<ul class="lista">${sue.map(voceLista).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per quest'auto.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
@@ -832,7 +846,7 @@ function schermataTagliando(autoId, tagliandoId) {
   intestazione(esistente ? 'Tagliando' : 'Registra tagliando', '#/auto/' + autoId);
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      <div class="scheda testata-auto">${svgAuto(au.colore || '#d64545', '', au.forma)}<div><div class="nome">${esc(nomeAuto(au))}</div>
+      <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}<div><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(nomeAuto(au))}</span></div>
         ${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
       <label for="t-data">Data del tagliando</label>
       ${campoData('t-data', t.data)}
@@ -876,21 +890,21 @@ function schermataTagliando(autoId, tagliandoId) {
 function schermataModuloAuto(autoId) {
   const esistente = autoId ? trovaAuto(autoId) : null;
   if (autoId && !esistente) return vai('#/area/auto');
-  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#f4f4f4', forma: 'berlina' };
+  const au = esistente || { titolare: '', marca: '', targa: '', colore: '#ffffff', forma: 'berlina' };
   let forma = au.forma || 'berlina';
   intestazione(esistente ? 'Modifica auto' : 'Nuova auto', esistente ? '#/auto/' + autoId : '#/area/auto');
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
-  let colore = au.colore || '#d64545';
+  let colore = au.colore || ROSSO_AUTO;
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       <label for="titolare">Titolare</label>
       <input id="titolare" list="lista-titolari" value="${esc(esistente ? au.titolare : mioNome())}" placeholder="${esc(esempioNome())}" required>
       <datalist id="lista-titolari">${titolari.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
       <label for="marca">Marca</label>
-      <select id="marca" required>
+      <div class="scelta-marca"><span id="simbolo"></span><select id="marca" required>
         <option value="">— scegli la marca —</option>
         ${MARCHE_AUTO.map(m => `<option ${m === au.marca ? 'selected' : ''}>${esc(m)}</option>`).join('')}
-      </select>
+      </select></div>
       <label for="targa">Targa Auto</label>
       <input id="targa" value="${esc(au.targa)}" placeholder="es. AB123CD" autocapitalize="characters" autocomplete="off" style="text-transform:uppercase" required>
       <label>Tipo di auto</label>
@@ -902,6 +916,8 @@ function schermataModuloAuto(autoId) {
       <button class="btn" type="submit">💾 Salva auto</button>
     </form>`;
   $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
+  const mostraSimbolo = () => { $('#simbolo').innerHTML = simboloMarca($('#marca').value); };
+  $('#marca').onchange = mostraSimbolo; mostraSimbolo();
   // Le anteprime si aggiornano: forme nel colore scelto, colori nella forma scelta.
   const disegna = () => {
     $('#forme').innerHTML = Object.entries(FORME_AUTO).map(([k, f]) => `<button type="button" data-forma="${k}" class="${k === forma ? 'scelto' : ''}">${svgAuto(colore, '', k)}<span>${f.nome}</span></button>`).join('');
@@ -950,7 +966,7 @@ function schermataModulo(areaId, scadenzaId, autoId) {
 
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || '#d64545', '', auto.forma)}<div><div class="nome">${esc(nomeAuto(auto))}</div>
+      ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || ROSSO_AUTO, '', auto.forma)}<div><div class="nome con-marca">${simboloMarca(auto.marca)}<span>${esc(nomeAuto(auto))}</span></div>
         ${auto.titolare ? `<div class="nota">Titolare: ${esc(auto.titolare)}</div>` : ''}</div></div>` : ''}
       ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
@@ -1100,7 +1116,7 @@ function schermataModuloScheda(id) {
   if (id && !a) return vai('#/');
   intestazione(a ? 'Modifica scheda' : 'Nuova scheda', '#/');
   let icona = a ? a.icona : ICONE[0];
-  let colore = (a && a.colore) || '#d64545';
+  let colore = (a && a.colore) || ROSSO_AUTO;
   const baseDi = a && a.base ? AREE_BASE.find(b => b.id === a.id) : null;
   // In cima l'icona di base e quella attuale, se non sono già nei gruppi qui sotto.
   const altre = [...new Set([...(baseDi ? [baseDi.icona] : []), ...(a ? [a.icona] : [])])].filter(i => !ICONE.includes(i));
