@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.42';
+const VERSIONE = '1.43';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.43', cose: [
+    'Su Android l\'avviso di una nuova versione resta in cima alla schermata iniziale finché non aggiorni',
+    'Su Android trovi anche Cerca aggiornamenti in Impostazioni',
+  ] },
   { versione: '1.42', cose: [
     'Il cestino si muove in modo più fluido, insieme al dito, e sale un po\' più in alto',
   ] },
@@ -783,7 +787,7 @@ function schermataHome() {
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
-  $('#contenuto').innerHTML = `${anelloProssima(future)}
+  $('#contenuto').innerHTML = `<div id="fascia-aggiorna"></div>${anelloProssima(future)}
     <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? `<span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>` : ''}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
@@ -800,6 +804,7 @@ function schermataHome() {
   else if (!dati.scadenze.length) $('#anello').onclick = () => vai('#/faq/home');
   if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
+  fasciaAggiorna();
   collegaSchede();
   collegaVoci();
 }
@@ -1641,7 +1646,7 @@ const FAQ = [
     <p>L'icona sulla schermata Home e Safari possono avere <b>due memorie separate</b>: quello che scrivi in una non si vede nell'altra.</p>
     <p>Apri l'app <b>sempre dalla stessa icona</b>. Se devi ripristinare un backup, fallo dopo averla aperta da lì.</p>`]]),
   ['🔄', "Come si aggiorna l'app?", NATIVO ? `
-    <p>Quando esce una nuova versione compare un avviso con il pulsante <b>Aggiorna</b>. Apri il file scaricato e conferma.</p>
+    <p>Quando esce una nuova versione compare un avviso con il pulsante <b>Aggiorna</b>, che resta in cima alla schermata iniziale finché non aggiorni. Apri il file scaricato e conferma. Puoi controllare tu da <b>Impostazioni</b>, <b>Cerca aggiornamenti</b>.</p>
     <p><b>Non disinstallare l'app</b>: la nuova versione si installa sopra e le tue scadenze restano.</p>` : `
     <p>Da sola, quando la apri con internet. Poi un riquadro ti racconta le novità: chiudilo con la X. Le tue scadenze restano.</p>`],
   ['📶', 'Funziona senza internet?', `
@@ -1742,8 +1747,16 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="importa">⬆️ Ripristina da backup</button>
       <input type="file" id="file-backup" accept=".json,application/json" hidden>
     </div>
+    ${NATIVO ? `<div class="scheda"><h2>🔄 Aggiornamenti</h2>
+      <p class="nota">Hai la versione ${VERSIONE}. Quando ne esce una nuova trovi l'avviso in cima alla schermata iniziale.</p>
+      <button class="btn secondario" id="cerca-aggiornamenti">Cerca aggiornamenti</button>
+    </div>` : ''}
     <p class="nota" style="text-align:center">Le mie Scadenze · versione ${VERSIONE} · by Ale<br>I dati restano solo su questo telefono.</p>`;
   attivaAvvisi(v => { imp.avvisi = v; salva(); toast('Avvisi salvati'); });
+  if ($('#cerca-aggiornamenti')) $('#cerca-aggiornamenti').onclick = async () => {
+    if (!await chiediVersione()) return toast('Non riesco a controllare: serve internet');
+    if (aggiornamentoPronto()) mostraAggiornamento(); else toast('✅ Hai già l\'ultima versione');
+  };
   $('#apri-faq').onclick = () => vai('#/faq');
   $('#apri-contatti').onclick = () => vai('#/contatti');
   $('#apri-scadute').onclick = () => vai('#/scadute');
@@ -1864,22 +1877,48 @@ function novitaDopoAggiornamento() {
   if (!schermoLibero()) return;
   mostraNovita({ titolo: '🎉 App aggiornata', sotto: 'Novità della versione ' + VERSIONE, novita, chiuso: segna });
 }
-// App Android: chiede al sito se c'è un APK più nuovo. Senza internet non succede niente.
-async function cercaNuovoApk() {
-  if (!NATIVO || !schermoLibero() || Date.now() < Number(localStorage.getItem(CHIAVE_RIMANDA))) return;
+// App Android: chiede al sito se c'è un APK più nuovo e se lo ricorda. In home resta una fascia finché non si aggiorna davvero;
+// il riquadro si apre da solo, e se lo si chiude torna dopo un giorno o subito quando esce un'altra versione.
+const CHIAVE_DISPONIBILE = 'scadenze-disponibile';
+function aggiornamentoPronto() {
+  if (!NATIVO) return null;
+  try { const d = JSON.parse(localStorage.getItem(CHIAVE_DISPONIBILE)); return d && piuNuova(d.versione, VERSIONE) ? d : null; } catch { return null; }
+}
+function mostraAggiornamento() {
+  const d = aggiornamentoPronto();
+  if (!d || document.querySelector('.novita')) return;
+  const rimanda = () => localStorage.setItem(CHIAVE_RIMANDA, d.versione + '|' + (Date.now() + 86400000));
+  mostraNovita({ titolo: '🎉 Nuova versione disponibile', sotto: `Versione ${d.versione} (tu hai la ${VERSIONE})`,
+    novita: (d.novita || []).filter(n => piuNuova(n.versione, VERSIONE)),
+    nota: 'Apri il file scaricato e conferma. Non disinstallare l\'app: così le tue scadenze restano.',
+    pulsante: 'Aggiorna',
+    // Le novità si sono già lette qui: dopo l'installazione non si ripetono.
+    premuto: () => { rimanda(); localStorage.setItem(CHIAVE_VISTA, d.versione); location.href = SITO + 'LeMieScadenze.apk'; },
+    chiuso: rimanda });
+}
+function fasciaAggiorna() {
+  const posto = $('#fascia-aggiorna'), d = aggiornamentoPronto();
+  if (!posto) return;
+  posto.innerHTML = d ? `<button type="button" class="fascia-aggiorna"><span><b>Nuova versione ${esc(d.versione)}</b><small>Tu hai la ${VERSIONE}</small></span><span class="fa-tasto">Aggiorna</span></button>` : '';
+  if (d) posto.firstElementChild.onclick = mostraAggiornamento;
+}
+// Torna false se non è riuscita a chiedere al sito (di solito manca internet).
+async function chiediVersione() {
   try {
-    const r = await fetch(SITO + 'versione.json', { cache: 'no-store' }); if (!r.ok) return;
-    const { versione, novita } = await r.json();
-    if (!piuNuova(versione, VERSIONE) || !schermoLibero()) return;
-    const rimanda = () => localStorage.setItem(CHIAVE_RIMANDA, Date.now() + 86400000);
-    mostraNovita({ titolo: '🎉 Nuova versione disponibile', sotto: `Versione ${versione} (tu hai la ${VERSIONE})`,
-      novita: novita.filter(n => piuNuova(n.versione, VERSIONE)),
-      nota: 'Apri il file scaricato e conferma. Non disinstallare l\'app: così le tue scadenze restano.',
-      pulsante: 'Aggiorna',
-      // Le novità si sono già lette qui: dopo l'installazione non si ripetono.
-      premuto: () => { rimanda(); localStorage.setItem(CHIAVE_VISTA, versione); location.href = SITO + 'LeMieScadenze.apk'; },
-      chiuso: rimanda });
-  } catch { /* senza internet: si riprova alla prossima apertura */ }
+    const r = await fetch(SITO + 'versione.json', { cache: 'no-store' }); if (!r.ok) return false;
+    const { versione, novita } = await r.json(); if (!versione) return false;
+    localStorage.setItem(CHIAVE_DISPONIBILE, JSON.stringify({ versione, novita }));
+    fasciaAggiorna();
+    return true;
+  } catch { return false; }
+}
+async function cercaNuovoApk() {
+  if (!NATIVO || document.hidden) return;
+  await chiediVersione();
+  const d = aggiornamentoPronto(); if (!d || !schermoLibero()) return;
+  const [quale, quando] = (localStorage.getItem(CHIAVE_RIMANDA) || '').split('|');
+  if (quale === d.versione && Date.now() < Number(quando)) return;
+  mostraAggiornamento();
 }
 function controllaNovita() { novitaDopoAggiornamento(); cercaNuovoApk(); }
 

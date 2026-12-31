@@ -395,3 +395,8 @@ body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px
 .voce { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .voce.sollevata { z-index: 5; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 3px var(--accento); }
 .voce.da-eliminare { opacity: .55; }
+/* Android: c'è una versione nuova da installare. Resta in cima alla home finché non si aggiorna. */
+.fascia-aggiorna { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; margin: 0 0 14px; padding: 12px 12px 12px 16px; border: 2px solid var(--accento); border-radius: 18px; background: var(--carta); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.fascia-aggiorna b, .fascia-aggiorna small { display: block; }
+.fascia-aggiorna small { font-size: 14px; opacity: .75; }
+.fascia-aggiorna .fa-tasto { flex: none; padding: 9px 16px; border-radius: 999px; background: var(--accento); color: #15181d; font-weight: 700; }
