@@ -272,30 +272,31 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .area:not(.nuova) .conta { color: inherit; }
 .area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
 
-/* Anello in cima alla home */
-.anello { position: relative; overflow: hidden; display: flex; align-items: center; gap: 18px; min-height: 132px; padding: 16px 18px; margin-bottom: 14px;
+/* Orbite in cima alla home */
+.orbite { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 18px; height: 140px; padding: 0 12px 0 16px; margin-bottom: 14px;
   border-radius: 22px; background: linear-gradient(120deg, #07130f, #0b3024); border: 1px solid #1f3a30; color: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
-.an-luce { position: absolute; left: -50px; top: -30px; width: 190px; height: 190px; border-radius: 50%; background: radial-gradient(rgba(191,215,48,.6), rgba(191,215,48,0) 68%); animation: an-luce 6s ease-in-out infinite; }
-.an-luce2 { left: auto; right: -40px; top: 10px; background: radial-gradient(rgba(22,160,123,.67), rgba(22,160,123,0) 68%); animation-name: an-luce2; }
-.an-cerchio { position: relative; flex: none; width: 100px; height: 100px; }
-.an-cerchio svg { position: absolute; inset: 0; }
-.an-arco { stroke-dasharray: 264; stroke-dashoffset: var(--vuoto); animation: an-arco 6s cubic-bezier(.3,0,.2,1) infinite; }
-.an-punto { transform-origin: 50px 50px; animation: an-giro 3s linear infinite; }
-.an-numero { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 38px; font-weight: 700; line-height: .95; letter-spacing: -1px; }
-.an-numero small { font-size: 12px; font-weight: 500; letter-spacing: 0; opacity: .85; }
-.an-medio { font-size: 27px; } .an-piccolo { font-size: 21px; }
-.an-info { position: relative; min-width: 0; }
-.an-sopra { font-size: 12px; letter-spacing: .9px; text-transform: uppercase; font-weight: 600; opacity: .8; }
-.an-nome { font-size: 21px; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; margin: 3px 0 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.an-data { font-size: 14px; opacity: .85; }
-@keyframes an-luce { 50% { transform: translate(46px,22px) scale(1.15); } }
-@keyframes an-luce2 { 50% { transform: translate(-60px,-34px) scale(1.2); } }
-@keyframes an-arco { 0%, 100% { stroke-dashoffset: 264; } 28%, 90% { stroke-dashoffset: var(--vuoto); } }
-@keyframes an-giro { to { transform: rotate(360deg); } }
-/* Con "Riduci movimento" si fermano solo le luci: l'anello continua a muoversi */
-@media (prefers-reduced-motion: reduce) { .an-luce { animation: none; } }
-
-.anello.fermo { cursor: default; }
+.orbite.fermo { cursor: default; }
+.orb-cielo { position: relative; flex: none; width: 134px; height: 134px; font-style: normal; }
+.orb-cielo > i { position: absolute; left: 50%; top: 50%; border-radius: 50%; font-style: normal; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
+.orb-giro { width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1); border: 1px solid rgba(255,255,255,.17); }
+.orb-oggi { width: 36px; height: 36px; margin: -18px; background: #fff; color: #0b3024; box-shadow: 0 0 14px 4px rgba(207,232,74,.5); }
+.orb-oggi::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(rgba(207,232,74,.6) 45%, rgba(207,232,74,0) 70%); z-index: -1; animation: orb-luce 2.5s ease-in-out infinite; }
+.orb-palla { width: 22px; height: 22px; margin: -11px; background: var(--c); color: #10201a; animation: orb-gira 10s linear infinite; }
+.orb-cielo > .lunga { font-size: 9.5px; letter-spacing: -.4px; }
+.orb-info { position: relative; flex: 1; min-width: 0; align-self: stretch; }
+.orb-voce { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: center; }
+.orb-sopra { font-size: 12px; letter-spacing: .9px; text-transform: uppercase; font-weight: 600; opacity: .85; }
+.orb-sopra b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
+.orb-nome { font-size: 20px; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; margin: 3px 0 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.orb-data { font-size: 14px; opacity: .85; }
+@keyframes orb-gira { from { transform: rotate(0deg) translateX(var(--r)) rotate(0deg); } to { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg); } }
+@keyframes orb-luce { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
+@keyframes orb-turno2 { 0% { opacity: 0; transform: translateY(14px); } 8.0%, 42.0% { opacity: 1; transform: none; } 50.00%, 100% { opacity: 0; transform: translateY(-14px); } }
+@keyframes orb-turno3 { 0% { opacity: 0; transform: translateY(14px); } 5.3%, 28.0% { opacity: 1; transform: none; } 33.33%, 100% { opacity: 0; transform: translateY(-14px); } }
+@keyframes orb-turno4 { 0% { opacity: 0; transform: translateY(14px); } 4.0%, 21.0% { opacity: 1; transform: none; } 25.00%, 100% { opacity: 0; transform: translateY(-14px); } }
+@media (max-width: 360px) { .orbite { gap: 10px; padding: 0 8px; } .orb-nome { font-size: 17px; } .orb-sopra { letter-spacing: .3px; } }
+/* Con "Riduci movimento" si ferma solo la luce: le scadenze continuano a girare (voluto da Ale) */
+@media (prefers-reduced-motion: reduce) { .orb-oggi::before { animation: none; } }
 
 /* Domande frequenti */
 .faq { padding: 0; margin-bottom: 10px; }

@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.45';
+const VERSIONE = '1.46';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.46', cose: [
+    'In cima alla home le prossime scadenze girano intorno a "Oggi": toccane una per aprirla',
+  ] },
   { versione: '1.45', cose: [
     'Versione di prova per controllare l\'avviso di aggiornamento su Android: il resto non cambia',
   ] },
@@ -754,23 +757,38 @@ function intestazione(titolo, indietro) {
   document.title = titolo;
 }
 
-// Anello in cima alla home: i giorni che mancano alla prossima scadenza. Più è vicina, più l'anello è pieno.
-// Senza scadenze in arrivo segna 0; ad app ancora vuota, toccandolo si apre la guida.
-function anelloProssima(future) {
-  const s = future[0], vuota = !dati.scadenze.length;
-  const g = s ? giorniMancanti(s.data) : 0;
-  const giro = 264; // lunghezza del cerchio (raggio 42)
-  const pieno = Math.min(1, Math.max(0.04, (30 - g) / 30));
-  const numero = !s ? '0<small>in arrivo</small>' : g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`;
-  const nome = s ? esc(titoloScadenza(s)) : vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo';
-  const sotto = s ? dataBella(s.data) : vuota ? 'Come si fa? Tocca qui per la guida ›' : 'Qui vedrai i giorni che mancano';
-  return `<div class="anello${s || vuota ? '' : ' fermo'}" id="anello" ${s || vuota ? 'role="button" tabindex="0"' : ''}><i class="an-luce"></i><i class="an-luce an-luce2"></i>
-    <div class="an-cerchio"><svg viewBox="0 0 100 100" fill="none" stroke-linecap="round" aria-hidden="true">
-      <circle cx="50" cy="50" r="42" stroke="#fff" stroke-opacity=".14" stroke-width="7"/>
-      ${s ? `<circle class="an-arco" cx="50" cy="50" r="42" stroke="#cfe84a" stroke-width="7" transform="rotate(-90 50 50)" style="--vuoto:${(giro * (1 - pieno)).toFixed(1)}"/>` : ''}
-      <g class="an-punto"><circle cx="50" cy="8" r="6.5" fill="#fff" fill-opacity=".25"/><circle cx="50" cy="8" r="3" fill="#fff"/></g></svg>
-      <div class="an-numero${g > 999 ? ' an-piccolo' : s && (g === 0 || g > 99) ? ' an-medio' : ''}">${numero}</div></div>
-    <div class="an-info"><div class="an-sopra">Prossima scadenza</div><div class="an-nome">${nome}</div><div class="an-data">${sotto}</div></div></div>`;
+// Orbite in cima alla home: "Oggi" al centro e le prossime scadenze (al massimo 4) che gli girano intorno.
+// La più vicina sta sul cerchio interno; il testo accanto si alterna, una scadenza alla volta.
+// Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo si apre la guida.
+const COLORI_ORBITE = ['#ff6b6b', '#ffb93d', '#cfe84a', '#4fcf80'];
+const GIRO_ORBITE = 10, TURNO_ORBITE = 2.5; // secondi: un giro del cerchio esterno, e quanto resta ogni testo
+function orbiteProssime(future) {
+  const voci = future.slice(0, 4), n = voci.length, vuota = !dati.scadenze.length;
+  const palla = (i, tot, testo, attr = '') => {
+    const durata = i ? GIRO_ORBITE : GIRO_ORBITE / 2;
+    const ritardo = i ? GIRO_ORBITE * (i - 1) / Math.max(1, tot - 1) : 0;
+    return `<i class="orb-palla${testo.length > 2 ? ' lunga' : ''}" ${attr} style="--r:${i ? 56 : 33}px;--c:${n ? COLORI_ORBITE[i] : '#5d6f67'};animation-duration:${durata}s;animation-delay:-${ritardo.toFixed(2)}s">${testo}</i>`;
+  };
+  const palle = n
+    ? voci.map((s, i) => { const g = giorniMancanti(s.data); return palla(i, n, g > 99 ? '99+' : String(g), `data-orbita="${esc(s.id)}"`); }).join('')
+    : [0, 1, 2].map(i => palla(i, 3, '')).join('');
+  const testi = n
+    ? voci.map((s, i) => {
+      const g = giorniMancanti(s.data);
+      const quando = g === 0 ? 'Oggi' : g === 1 ? 'Domani' : `Tra ${g} giorni`;
+      return `<div class="orb-voce" data-orbita="${esc(s.id)}" ${n > 1 ? `style="animation:orb-turno${n} ${n * TURNO_ORBITE}s ease ${(i - n) * TURNO_ORBITE}s infinite both"` : ''}>
+        <div class="orb-sopra"><b style="background:${COLORI_ORBITE[i]}"></b>${quando}</div><div class="orb-nome">${esc(titoloScadenza(s))}</div><div class="orb-data">${dataBella(s.data)}</div></div>`;
+    }).join('')
+    : `<div class="orb-voce"><div class="orb-sopra">Prossima scadenza</div><div class="orb-nome">${vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo'}</div><div class="orb-data">${vuota ? 'Come si fa? Tocca qui per la guida ›' : 'Qui vedrai i giorni che mancano'}</div></div>`;
+  return `<div class="orbite${n || vuota ? '' : ' fermo'}" id="orbite" ${n || vuota ? 'role="button" tabindex="0"' : ''}>
+    <div class="orb-cielo" aria-hidden="true"><i class="orb-giro" style="--r:33px"></i><i class="orb-giro" style="--r:56px"></i><i class="orb-oggi">Oggi</i>${palle}</div>
+    <div class="orb-info">${testi}</div></div>`;
+}
+// Toccando una pallina si apre quella scadenza; altrove, quella scritta in quel momento.
+function apriOrbita(e) {
+  const palla = e.target.closest('.orb-palla');
+  const visibile = [...document.querySelectorAll('.orb-voce')].sort((a, b) => getComputedStyle(b).opacity - getComputedStyle(a).opacity)[0];
+  vai('#/modifica/' + (palla || visibile).dataset.orbita);
 }
 
 const MAX_SCADUTE_HOME = 5;
@@ -793,7 +811,7 @@ function schermataHome() {
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
-  $('#contenuto').innerHTML = `<div id="fascia-aggiorna"></div>${anelloProssima(future)}
+  $('#contenuto').innerHTML = `<div id="fascia-aggiorna"></div>${orbiteProssime(future)}
     <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" style="cursor:pointer"' : ''}>${riep}${inArrivo.length ? `<span class="nota">${inArrivo.length === 1 ? 'Tocca per aprirla' : 'Tocca per aprire la più vicina'} ›</span>` : ''}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
@@ -806,8 +824,8 @@ function schermataHome() {
     ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le archiviate (${archivio.length})</button>` : ''}
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
-  if (future.length) $('#anello').onclick = () => vai('#/modifica/' + future[0].id);
-  else if (!dati.scadenze.length) $('#anello').onclick = () => vai('#/faq/home');
+  if (future.length) $('#orbite').onclick = apriOrbita;
+  else if (!dati.scadenze.length) $('#orbite').onclick = () => vai('#/faq/home');
   if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/modifica/' + inArrivo[0].id);
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   fasciaAggiorna();
