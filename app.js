@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.46';
+const VERSIONE = '1.47';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.47', cose: [
+    'Nei documenti tocca Carica foto: numero, data di emissione e data di scadenza si compilano da soli. Controllali prima di salvare',
+    'Nei documenti puoi segnare anche la data di emissione',
+  ] },
   { versione: '1.46', cose: [
     'In cima alla home le prossime scadenze girano intorno a "Oggi": toccane una per aprirla',
   ] },
@@ -489,6 +493,7 @@ document.addEventListener('click', async e => {
   const giorno = Math.min(r[0] + 1, new Date(anno, mese + 1, 0).getDate());
   inp.value = aTesto(new Date(anno, mese, giorno));
   b.textContent = dataBella(inp.value);
+  inp.dispatchEvent(new Event('change'));
 });
 // Avvisi: tutte le scelte in elenco, ognuna con un pallino (grigio = no, nero = sì).
 const campoAvvisi = lista => `<div class="avvisi-scelti" id="avvisi-box" data-valori="${[...lista].sort((a, b) => b - a).join(',')}"></div>`;
@@ -629,6 +634,225 @@ function comprimiFoto(file) {
     img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('foto')); };
     img.src = url;
   });
+}
+
+// ---------- Lettura dei dati dalla foto del documento ----------
+// Tutto succede sul telefono: il programma che legge (cartella lettura/) si carica solo quando serve e la foto non esce mai.
+let lettore = null;
+function preparaLettore() {
+  if (!lettore) {
+    lettore = (async () => {
+      if (!window.Tesseract) await new Promise((ok, ko) => {
+        const t = document.createElement('script'); t.src = 'lettura/tesseract.min.js';
+        t.onload = ok; t.onerror = () => { t.remove(); ko(new Error('lettore')); }; document.head.appendChild(t);
+      });
+      const base = new URL('lettura/', location.href.split('#')[0]).href;
+      const w = await Tesseract.createWorker('ita', 1, { workerPath: base + 'worker.min.js', workerBlobURL: false,
+        corePath: base + 'tesseract-core-simd-lstm.wasm.js', langPath: base.slice(0, -1), gzip: false, cacheMethod: 'none', errorHandler() {} });
+      await w.setParameters({ tessedit_pageseg_mode: '11' }); // testo sparso, come su una tessera
+      return w;
+    })();
+    lettore.catch(() => { lettore = null; });
+  }
+  return lettore;
+}
+function spegniLettore() { const l = lettore; lettore = null; if (l) l.then(w => w.terminate(), () => {}); }
+
+function apriImmagine(file) {
+  return new Promise((ok, ko) => {
+    const url = URL.createObjectURL(file); const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('foto')); };
+    img.src = url;
+  });
+}
+// Foto in grigio, girata di `giri` quarti; lo sfondo (disegni, ombre) viene schiarito confrontando ogni punto con quelli intorno.
+function preparaFoto(img, lato, giri, contrasto) {
+  const scala = lato / Math.min(img.width, img.height);
+  const w = Math.round(img.width * scala), h = Math.round(img.height * scala);
+  const c = document.createElement('canvas'); c.width = giri % 2 ? h : w; c.height = giri % 2 ? w : h;
+  const x = c.getContext('2d', { willReadFrequently: true });
+  x.imageSmoothingQuality = 'high';
+  x.translate(c.width / 2, c.height / 2); x.rotate(giri * Math.PI / 2); x.drawImage(img, -w / 2, -h / 2, w, h);
+  const W = c.width, H = c.height, d = x.getImageData(0, 0, W, H), p = d.data;
+  const g = new Uint8Array(W * H), somma = new Float64Array((W + 1) * (H + 1));
+  for (let i = 0; i < g.length; i++) g[i] = p[i * 4] * .5 + p[i * 4 + 1] * .4 + p[i * 4 + 2] * .1;
+  for (let y = 0; y < H; y++) for (let k = 0, riga = 0; k < W; k++) {
+    riga += g[y * W + k]; somma[(y + 1) * (W + 1) + k + 1] = somma[y * (W + 1) + k + 1] + riga;
+  }
+  const r = Math.round(Math.min(W, H) / 45);
+  for (let y = 0; y < H; y++) for (let k = 0; k < W; k++) {
+    const x0 = Math.max(0, k - r), x1 = Math.min(W, k + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(H, y + r + 1);
+    const media = (somma[y1 * (W + 1) + x1] - somma[y0 * (W + 1) + x1] - somma[y1 * (W + 1) + x0] + somma[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+    const i = y * W + k, v = Math.max(0, Math.min(255, 235 + (g[i] / Math.max(media, 1) - 1) * 255 * contrasto));
+    p[i * 4] = p[i * 4 + 1] = p[i * 4 + 2] = v;
+  }
+  x.putImageData(d, 0, 0);
+  return c;
+}
+
+const CIFRA_DA = { O: '0', Q: '0', D: '0', I: '1', L: '1', Z: '2', S: '5', G: '6', B: '8' };
+const LETTERA_DA = { 0: 'O', 1: 'I', 2: 'Z', 5: 'S', 6: 'G', 8: 'B' };
+// Forma dei numeri: L lettera, N cifra, X una o l'altra. Le lettere scambiate per cifre (O e 0, I e 1…) si correggono dalla posizione.
+const FORME_NUMERO = [['LLNNNNNLL', "Carta d'identità"], ['LLNNNNNNN', 'Passaporto'], ['LLNNNNNNN', "Carta d'identità"],
+  ['LLNNNNNNNL', 'Patente'], ['LNXXXXXXXL', 'Patente'], ['LLLLLLNNLNNLNNNL', 'Tessera sanitaria']];
+function adattaForma(t, forma) {
+  if (t.length !== forma.length) return null;
+  let out = '', cambi = 0;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i], f = forma[i], giusto = f === 'X' || (f === 'N') === /\d/.test(c);
+    const n = giusto ? c : (f === 'N' ? CIFRA_DA : LETTERA_DA)[c];
+    if (!n) return null;
+    if (!giusto) cambi++;
+    out += n;
+  }
+  return { valore: out, cambi };
+}
+// L'ultima lettera del codice fiscale conferma che è stato letto bene.
+function codiceFiscaleGiusto(cf) {
+  const DISPARI = [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23];
+  let s = 0;
+  for (let i = 0; i < 15; i++) { const n = /\d/.test(cf[i]) ? Number(cf[i]) : cf.charCodeAt(i) - 65; s += i % 2 ? n : DISPARI[n]; }
+  return cf.charCodeAt(15) - 65 === s % 26;
+}
+function trovaNumero(testo, tipo) {
+  let migliore = null;
+  const prova = (t, unito, dopo5) => FORME_NUMERO.forEach(([forma, di]) => {
+    const a = adattaForma(t, forma); if (!a || a.cambi > (unito ? 0 : 2)) return;
+    if (di === 'Tessera sanitaria' && !codiceFiscaleGiusto(a.valore)) return;
+    // Il formato nuovo della patente (U1…) è poco riconoscibile: vale solo se comincia così.
+    if (forma === 'LNXXXXXXXL' && !/^U1/.test(a.valore)) return;
+    const punti = (di === tipo ? 3 : 0) + (dopo5 && di === 'Patente' ? 2 : 0) - a.cambi - (unito ? 1 : 0);
+    if (!migliore || punti > migliore.punti) migliore = { valore: a.valore, punti };
+  });
+  testo.toUpperCase().split('\n').forEach(riga => {
+    const pezzi = riga.split(/\s+/).map(z => z.replace(/[^A-Z0-9]/g, '')).filter(Boolean);
+    pezzi.forEach((z, i) => {
+      prova(z, false, pezzi[i - 1] === '5');
+      if (/^5[A-Z]/.test(z)) prova(z.slice(1), false, true);
+      if (pezzi[i + 1]) prova(z + pezzi[i + 1], true);
+      if (pezzi[i + 2]) prova(z + pezzi[i + 1] + pezzi[i + 2], true);
+    });
+  });
+  return migliore ? migliore.valore : '';
+}
+const MESI_DOC = [['GEN', 'JAN'], ['FEB'], ['MAR'], ['APR'], ['MAG', 'MAY'], ['GIU', 'JUN'], ['LUG', 'JUL'], ['AGO', 'AUG'], ['SET', 'SEP'], ['OTT', 'OCT'], ['NOV'], ['DIC', 'DEC']];
+function dataValida(g, m, a) {
+  const d = new Date(a, m - 1, g);
+  return a >= 1900 && a <= 2099 && d.getMonth() === m - 1 && d.getDate() === g ? aTesto(d) : '';
+}
+function trovaDate(testo) {
+  const trovate = [];
+  const aggiungi = (m, data) => { if (data) trovate.push({ data, dove: m.index, prima: testo.slice(Math.max(0, m.index - 60), m.index).toUpperCase() }); };
+  for (const m of testo.matchAll(/(?<!\d)(\d{2})\s?[.,\/:-]\s?(\d{2})\s?[.,\/: -]?\s?(\d{4})(?!\d)/g)) aggiungi(m, dataValida(+m[1], +m[2], +m[3]));
+  for (const m of testo.toUpperCase().matchAll(/(?<!\d)(\d{1,2})\s*([A-Z]{3})[A-Z]*(?:\s*\/\s*[A-Z]{3,})?\s*(\d{4})(?!\d)/g)) {
+    const mese = MESI_DOC.findIndex(x => x.includes(m[2])); if (mese >= 0) aggiungi(m, dataValida(+m[1], mese + 1, +m[3]));
+  }
+  return trovate;
+}
+// Le due righe in fondo al passaporto: ogni dato ha una cifra di controllo, quindi se torna è sicuro.
+function leggiRigheMacchina(testo) {
+  const controllo = t => [...t].reduce((s, c, i) => s + (c === '<' ? 0 : /\d/.test(c) ? +c : c.charCodeAt(0) - 55) * [7, 3, 1][i % 3], 0) % 10;
+  for (const riga of testo.toUpperCase().split('\n')) {
+    const m = riga.replace(/\s/g, '').match(/([A-Z0-9]{2}[0-9]{7})(\d)[A-Z]{3}(\d{6})(\d)[A-Z<](\d{6})(\d)/);
+    if (!m) continue;
+    const buona = (t, c) => controllo(t) === +c;
+    const data = (t, secolo) => dataValida(+t.slice(4), +t.slice(2, 4), secolo + +t.slice(0, 2));
+    const annoNascita = +m[3].slice(0, 2) > new Date().getFullYear() % 100 ? 1900 : 2000;
+    return { numDoc: buona(m[1], m[2]) ? m[1] : '', nascita: buona(m[3], m[4]) ? data(m[3], annoNascita) : '', scadenza: buona(m[5], m[6]) ? data(m[5], 2000) : '' };
+  }
+  return {};
+}
+// Dal testo letto ricava numero, emissione e scadenza. Quello di cui non è sicuro lo lascia vuoto.
+function datiDalTesto(testo, tipo) {
+  const mrz = leggiRigheMacchina(testo), oggi = aTesto(new Date()), date = trovaDate(testo);
+  const out = { numDoc: mrz.numDoc || trovaNumero(testo, tipo), emissione: '', scadenza: mrz.scadenza || '' };
+  // 1) Scritte vicine alla data: sulla patente 4a e 4b, altrove "emissione" o "scadenza" subito prima.
+  const conScritta = re => (date.find(d => re.test(d.prima)) || {}).data || '';
+  const em4 = conScritta(/4\s?A[.,:]?\s*$/), sc4 = conScritta(/4\s?B[.,:]?\s*$/);
+  const unaSola = parola => (date.find(d => { const p = d.prima.split('\n').filter(z => z.trim()).slice(-2).join(' ');
+    return parola.test(p) && [SCRITTE.nascita, SCRITTE.emissione, SCRITTE.scadenza].filter(z => z.test(p)).length === 1; }) || {}).data || '';
+  const nascita = mrz.nascita || unaSola(SCRITTE.nascita);
+  out.scadenza = out.scadenza || sc4;
+  // 2) L'ordine delle date: nascita, emissione, scadenza.
+  const tutte = [...new Set(date.map(d => d.data))].filter(d => d !== nascita).sort();
+  const ultima = tutte[tutte.length - 1];
+  if (!out.scadenza) out.scadenza = unaSola(SCRITTE.scadenza) || (ultima > oggi ? ultima : '');
+  // Documento già scaduto: servono tutte e tre le date, altrimenti l'ultima potrebbe essere l'emissione.
+  if (!out.scadenza && ultima && tutte.length + (nascita ? 1 : 0) > 2) out.scadenza = ultima;
+  const passata = d => d && d <= oggi && (!out.scadenza || d < out.scadenza) ? d : '';
+  if (!out.scadenza) return { ...out, emissione: passata(em4) || passata(unaSola(SCRITTE.emissione)) };
+  // L'emissione è passata, precede la scadenza di non più di 11 anni e non è il compleanno: la nascita ha di solito lo stesso giorno della scadenza.
+  const possibili = tutte.filter(d => d <= oggi && d < out.scadenza && aggiungiMesi(d, 11 * 12) >= out.scadenza);
+  const scelta = possibili.filter(d => d.slice(5) !== out.scadenza.slice(5));
+  out.emissione = passata(em4) || passata(unaSola(SCRITTE.emissione)) || scelta[scelta.length - 1] || '';
+  return out;
+}
+const SCRITTE = { nascita: /NASCITA|BIRTH/, emissione: /EMISS|ISSU|RILASC/, scadenza: /SCADEN|EXPIR/ };
+// Legge la foto più volte, preparata in modi un po' diversi: un dato vale solo se esce uguale almeno due volte, altrimenti resta vuoto.
+const PREPARAZIONI = [[900, 1.6], [1100, 1.6], [900, 1.2], [800, 1.6], [1000, 1.4], [1300, 1.6]]; // lato corto in punti, contrasto
+async function leggiDocumento(file, tipo, avanza) {
+  const img = await apriImmagine(file), w = await preparaLettore(), inizio = Date.now(), letture = [];
+  const CAMPI = tipo === 'Tessera sanitaria' ? ['numDoc', 'scadenza'] : ['numDoc', 'emissione', 'scadenza'];
+  const leggi = async ([lato, contrasto], giri) => {
+    // Su una foto molto confusa una lettura può non finire mai: dopo 30 secondi si lascia perdere.
+    const { data } = await Promise.race([w.recognize(preparaFoto(img, lato, giri, contrasto)),
+      new Promise((ok, ko) => setTimeout(() => ko(new Error('tempo')), 30000))]);
+    const r = datiDalTesto(data.text, tipo); letture.push(r);
+    return CAMPI.some(c => r[c]);
+  };
+  const deciso = c => {
+    const v = {}; letture.forEach(l => { if (l[c]) v[l[c]] = (v[l[c]] || 0) + 1; });
+    const [primo, secondo] = Object.entries(v).sort((a, b) => b[1] - a[1]);
+    return primo && primo[1] > 1 && (!secondo || primo[1] > secondo[1]) ? primo[0] : '';
+  };
+  try {
+    // Prima si cerca il verso giusto (dritta, di lato, capovolta), poi si ricontrolla.
+    let giri = 0;
+    for (const g of [0, 1, 3, 2]) if (await leggi(PREPARAZIONI[0], g)) { giri = g; break; }
+    avanza();
+    for (const p of PREPARAZIONI.slice(1)) {
+      if (CAMPI.every(deciso) || Date.now() - inizio > 20000) break;
+      await leggi(p, giri);
+    }
+  } catch (e) { if (e.message !== 'tempo') throw e; }
+  const out = { numDoc: '', emissione: '', scadenza: '' };
+  CAMPI.forEach(c => { out[c] = deciso(c); });
+  return out;
+}
+// Al tocco di "Carica foto": macchina fotografica o galleria.
+function scegliFoto() {
+  return new Promise(fine => {
+    const box = document.createElement('div'); box.className = 'ruota-sfondo';
+    box.innerHTML = `<div class="ruota-box" role="dialog" aria-modal="true" aria-label="Carica foto">
+      <div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>Foto del fronte</b><span class="ruota-vuoto"></span></div>
+      <div class="scelta-foto"><p class="nota">Inquadra bene il documento, da vicino e con una buona luce.</p>
+        <label class="btn">Scatta<input type="file" accept="image/*" capture="environment" hidden></label>
+        <label class="btn secondario">Galleria<input type="file" accept="image/*" hidden></label></div></div>`;
+    document.body.appendChild(box);
+    const chiudi = f => { window.removeEventListener('hashchange', annulla); box.remove(); fine(f); };
+    const annulla = () => chiudi(null);
+    window.addEventListener('hashchange', annulla); // tasto indietro del telefono
+    box.querySelector('.ruota-annulla').onclick = annulla;
+    box.onclick = e => { if (e.target === box) annulla(); };
+    box.querySelectorAll('input').forEach(i => i.onchange = () => { if (i.files[0]) chiudi(i.files[0]); });
+  });
+}
+// La prima volta che si apre un documento nuovo: spiega che la foto compila i campi.
+const CHIAVE_SPIEGAZIONE = 'scadenze-spiegata-foto';
+function spiegaFoto() {
+  if (localStorage.getItem(CHIAVE_SPIEGAZIONE) || document.querySelector('.novita')) return;
+  const box = document.createElement('div'); box.className = 'novita';
+  box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="spiega-titolo">
+    <h2 id="spiega-titolo">📷 Compila con una foto</h2>
+    <p>Tocca <b>Carica foto</b> e fotografa il fronte del documento: numero, data di emissione e data di scadenza si compilano da soli.</p>
+    <p>Inquadra bene il documento, con una buona luce. Prima di salvare, <b>dai sempre un'occhiata ai dati</b>.</p>
+    <p class="nota">La foto resta sul tuo telefono.</p>
+    <button type="button" class="btn" id="spiega-ok">Ho capito</button></div>`;
+  document.body.appendChild(box);
+  const chiudi = () => { window.removeEventListener('hashchange', chiudi); box.remove(); };
+  window.addEventListener('hashchange', chiudi);
+  box.querySelector('#spiega-ok').onclick = () => { localStorage.setItem(CHIAVE_SPIEGAZIONE, '1'); chiudi(); };
 }
 // Condivide le foto scelte (fronte/retro): nel menu del telefono si sceglie Mail, WhatsApp, Stampa…
 async function condividiFoto(foto, nome) {
@@ -1352,6 +1576,8 @@ function schermataModulo(areaId, scadenzaId, autoId) {
         ${auto.titolare ? `<div class="nota">Titolare: ${esc(auto.titolare)}</div>` : ''}</div></div>` : ''}
       ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
+      ${a.foto ? `<button type="button" class="btn carica-foto" id="carica-foto">📷 Carica foto</button>
+      <p class="esito-foto" id="esito-foto" role="status">Fotografa il fronte: numero e date si compilano da soli.</p>` : ''}
       <div ${auto ? 'hidden' : ''}>
       <label for="nome">Descrizione ${tipi ? '<span class="nota">(facoltativa)</span>' : ''}</label>
       <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi" ${tipi || auto ? '' : 'required'}>
@@ -1366,6 +1592,9 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       ${a.numDoc ? `<label for="numdoc">Num. Documento</label>
       <div class="campo-copia"><input id="numdoc" value="${esc(s.numDoc || '')}" placeholder="es. CA12345AB" autocapitalize="characters">
         <button type="button" class="btn-copia" id="copia-numdoc" aria-label="Copia numero documento">${SVG_COPIA}</button></div>` : ''}
+      ${a.foto ? `<label for="emissione">Data di emissione <span class="nota">(facoltativa)</span></label>
+      ${campoData('emissione', s.emissione)}
+      <button type="button" class="link-piccolo" id="togli-emissione" ${s.emissione ? '' : 'hidden'}>Togli la data di emissione</button>` : ''}
       <label for="data">Data di scadenza</label>
       ${campoData('data', s.data)}
       <label for="ripeti">Si ripete</label>
@@ -1426,9 +1655,52 @@ function schermataModulo(areaId, scadenzaId, autoId) {
     if (esistente) LATI.forEach(async ([l]) => { const f = await fotoLeggi(esistente.id + '-' + l); if (f) mostraAnteprima(l, f); });
     document.querySelectorAll('[data-carica]').forEach(inp => inp.onchange = async () => {
       const f = inp.files[0]; inp.value = ''; if (!f) return;
-      try { const src = await comprimiFoto(f); fotoNuove[inp.dataset.carica] = src; mostraAnteprima(inp.dataset.carica, src); }
-      catch { toast('Non riesco a leggere questa foto'); }
+      caricaFoto(inp.dataset.carica, f);
     });
+    const caricaFoto = async (lato, f) => {
+      try { const src = await comprimiFoto(f); fotoNuove[lato] = src; mostraAnteprima(lato, src); }
+      catch { return toast('Non riesco a leggere questa foto'); }
+      if (lato === 'fronte') compilaDaFoto(f);
+    };
+    const modulo = $('#modulo'), esito = $('#esito-foto');
+    const CAMPI = [['numdoc', 'numDoc', 'numero'], ['emissione', 'emissione', 'data di emissione'], ['data', 'scadenza', 'data di scadenza']];
+    const elenco = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' e ' + l[l.length - 1] : l[0];
+    const visibile = id => id === 'numdoc' ? $('#numdoc') : $(`[data-per="${id}"]`);
+    const imposta = (id, v) => {
+      $('#' + id).value = v;
+      if (id !== 'numdoc') visibile(id).textContent = v ? dataBella(v) : 'Scegli la data';
+      if (id === 'emissione') $('#togli-emissione').hidden = !v;
+      visibile(id).classList.remove('da-controllare');
+    };
+    CAMPI.forEach(([id]) => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => {
+      visibile(id).classList.remove('da-controllare');
+      if (id === 'emissione') $('#togli-emissione').hidden = !$('#emissione').value;
+    })));
+    $('#togli-emissione').onclick = () => imposta('emissione', '');
+    let lettura = 0;
+    const compilaDaFoto = async f => {
+      const mia = ++lettura, prima = Object.fromEntries(CAMPI.map(([id]) => [id, $('#' + id).value]));
+      const dici = (t, classe) => { esito.textContent = t; esito.className = 'esito-foto ' + (classe || ''); };
+      const tipo = tipi ? $('#tipo').value : '';
+      dici('Leggo la foto… ci vuole qualche secondo', 'legge');
+      let d;
+      try { d = await leggiDocumento(f, tipo, () => { if (mia === lettura) dici('Ricontrollo i dati…', 'legge'); }); }
+      catch { if (mia === lettura) dici('La foto è caricata, ma non riesco a leggerla. Scrivi i dati a mano.', 'attento'); return; }
+      finally { if (mia === lettura) spegniLettore(); }
+      if (mia !== lettura || !modulo.isConnected) return;
+      // Quello che è stato scritto a mano durante la lettura non si tocca.
+      const letti = CAMPI.filter(([id, k]) => d[k] && $('#' + id).value === prima[id]);
+      const diversi = letti.filter(([id, k]) => prima[id] && prima[id] !== d[k]);
+      const sostituisci = !diversi.length || confirm(`Nella foto leggo dati diversi:\n${diversi.map(([id, k, n]) => `${n}: ${id === 'numdoc' ? d[k] : dataBella(d[k])}`).join('\n')}\n\nVuoi sostituire quelli che ci sono?`);
+      const messi = letti.filter(x => sostituisci || !diversi.includes(x));
+      messi.forEach(([id, k]) => { imposta(id, d[k]); visibile(id).classList.add('da-controllare'); });
+      const mancano = CAMPI.filter(([id]) => !$('#' + id).value && !(id === 'emissione' && tipo === 'Tessera sanitaria')).map(x => x[2]);
+      if (!CAMPI.some(([, k]) => d[k])) return dici('Non sono riuscito a leggere i dati. Prova con un\'altra foto, più da vicino e con una buona luce, oppure scrivili a mano.', 'attento');
+      dici((messi.length ? `Ho compilato ${elenco(messi.map(x => x[2]))}. Controlla prima di salvare.` : 'I dati scritti restano quelli di prima.')
+        + (mancano.length ? ` Non ho letto: ${elenco(mancano)}.` : ''), mancano.length ? 'attento' : 'fatto');
+    };
+    $('#carica-foto').onclick = async () => { const f = await scegliFoto(); if (f && modulo.isConnected) caricaFoto('fronte', f); };
+    if (!esistente) spiegaFoto();
     document.querySelectorAll('[data-togli]').forEach(b => b.onclick = () => {
       if (!confirm('Eliminare questa foto?')) return;
       fotoNuove[b.dataset.togli] = null; mostraAnteprima(b.dataset.togli, null);
@@ -1448,10 +1720,12 @@ function schermataModulo(areaId, scadenzaId, autoId) {
       id: esistente ? esistente.id : nuovoId(), areaId: $('#scheda') ? $('#scheda').value : a.id, autoId: auto ? auto.id : undefined,
       tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
       rif: auto ? '' : leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
+      emissione: a.foto ? $('#emissione').value : undefined,
       ripeti: Number($('#ripeti').value), importo: a.importo ? $('#importo').value.trim() : '', note: $('#note').value.trim(),
       avvisi: leggiAvvisi(),
     };
     if (!n.data) return toast('Inserisci la data di scadenza');
+    if (n.emissione && n.emissione > n.data) return toast('La data di emissione è dopo quella di scadenza: controllale');
     if (a.rifObbligatorio && !n.rif) return toast('Inserisci il ' + a.rif.toLowerCase());
     try {
       for (const [lato, src] of Object.entries(fotoNuove)) {
