@@ -156,6 +156,9 @@ form label.mini, .mini {
 
 .area { position: relative; }
 .area .ico .svg-auto { width: 44px; height: 30px; }
+/* Disegni dei documenti: grandi nei riquadri, piccoli negli elenchi */
+.svg-doc { width: 1.3em; height: 1.3em; vertical-align: -.32em; }
+.area .ico .svg-doc { width: 46px; height: 46px; }
 
 .svg-auto.piccola { display: inline-block; width: 24px; height: 15px; vertical-align: -2px; }
 .colori { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -308,3 +311,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .faq ol { margin: 0 16px 12px; padding-left: 22px; font-size: 16px; color: #d3dad6; }
 .faq li { margin-bottom: 6px; }
 .faq li b { color: var(--testo); }
+
+/* Contatti */
+.contatti textarea, .contatti input { background: var(--rialzo); }
+.btn:disabled { opacity: .6; }
