@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.50';
+const VERSIONE = '1.51';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.51', cose: [
+    'Quando aggiungi un documento, dopo il tipo torna l\'avviso che spiega come usare la foto',
+  ] },
   { versione: '1.50', cose: [
     'Quando aggiungi un documento scegli prima di che tipo è',
     'La foto del documento si ritaglia: l\'app cerca i contorni da sola e, se serve, sposti tu gli angoli',
@@ -1037,12 +1040,10 @@ function schermataTipoDocumento(a) {
   $('#contenuto').innerHTML = `<h2 class="domanda-tipo">Che documento è?</h2>
     <div class="scelta-tipo">${a.tipi.map(t => `<button type="button" data-tipo="${esc(t)}"><span class="ico-doc">${iconaDocumento({ areaId: a.id, tipo: t })}</span><span>${esc(t)}</span></button>`).join('')}</div>`;
   document.querySelectorAll('[data-tipo]').forEach(b => b.onclick = () => { window.scrollTo(0, 0); schermataModulo(a.id, null, undefined, b.dataset.tipo); });
-  spiegaFoto();
 }
-// La prima volta che si apre un documento nuovo: spiega che la foto compila i campi.
-const CHIAVE_SPIEGAZIONE = 'scadenze-spiegata-foto';
+// A ogni documento nuovo, scelto il tipo: spiega che la foto compila i campi. Compare sempre.
 function spiegaFoto() {
-  if (localStorage.getItem(CHIAVE_SPIEGAZIONE) || document.querySelector('.novita')) return;
+  if (document.querySelector('.novita')) return;
   const box = document.createElement('div'); box.className = 'novita';
   box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="spiega-titolo">
     <h2 id="spiega-titolo">📷 Compila con una foto</h2>
@@ -1053,7 +1054,7 @@ function spiegaFoto() {
   document.body.appendChild(box);
   const chiudi = () => { window.removeEventListener('hashchange', chiudi); box.remove(); };
   window.addEventListener('hashchange', chiudi);
-  box.querySelector('#spiega-ok').onclick = () => { localStorage.setItem(CHIAVE_SPIEGAZIONE, '1'); chiudi(); };
+  box.querySelector('#spiega-ok').onclick = chiudi;
 }
 // Condivide le foto scelte (fronte/retro): nel menu del telefono si sceglie Mail, WhatsApp, Stampa…
 async function condividiFoto(foto, nome) {
