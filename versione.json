@@ -1,6 +1,12 @@
 {
-  "versione": "1.50",
+  "versione": "1.51",
   "novita": [
+    {
+      "versione": "1.51",
+      "cose": [
+        "Quando aggiungi un documento, dopo il tipo torna l'avviso che spiega come usare la foto"
+      ]
+    },
     {
       "versione": "1.50",
       "cose": [
