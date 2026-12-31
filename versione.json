@@ -1,6 +1,13 @@
 {
-  "versione": "1.30",
+  "versione": "1.31",
   "novita": [
+    {
+      "versione": "1.31",
+      "cose": [
+        "Accanto alla marca dell'auto c'è il suo simbolo, anche nell'elenco da cui la scegli",
+        "Le auto hanno disegni nuovi e colori più vivi"
+      ]
+    },
     {
       "versione": "1.30",
       "cose": [
