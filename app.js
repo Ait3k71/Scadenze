@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.40';
+const VERSIONE = '1.41';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.41', cose: [
+    'Il cestino parte dal bordo in basso e sale quando ti avvicini, con un colore nuovo',
+  ] },
   { versione: '1.40', cose: [
     'Anche dentro le schede puoi tenere premuto un veicolo, un documento o una scadenza e trascinarlo sul cestino',
     'I veicoli si possono mettere nell\'ordine che vuoi',
@@ -820,7 +823,11 @@ function trascinaScheda(el, dito, puntatore, modo) {
   const partenza = { ...dito };
   let sulCestino = false, mossa = false;
   const guardaCestino = () => {
-    const c = cestino.getBoundingClientRect(), m = 26; // il cestino è piccolo: basta arrivarci vicino
+    // Si misura il posto d'arrivo, non quello in cui si trova mentre sale. È piccolo: basta arrivarci vicino.
+    const m = 26, c = { left: cestino.offsetLeft, right: cestino.offsetLeft + cestino.offsetWidth, top: cestino.offsetTop };
+    // Sta mezzo nascosto sotto il bordo (1) e sale fino al suo posto (0) man mano che il dito si avvicina.
+    const lontano = Math.hypot(dito.x - (c.left + c.right) / 2, dito.y - c.top - cestino.offsetHeight / 2);
+    cestino.style.setProperty('--giu', Math.min(1, Math.max(0, (lontano - 80) / 180)).toFixed(3));
     mossa = mossa || Math.hypot(dito.x - partenza.x, dito.y - partenza.y) > 30;
     sulCestino = mossa && dito.x > c.left - m && dito.x < c.right + m && dito.y > c.top - m;
     cestino.classList.toggle('sopra', sulCestino);
@@ -871,6 +878,7 @@ function trascinaScheda(el, dito, puntatore, modo) {
   };
   const fineSecca = () => fine();
   schedaSollevata = true;
+  guardaCestino();
   el.classList.add('sollevata');
   posa();
   document.addEventListener('pointermove', muovi);
