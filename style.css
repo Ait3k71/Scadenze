@@ -273,17 +273,17 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
 
 /* Orbite in cima alla home */
-.orbite { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 14px; height: 150px; padding: 0 12px 0 12px; margin-bottom: 14px;
+.orbite { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 12px; height: 160px; padding: 0 10px; margin-bottom: 14px;
   border-radius: 22px; background: linear-gradient(120deg, #07130f, #0b3024); border: 1px solid #1f3a30; color: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
 .orbite.fermo { cursor: default; }
-.orb-cielo { position: relative; flex: none; width: 146px; height: 146px; font-style: normal; }
+.orb-cielo { position: relative; flex: none; width: 158px; height: 158px; font-style: normal; }
 .orb-cielo > i { position: absolute; left: 50%; top: 50%; border-radius: 50%; font-style: normal; font-weight: 800; font-size: 12px; display: flex; align-items: center; justify-content: center; }
-.orb-giro { width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1); border: 1px solid rgba(255,255,255,.17); }
+.orb-giro { width: calc(var(--r) * 2); height: calc(var(--r) * 2); margin: calc(var(--r) * -1); border: 2.5px solid rgba(255,255,255,.2); }
 .orb-cielo > .orb-oggi { width: 34px; height: 34px; margin: -17px; font-size: 11.5px; background: #fff; color: #0b3024; box-shadow: 0 0 14px 4px rgba(207,232,74,.5); }
 .orb-oggi::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; background: radial-gradient(rgba(207,232,74,.6) 45%, rgba(207,232,74,0) 70%); z-index: -1; animation: orb-luce 2.5s ease-in-out infinite; }
 .orb-cielo > .orb-palla { width: var(--m); height: var(--m); margin: calc(var(--m) / -2); font-size: calc(var(--m) * .3 + 5.5px); background: var(--c); color: #10201a; animation: orb-gira 10s linear infinite; }
 .orb-cielo > .orb-palla.lunga { font-size: calc(var(--m) * .25 + 4px); letter-spacing: -.4px; }
-.orb-palla::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 12px 5px var(--c); opacity: 0; }
+.orb-palla::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 9px 4px var(--c), 0 0 22px 9px var(--c); opacity: 0; }
 .pulsa span { animation: orb-attenua 2s ease-in-out infinite; }
 .pulsa::after { animation: orb-accende 2s ease-in-out infinite; }
 .orb-info { position: relative; flex: 1; min-width: 0; align-self: stretch; }
@@ -294,12 +294,12 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .orb-data { font-size: 14px; opacity: .85; }
 @keyframes orb-gira { from { transform: rotate(0deg) translateX(var(--r)) rotate(0deg); } to { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg); } }
 @keyframes orb-attenua { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
-@keyframes orb-accende { 0%, 100% { opacity: 0; } 50% { opacity: .85; } }
+@keyframes orb-accende { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes orb-luce { 0%, 100% { opacity: .35; } 50% { opacity: 1; } }
 @keyframes orb-turno2 { 0% { opacity: 0; transform: translateY(14px); } 8.0%, 42.0% { opacity: 1; transform: none; } 50.00%, 100% { opacity: 0; transform: translateY(-14px); } }
 @keyframes orb-turno3 { 0% { opacity: 0; transform: translateY(14px); } 5.3%, 28.0% { opacity: 1; transform: none; } 33.33%, 100% { opacity: 0; transform: translateY(-14px); } }
 @keyframes orb-turno4 { 0% { opacity: 0; transform: translateY(14px); } 4.0%, 21.0% { opacity: 1; transform: none; } 25.00%, 100% { opacity: 0; transform: translateY(-14px); } }
-@media (max-width: 360px) { .orbite { gap: 10px; padding: 0 8px; } .orb-nome { font-size: 17px; } .orb-sopra { letter-spacing: .3px; } }
+@media (max-width: 360px) { .orbite { gap: 8px; padding: 0 8px; } .orb-cielo { zoom: .85; } .orb-nome { font-size: 17px; } .orb-sopra { letter-spacing: .3px; } }
 /* Con "Riduci movimento" si ferma solo la luce: le scadenze continuano a girare (voluto da Ale) */
 @media (prefers-reduced-motion: reduce) { .orb-oggi::before { animation: none; } }
 
