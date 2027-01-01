@@ -29,6 +29,9 @@ export class Conteggi extends DurableObject {
   leggi() {
     return this.ctx.storage.sql.exec('SELECT giorno, cosa, da, n FROM conteggi ORDER BY giorno DESC').toArray();
   }
+  azzera() { // solo i conteggi: i suggerimenti restano
+    this.ctx.storage.sql.exec('DELETE FROM conteggi');
+  }
   suggerisci(giorno, testo, nome, app) {
     const { tutti, diOggi } = this.ctx.storage.sql.exec('SELECT COUNT(*) AS tutti, COALESCE(SUM(giorno = ?), 0) AS diOggi FROM suggerimenti', giorno).one();
     if (tutti >= MAX_IN_TUTTO || diOggi >= MAX_AL_GIORNO) return false;
@@ -67,7 +70,7 @@ async function riceviSuggerimento(richiesta, memoria) {
 export default {
   async fetch(richiesta, env) {
     const url = new URL(richiesta.url);
-    if (!['/conta', '/numeri', '/suggerisci', '/elimina-suggerimento'].includes(url.pathname)) return env.ASSETS.fetch(richiesta);
+    if (!['/conta', '/numeri', '/suggerisci', '/elimina-suggerimento', '/azzera'].includes(url.pathname)) return env.ASSETS.fetch(richiesta);
     if (richiesta.method !== 'POST') return risposta(405);
     const memoria = env.CONTEGGI.get(env.CONTEGGI.idFromName('scadenze'));
 
@@ -83,6 +86,10 @@ export default {
       const id = Number(url.searchParams.get('id'));
       if (!Number.isInteger(id) || id < 1) return risposta(400);
       await memoria.eliminaSuggerimento(id);
+      return risposta(204);
+    }
+    if (url.pathname === '/azzera') {
+      await memoria.azzera();
       return risposta(204);
     }
     return risposta(200, JSON.stringify({ oggi: oggi(), righe: await memoria.leggi(), suggerimenti: await memoria.suggerimenti() }));
