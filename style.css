@@ -215,6 +215,24 @@ form .testata-auto { margin: 4px 0 6px; }
 /* Richiesta del nome */
 .chiedi-nome { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 24px; }
 .chiedi-nome-box { background: var(--carta); border-radius: 16px; padding: 22px; width: 100%; max-width: 340px; }
+/* Primo avvio: "Guarda demo" e la demo di dieci secondi */
+.guarda-demo { display: flex; align-items: center; gap: 13px; width: 100%; margin-top: 14px; padding: 13px 14px; border: 0; border-radius: 16px; background: linear-gradient(120deg, #0f7459, #0b3024); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.guarda-demo .play { flex: none; width: 42px; height: 42px; padding-left: 3px; border-radius: 50%; background: var(--accento); color: #10201a; display: flex; align-items: center; justify-content: center; font-size: 17px; animation: demo-play 1.8s ease-in-out infinite; }
+.guarda-demo b, .guarda-demo small { display: block; } .guarda-demo small { font-size: 13px; opacity: .85; }
+@keyframes demo-play { 50% { box-shadow: 0 0 0 8px rgba(207,232,74,.18); } }
+.demo { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; padding: calc(14px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); background: #000; -webkit-user-select: none; user-select: none; }
+.demo-chiudi { align-self: flex-end; width: 40px; height: 40px; border: 1px solid var(--bordo); border-radius: 50%; background: none; color: #fff; font-size: 16px; cursor: pointer; }
+.demo-frasi { position: relative; width: 100%; height: 58px; } .demo-frasi p { position: absolute; inset: 0; margin: 0; text-align: center; font-size: 21px; line-height: 1.25; } .demo-frasi b { color: var(--accento); }
+.demo-posto { position: relative; flex: 1; min-height: 0; width: 100%; }
+.demo-telefono { position: absolute; left: 50%; top: 50%; width: 390px; height: 700px; border: 7px solid #3a413e; border-radius: 46px; overflow: hidden; background: #000; pointer-events: none; }
+.demo-scena { position: absolute; inset: 0; padding: 20px 16px; background: #000; text-align: left; }
+.demo-testa { position: relative; display: flex; align-items: center; justify-content: center; height: 44px; margin-bottom: 16px; font-size: 19px; } .demo-testa.casa { justify-content: flex-start; font-size: 28px; letter-spacing: -.6px; color: var(--accento); }
+.demo-testa i { position: absolute; left: 0; width: 42px; height: 42px; border: 1px solid var(--bordo); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-style: normal; font-size: 26px; }
+.demo-auto { display: flex; justify-content: center; } .demo-auto .svg-auto { width: 190px; height: 95px; }
+.demo-scena label { display: block; margin: 16px 0 6px; font-weight: 600; font-size: 16px; } .demo-campo { display: flex; align-items: center; min-height: 54px; padding: 0 14px; border-radius: 14px; background: var(--rialzo); font-size: 19px; } .demo-scena .btn { margin-top: 24px; text-align: center; }
+.demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 54px; height: 54px; margin: -27px; border-radius: 50%; background: rgba(255,255,255,.55); border: 3px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.demo-barra { width: 200px; height: 5px; margin: 14px 0; border-radius: 5px; background: rgba(255,255,255,.17); overflow: hidden; } .demo-barra i { display: block; height: 100%; background: var(--accento); transform-origin: 0 0; }
+.demo-fine { display: flex; gap: 12px; width: 100%; max-width: 360px; visibility: hidden; } .demo.finita .demo-fine { visibility: visible; } .demo-fine .btn { flex: 1; margin: 0; }
 .chiedi-nome-box label { margin-top: 0; font-weight: 600; font-size: 18px; }
 
 .novita { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 24px; }

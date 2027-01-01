@@ -2396,8 +2396,10 @@ function chiediNome() {
   const box = document.createElement('div');
   box.className = 'chiedi-nome';
   box.innerHTML = `<form class="chiedi-nome-box"><label for="nome-nuovo">Inserisci il tuo Nome</label>
-    <input id="nome-nuovo" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"><button class="btn" type="submit">OK</button></form>`;
+    <input id="nome-nuovo" autocomplete="given-name" autocapitalize="words" enterkeyhint="done"><button class="btn" type="submit">OK</button>
+    <button type="button" class="guarda-demo" id="guarda-demo"><span class="play" aria-hidden="true">▶</span><span><b>Guarda demo</b><small>Come si usa, in 10 secondi</small></span></button></form>`;
   document.body.appendChild(box);
+  box.querySelector('#guarda-demo').onclick = () => { document.activeElement.blur(); mostraDemo(); };
   box.querySelector('form').onsubmit = e => {
     e.preventDefault();
     const n = box.querySelector('input').value.trim();
@@ -2406,6 +2408,76 @@ function chiediNome() {
     if (primaVolta) vai('#/faq/inizio'); else mostra();
   };
   setTimeout(() => box.querySelector('input').focus(), 50);
+}
+// ---------- Demo del primo avvio ----------
+// Dieci secondi: un dito aggiunge un'auto e la sua assicurazione. È tutto finto: non tocca i dati di chi usa l'app.
+function mostraDemo() {
+  const DURATA = 10000;
+  const fra14 = new Date(); fra14.setDate(fra14.getDate() + 14);
+  const data = `${fra14.getFullYear()}-${String(fra14.getMonth() + 1).padStart(2, '0')}-${String(fra14.getDate()).padStart(2, '0')}`;
+  const auto = (classe = '') => svgAuto('#1e6fd9', classe, 'citycar');
+  const orbite = future => orbiteProssime(future).replace('id="orbite"', '').replace(/ data-orbita="[^"]*"/g, '');
+  const scheda = (tinta, ico, nome, conta, extra = '') => `<div class="area tinta-${tinta}" ${extra}><span class="ico">${ico}</span><span class="nome">${nome}</span><span class="conta">${conta}</span></div>`;
+  const altre = scheda('blu', '📄', 'DOCUMENTI', 'vuota') + scheda('petrolio', '💶', 'ALTRI PAGAMENTI', 'vuota') + '<div class="area nuova"><span class="ico">+</span><span class="nome">Nuova scheda</span></div>';
+  const testa = (t, home) => `<div class="demo-testa${home ? ' casa' : ''}">${home ? '' : '<i>‹</i>'}<b>${t}</b></div>`;
+  const lettere = (t, da, passo) => [...t].map((c, i) => `<span data-appare="${da + i * passo}">${esc(c)}</span>`).join('');
+  // inizio, tocco (se c'è), frase, pagina. L'elemento toccato ha data-tocca.
+  const SCENE = [
+    [0, 1000, 'Tocca <b>Veicoli</b>', `${testa('Le mie Scadenze', true)}${orbite([])}<div class="griglia">${scheda('verde', auto(), 'VEICOLI', 'vuota', 'data-tocca')}${altre}</div>`],
+    [1400, 2200, 'Tocca il <b>+</b>', `${testa('VEICOLI')}<div class="griglia"><div class="area nuova"><span class="ico" data-tocca>+</span><span class="nome">Nuovo veicolo</span></div></div>`],
+    [2600, 4600, 'Scrivi <b>marca</b> e <b>targa</b>, poi salva', `${testa('Nuovo veicolo')}<div class="demo-auto">${auto()}</div>
+      <label>Marca</label><div class="demo-campo"><span data-appare="3000" class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></span></div>
+      <label>Targa</label><div class="demo-campo">${lettere('AB123CD', 3300, 110)}</div><div class="btn" data-tocca>💾 Salva veicolo</div>`],
+    [4900, 5900, 'Tocca <b>Aggiungi scadenza</b>', `${testa('Fiat · AB123CD')}<div class="banner-auto tinta-verde">${auto()}<div class="dati"><div class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></div><div class="targa-vera"><span>AB123CD</span></div></div></div>
+      <div class="vuoto">Nessuna scadenza per questo veicolo.</div><div class="btn" data-tocca>+ Aggiungi scadenza</div>`],
+    [6200, 7600, 'Scegli <b>tipo</b> e <b>data</b>, poi salva', `${testa('Nuova scadenza')}<label>Tipo</label><div class="demo-campo"><span data-appare="6500">Assicurazione</span></div>
+      <label>Data di scadenza</label><div class="demo-campo"><span data-appare="6950">📅 ${dataBella(data)}</span></div><div class="btn" data-tocca>💾 Salva</div>`],
+    [7900, 0, '<b>Fatto!</b> La trovi subito in alto', `${testa('Le mie Scadenze', true)}${orbite([{ id: 'demo', tipo: 'Assicurazione', data }])}
+      <div class="riepilogo attenzione"><span class="testo">${SVG_CAMPANELLA} <b>1</b> scadenza entro 30 giorni</span><span class="vedi">Vedi ›</span></div><div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre}</div>`],
+  ];
+  const box = document.createElement('div');
+  box.className = 'demo'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Demo');
+  box.innerHTML = `<button type="button" class="demo-chiudi" aria-label="Chiudi la demo">✕</button>
+    <div class="demo-frasi">${SCENE.map(s => `<p>${s[2]}</p>`).join('')}</div>
+    <div class="demo-posto"><div class="demo-telefono">${SCENE.map(s => `<div class="demo-scena">${s[3]}</div>`).join('')}<i class="demo-dito"></i></div></div>
+    <div class="demo-barra"><i></i></div>
+    <div class="demo-fine"><button type="button" class="btn secondario" id="demo-rivedi">↻ Rivedi</button><button type="button" class="btn" id="demo-inizia">Inizia</button></div>`;
+  document.body.appendChild(box);
+  const tel = box.querySelector('.demo-telefono'), posto = box.querySelector('.demo-posto');
+  const scala = Math.min(1, posto.clientHeight / tel.offsetHeight, posto.clientWidth / tel.offsetWidth);
+  tel.style.transform = `translate(-50%, -50%) scale(${scala})`;
+  const animazioni = [];
+  // passi: [millisecondi, stile]. Prima del primo e dopo l'ultimo lo stile resta quello.
+  const anima = (el, passi, easing = 'linear') => {
+    if (passi[0][0] > 0) passi.unshift([0, passi[0][1]]);
+    if (passi[passi.length - 1][0] < DURATA) passi.push([DURATA, passi[passi.length - 1][1]]);
+    const a = el.animate(passi.map(([t, stile]) => ({ ...stile, offset: t / DURATA, easing })), { duration: DURATA, fill: 'both' });
+    animazioni.push(a); return a;
+  };
+  const scene = [...box.querySelectorAll('.demo-scena')], frasi = [...box.querySelectorAll('.demo-frasi p')];
+  const base = tel.getBoundingClientRect(), dito = [[0, { transform: 'translate(250px, 560px) scale(1)', opacity: 0 }]];
+  SCENE.forEach(([da, tocco], i) => {
+    const a = i + 1 < SCENE.length ? SCENE[i + 1][0] : DURATA + 1;
+    [[scene[i], 'translateX(40px)'], [frasi[i], 'translateY(8px)']].forEach(([el, parte]) => {
+      const passi = i ? [[da, { opacity: 0, transform: parte }], [da + 220, { opacity: 1, transform: 'none' }]] : [[0, { opacity: 1, transform: 'none' }]];
+      if (a <= DURATA) passi.push([a, { opacity: 1, transform: 'none' }], [a + 120, { opacity: 0, transform: 'none' }]);
+      anima(el, passi, 'ease-out');
+    });
+    if (!tocco) return;
+    const b = scene[i].querySelector('[data-tocca]'), r = b.getBoundingClientRect();
+    const dove = `translate(${((r.left + r.width / 2 - base.left) / scala - tel.clientLeft).toFixed(0)}px, ${((r.top + r.height / 2 - base.top) / scala - tel.clientTop).toFixed(0)}px)`;
+    dito.push([tocco - 120, { transform: `${dove} scale(1)`, opacity: 1 }], [tocco, { transform: `${dove} scale(.7)`, opacity: 1 }], [tocco + 160, { transform: `${dove} scale(1)`, opacity: 1 }]);
+    anima(b, [[tocco - 60, { filter: 'brightness(1)', scale: '1' }], [tocco, { filter: 'brightness(1.12)', scale: '.96' }], [tocco + 200, { filter: 'brightness(1)', scale: '1' }]]);
+  });
+  const ultimo = dito[dito.length - 1]; dito.push([ultimo[0] + 300, { ...ultimo[1], opacity: 0 }]);
+  anima(box.querySelector('.demo-dito'), dito, 'ease-in-out');
+  box.querySelectorAll('[data-appare]').forEach(el => { const t = +el.dataset.appare; anima(el, [[t, { opacity: 0 }], [t + 40, { opacity: 1 }]]); });
+  const barra = anima(box.querySelector('.demo-barra i'), [[0, { transform: 'scaleX(0)' }], [DURATA, { transform: 'scaleX(1)' }]]);
+  barra.onfinish = () => box.classList.add('finita');
+  const chiudi = () => { animazioni.forEach(a => a.cancel()); box.remove(); };
+  box.querySelector('.demo-chiudi').onclick = chiudi;
+  box.querySelector('#demo-inizia').onclick = chiudi;
+  box.querySelector('#demo-rivedi').onclick = () => { box.classList.remove('finita'); animazioni.forEach(a => { a.currentTime = 0; a.play(); }); };
 }
 // ---------- Novità e nuove versioni ----------
 const CHIAVE_VISTA = 'scadenze-versione-vista'; // ultima versione di cui si sono lette le novità
