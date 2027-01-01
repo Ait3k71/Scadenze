@@ -1,6 +1,13 @@
 {
-  "versione": "1.62",
+  "versione": "1.63",
   "novita": [
+    {
+      "versione": "1.63",
+      "cose": [
+        "In home le prossime scadenze hanno un foglietto di calendario con il giorno e il mese",
+        "Se apri una scadenza dalla home, la freccia indietro ti riporta subito alla home"
+      ]
+    },
     {
       "versione": "1.62",
       "cose": [
