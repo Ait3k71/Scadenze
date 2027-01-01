@@ -1778,6 +1778,13 @@ function schermataModuloAuto(autoId, scheda = 'auto') {
   };
 }
 
+// Stesso riquadro per le scadenze che non sono di un veicolo: colore e icona della scheda. Si aggiorna mentre si compila.
+function bannerScadenza(a, { tipo, nome, rif, data }) {
+  const g = data ? giorniMancanti(data) : null, titolo = tipo && tipo !== 'Altro' ? tipo : nome || a.nome;
+  const sotto = [titolo === nome ? '' : nome, rif].filter(Boolean).join(' · ');
+  return `<div class="banner-auto banner-scadenza ${a.aRiquadri ? tintaDocumento({ areaId: a.id, tipo }) : tintaArea(a)}"><span class="ico" aria-hidden="true">${a.aRiquadri ? iconaDocumento({ areaId: a.id, tipo }) : iconaHtml(a.icona)}</span>
+    <div class="dati"><div class="nome">${esc(titolo)}</div>${sotto ? `<div class="titolare">${esc(sotto)}</div>` : ''}${g === null ? '' : `<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>`}</div></div>`;
+}
 function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   const esistente = scadenzaId ? trovaScadenza(scadenzaId) : null;
   if (scadenzaId && !esistente) return vai('#/');
@@ -1804,7 +1811,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
 
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      ${auto ? bannerAuto(auto) : ''}
+      ${auto ? bannerAuto(auto) : tipi ? '<div id="banner"></div>' : ''}
       ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       ${a.foto ? `<button type="button" class="btn carica-foto" id="carica-foto">📷 Carica foto</button>
@@ -1882,6 +1889,8 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     if (sel && sel.value !== '__nuovo') return sel.value;
     return $('#rif').value.trim();
   };
+  const aggiornaBanner = () => { $('#banner').innerHTML = bannerScadenza(a, { tipo: $('#tipo').value, nome: $('#nome').value.trim(), rif: leggiRif(), data: $('#data').value }); };
+  if ($('#banner')) { aggiornaBanner(); ['input', 'change'].forEach(ev => $('#modulo').addEventListener(ev, aggiornaBanner, true)); }
   const fotoAttuali = {}; // lato -> foto che si vede adesso
   const mostraAnteprima = (lato, src) => {
     const box = $('#anteprima-' + lato); if (!box) return;
@@ -1913,6 +1922,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       $('#' + id).value = v;
       if (id !== 'numdoc') visibile(id).textContent = v ? dataBella(v) : 'Scegli la data';
       if (id === 'emissione') $('#togli-emissione').hidden = !v;
+      if (id === 'data' && $('#banner')) aggiornaBanner();
       visibile(id).classList.remove('da-controllare');
     };
     CAMPI.forEach(([id]) => ['input', 'change'].forEach(ev => $('#' + id).addEventListener(ev, () => {

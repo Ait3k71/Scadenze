@@ -188,6 +188,9 @@ form label.mini, .mini {
 .banner-auto .dati { position: relative; flex: 1; min-width: 0; }
 .banner-auto .nome { font-size: 19px; font-weight: 700; line-height: 1.2; }
 .banner-auto .titolare { margin-top: 8px; font-size: 15px; }
+.banner-scadenza .ico { position: relative; flex: none; width: 108px; display: flex; align-items: center; justify-content: center; font-size: 66px; line-height: 1; }
+.banner-scadenza .nome { font-size: 22px; overflow-wrap: anywhere; } .banner-scadenza .titolare { margin-top: 4px; overflow-wrap: anywhere; } .banner-scadenza .etichetta { display: inline-block; margin-top: 10px; }
+.banner-auto.tinta-giallo { color: #1f2a26; }
 .targa-vera { display: inline-flex; max-width: 100%; margin-top: 9px; border-radius: 6px; background: linear-gradient(90deg, #1d4fa8 9px, #fff 9px calc(100% - 9px), #1d4fa8 calc(100% - 9px)); color: #14181c; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .targa-vera span { padding: 3px 16px; font-size: 19px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 360px) { .banner-auto { gap: 8px; padding: 14px 10px; } .banner-auto .svg-auto { width: 104px; height: 52px; } .banner-auto .nome { font-size: 17px; } .targa-vera span { font-size: 16px; padding: 3px 14px; } }
