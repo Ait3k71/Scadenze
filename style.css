@@ -244,7 +244,13 @@ form .testata-auto { margin: 4px 0 6px; }
 .demo-mini { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-weight: 600; font-size: 16px; } .demo-mini svg { width: 118px; height: 75px; border-radius: 6px; }
 .demo-testa { z-index: 2; } .demo-testa.casa { margin: -20px -16px 0; padding: 20px 16px 16px; height: 80px; background: #000; }
 .demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: rgba(255,255,255,.6); border: 2px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
-.demo-barra { width: 200px; height: 5px; margin: 14px 0; border-radius: 5px; background: rgba(255,255,255,.17); overflow: hidden; } .demo-barra i { display: block; height: 100%; background: var(--accento); transform-origin: 0 0; }
+.demo-comandi { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 360px; margin: 10px 0 8px; }
+.demo-pausa { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--bordo); border-radius: 50%; background: none; color: var(--accento); display: flex; align-items: center; justify-content: center; cursor: pointer; }
+.demo-pausa .parti, .demo.in-pausa .demo-pausa .ferma, .demo.finita .demo-pausa .ferma { display: none; } .demo.in-pausa .demo-pausa .parti, .demo.finita .demo-pausa .parti { display: block; }
+.demo-linea { position: relative; flex: 1; height: 44px; margin-right: 10px; display: flex; align-items: center; cursor: pointer; touch-action: none; }
+.demo-barra { width: 100%; height: 6px; border-radius: 6px; background: rgba(255,255,255,.2); overflow: hidden; } .demo-barra i { display: block; height: 100%; background: var(--accento); transform-origin: 0 0; }
+.demo-pomello { position: absolute; left: 0; right: 0; top: 50%; height: 0; pointer-events: none; } .demo-pomello i { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; border-radius: 50%; background: var(--accento); box-shadow: 0 0 0 4px #000; }
+.demo.in-pausa .demo-telefono * { animation-play-state: paused; }
 .demo-fine { display: flex; gap: 12px; width: 100%; max-width: 360px; visibility: hidden; } .demo.finita .demo-fine { visibility: visible; } .demo-fine .btn { flex: 1.5; margin: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; } .demo-fine .secondario { flex: 1; }
 .chiedi-nome-box label { margin-top: 0; font-weight: 600; font-size: 18px; }
 
