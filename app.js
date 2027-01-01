@@ -2435,6 +2435,9 @@ function mostraDemo(dopo) {
   const rosso = `<div class="riepilogo attenzione"><span class="testo">${SVG_CAMPANELLA} <b>1</b> scadenza entro 30 giorni</span><span class="vedi">Vedi ›</span></div>`;
   const nuovo = nome => `<div class="griglia"><div class="area nuova"><span class="ico" data-tocca>+</span><span class="nome">${nome}</span></div></div>`;
   const tipoDoc = (t, tocca = '') => `<div class="demo-tipo" ${tocca}><span class="ico-doc">${iconaDocumento({ tipo: t })}</span><span>${esc(t)}</span></div>`;
+  // Un avviso: grigio, e acceso dal momento in cui il dito lo tocca.
+  const avviso = (g, acceso) => { const r = (classe, attr = '') => `<div class="avviso-scelta ${classe}" ${attr}><span class="pallino-scelta"></span>${testoAvviso(g)}</div>`; return `<div class="demo-avviso" ${acceso ? 'data-tocca' : ''}>${r('')}${acceso ? r('si', `data-appare="${acceso}"`) : ''}</div>`; };
+  const voce = (s, nome, ico, numero = '') => { const g = giorniMancanti(s.data); return `<li class="voce"><div class="voce-contenuto"><span class="pallino ${colore(g)}"></span><span class="info"><div class="nome">${esc(nome)}</div><div class="sotto">${ico} ${dataBella(s.data)}</div>${numero}</span><span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div></li>`; };
   // Ogni scena: quanto dura, quando il dito tocca (gli elementi con data-tocca, in ordine), frase, pagina. Tempi in millisecondi dall'inizio della scena.
   const SCENE = [
     [1500, [1150], 'Tocca <b>Veicoli</b>', `${testa('Le mie Scadenze', true)}${orbite([])}<div class="griglia">${scheda('verde', auto(), 'VEICOLI', 'vuota', 'data-tocca')}${altre()}</div>`],
@@ -2444,14 +2447,16 @@ function mostraDemo(dopo) {
       <label>Targa</label><div class="demo-campo">${lettere('AB123CD', [820, 930, 1190, 1280, 1400, 1690, 1780])}</div><div class="btn" data-tocca>💾 Salva veicolo</div>`],
     [1250, [950], 'Tocca <b>Aggiungi scadenza</b>', `${testa('Fiat · AB123CD')}<div class="banner-auto tinta-verde">${auto()}<div class="dati"><div class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></div><div class="targa-vera"><span>AB123CD</span></div></div></div>
       <div class="vuoto">Nessuna scadenza per questo veicolo.</div><div class="btn" data-tocca>+ Aggiungi scadenza</div>`],
-    [2000, [1720], 'Scegli <b>tipo</b> e <b>data</b>, poi salva', `${testa('Nuova scadenza')}<label>Tipo</label><div class="demo-campo"><span data-appare="420">Assicurazione</span></div>
-      <label>Data di scadenza</label><div class="demo-campo"><span data-appare="980">📅 ${dataBella(assicurazione.data)}</span></div><div class="btn" data-tocca>💾 Salva</div>`],
+    [3900, [1750, 2420, 3580], 'Scegli <b>data</b> e <b>avvisi</b>, poi salva', `${testa('Nuova scadenza')}<label>Tipo</label><div class="demo-campo"><span data-appare="420">Assicurazione</span></div>
+      <label>Data di scadenza</label><div class="demo-campo"><span data-appare="980">📅 ${dataBella(assicurazione.data)}</span></div>
+      <label>Avvisami</label><div class="avvisi-scelti">${AVVISI_POSSIBILI.map(g => avviso(g, { 7: 1750, 0: 2420 }[g])).join('')}</div><div class="btn" data-tocca>💾 Salva</div>`],
     [1700, [1320], 'Auto fatta! Ora un <b>documento</b>', `${testa('Le mie Scadenze', true)}${orbite([assicurazione])}${rosso}<div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre('vuota', 'data-tocca')}</div>`],
     [950, [690], 'Tocca il <b>+</b>', `${testa('📄 DOCUMENTI')}${nuovo('Nuovo Documento')}`],
     [1300, [960], 'Scegli <b>che documento è</b>', `${testa('Nuovo Documento')}<h2>Che documento è?</h2>${tipoDoc("Carta d'identità", 'data-tocca')}${tipoDoc('Patente')}${tipoDoc('Passaporto')}${tipoDoc('Tessera sanitaria')}`],
     [2900, [650, 2560], '<b>Carica la foto</b>: i dati si compilano da soli', `${testa("Carta d'identità")}<div class="btn" data-tocca>📷 Carica foto</div>
       <label>Num. Documento</label><div class="demo-campo"><span data-appare="1330">CA12345AB</span></div><label>Data di scadenza</label><div class="demo-campo"><span data-appare="1490">📅 ${dataBella(carta.data)}</span></div><div class="btn" data-tocca>💾 Salva</div>`],
-    [2300, [], '<b>Fatto!</b> Le trovi tutte in alto', `${testa('Le mie Scadenze', true)}${orbite([assicurazione, carta])}${rosso}<div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre('1 scadenza')}</div>`],
+    [5200, [], '<b>Fatto!</b> Le trovi nei <b>pianeti</b> e nell\'elenco in basso', `${testa('Le mie Scadenze', true)}<div class="demo-scorre">${orbite([assicurazione, carta])}${rosso}<div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre('1 scadenza')}</div>
+      <h2 class="titolo-sezione">Prossime scadenze</h2><ul class="lista">${voce(assicurazione, 'Assicurazione · Fiat', svgAuto('#1e6fd9', 'piccola', 'citycar'))}${voce(carta, "Carta d'identità", iconaDocumento({ tipo: "Carta d'identità" }), '<div class="sotto">N. CA12345AB</div>')}</ul></div>`],
   ];
   const LENTEZZA = 1.14; // più è alto, più la demo è lenta (i tempi qui sopra restano uguali)
   const inizi = []; const DURATA = SCENE.reduce((somma, s) => { inizi.push(somma); return somma + s[0]; }, 0);
@@ -2503,12 +2508,23 @@ function mostraDemo(dopo) {
     tocchi.forEach((quando, k) => {
       const tocco = da + quando, b = toccati[k], r = posti[i][k];
       // un po' a destra e in basso rispetto al centro, ogni volta in modo diverso
-      const storto = [[14, 9], [3, 4], [38, 5], [-26, 6], [22, 3], [-12, 12], [4, 2], [46, 4], [30, 5], [-18, 3]][numero % 10];
+      const storto = [[14, 9], [3, 4], [38, 5], [-26, 6], [24, 5], [30, 4], [22, 3], [-12, 12], [4, 2], [46, 4], [30, 5], [-18, 3]][numero % 12];
       muoviDito([(r.left + r.width / 2 - base.left) / scala - tel.clientLeft + storto[0], (r.top + r.height / 2 - base.top) / scala - tel.clientTop + storto[1]], tocco, da + 130);
       anima(b, [[tocco - 60, { filter: 'brightness(1)', scale: '1' }], [tocco, { filter: 'brightness(1.12)', scale: '.96' }], [tocco + 200, { filter: 'brightness(1)', scale: '1' }]]);
     });
     scene[i].querySelectorAll('[data-appare]').forEach(el => { const t = da + +el.dataset.appare; anima(el, [[t, { opacity: 0 }], [t + 60, { opacity: 1 }]]); });
   });
+  // Alla fine il dito scorre la home verso l'alto, per far vedere l'elenco sotto le schede.
+  const scorre = box.querySelector('.demo-scorre'), via = inizi[inizi.length - 1] + 2350, tirata = 330;
+  const quanto = Math.max(0, (scorre.getBoundingClientRect().bottom - base.bottom) / scala + 30), conDito = Math.min(quanto, 260);
+  muoviDito([250, 560], via, via - 900); dito.splice(-2);
+  const scorsa = [[via + 40, { transform: 'none' }]];
+  for (let k = 1; k <= 14; k++) {
+    const u = k / 14, s = 1 - (1 - u) ** 3; // parte veloce e rallenta da sola, come su un telefono vero
+    scorsa.push([via + 40 + 900 * u, { transform: `translateY(${(-quanto * s).toFixed(1)}px)` }]);
+    if (900 * u <= tirata) dito.push([via + 40 + 900 * u, punto([250 + 10 * u, 560 - Math.min(conDito, quanto * s)], .8)]);
+  }
+  anima(scorre, scorsa);
   const ultimo = dito[dito.length - 1]; dito.push([ultimo[0] + 300, { ...ultimo[1], opacity: 0 }]);
   anima(box.querySelector('.demo-dito'), dito);
   const barra = anima(box.querySelector('.demo-barra i'), [[0, { transform: 'scaleX(0)' }], [DURATA, { transform: 'scaleX(1)' }]]);
