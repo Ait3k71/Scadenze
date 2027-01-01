@@ -1,6 +1,12 @@
 {
-  "versione": "1.59",
+  "versione": "1.60",
   "novita": [
+    {
+      "versione": "1.60",
+      "cose": [
+        "Nei veicoli revisione, bollo, assicurazione e tagliando si scelgono toccando un riquadro colorato"
+      ]
+    },
     {
       "versione": "1.59",
       "cose": [
