@@ -353,6 +353,8 @@ const modelloDocumento = s => {
   const nome = s.tipo && s.tipo !== 'Altro' ? s.tipo : s.nome || '';
   return DISEGNI_DOC.find(([quale]) => quale.test(nome));
 };
+// Altri pagamenti: il tipo si sceglie toccando un riquadro colorato, non da un menu (voluto da Ale).
+const TIPI_PAGAMENTO = { Bolletta: ['💡', 'giallo'], Abbonamento: ['📺', 'viola'], Rata: ['💳', 'blu'], Tassa: ['🧾', 'rosso'], Altro: ['💶', 'petrolio'] };
 const iconaDocumento = s => (modelloDocumento(s) || [])[1] || iconaHtml((trovaArea(s.areaId) || {}).icona || '📄');
 const tintaDocumento = s => 'tinta-' + ((modelloDocumento(s) || [])[2] || 'viola');
 
@@ -1709,13 +1711,13 @@ function schermataTagliando(autoId, tagliandoId) {
   };
 }
 
-// `scheda` dice dove mettere un veicolo nuovo: l'id di una scheda, oppure 'nuova' per crearne una.
+// `scheda` dice dove mettere un veicolo nuovo: l'id di una scheda.
 function schermataModuloAuto(autoId, scheda = 'auto') {
   const esistente = autoId ? trovaAuto(autoId) : null;
   if (autoId && !esistente) return vai('#/');
   const au = esistente || { titolare: '', marca: '', targa: '', colore: '#f7f9fb', forma: 'berlina' };
   let forma = au.forma || 'berlina';
-  intestazione(esistente ? 'Modifica veicolo' : 'Nuovo veicolo', esistente ? '#/auto/' + autoId : scheda === 'nuova' ? '#/nuova-area' : '#/area/' + scheda);
+  intestazione(esistente ? 'Modifica veicolo' : 'Nuovo veicolo', esistente ? '#/auto/' + autoId : '#/area/' + scheda);
   const titolari = [...new Set([...(dati.auto || []).map(x => x.titolare), ...dati.scadenze.map(x => x.rif)].filter(Boolean))].sort();
   let colore = au.colore || ROSSO_AUTO;
   // Scheda in cui sta il veicolo: si sceglie solo se c'è davvero una scelta da fare.
@@ -1787,7 +1789,8 @@ const bannerNome = (tinta, icona, titolo, sotto = '', fine = '') => `<div class=
     <div class="dati"><div class="nome">${esc(titolo)}</div>${sotto ? `<div class="titolare">${esc(sotto)}</div>` : ''}${fine}</div></div>`;
 function bannerScadenza(a, { tipo, nome, rif, data }) {
   const g = data ? giorniMancanti(data) : null, t = tipo === 'Altro' ? '' : tipo, documento = { areaId: a.id, tipo };
-  return bannerNome(a.aRiquadri ? tintaDocumento(documento) : tintaArea(a), a.aRiquadri ? iconaDocumento(documento) : iconaHtml(a.icona),
+  const pagamento = a.id === 'pagamenti' && t && TIPI_PAGAMENTO[t];
+  return bannerNome(a.aRiquadri ? tintaDocumento(documento) : pagamento ? 'tinta-' + pagamento[1] : tintaArea(a), a.aRiquadri ? iconaDocumento(documento) : iconaHtml(pagamento ? pagamento[0] : a.icona),
     nome || t || a.nome, [nome && t, rif].filter(Boolean).join(' · '), g === null ? '' : `<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>`);
 }
 function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
@@ -1817,7 +1820,10 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       ${auto ? bannerAuto(auto) : tipi ? '<div id="banner"></div>' : ''}
-      ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
+      ${tipi && a.id === 'pagamenti' ? `<label id="titolo-tipo">Tipo</label><input type="hidden" id="tipo" value="${esc(tipoAttuale || tipi[0])}">
+      <div class="tipi-pagamento" role="radiogroup" aria-labelledby="titolo-tipo">${tipi.map(t => { const [ico, tinta] = TIPI_PAGAMENTO[t] || TIPI_PAGAMENTO.Altro, si = t === (tipoAttuale || tipi[0]);
+        return `<button type="button" role="radio" aria-checked="${si}" class="tinta-${tinta}" data-pagamento="${esc(t)}"><span aria-hidden="true">${ico}</span>${esc(t)}</button>`; }).join('')}</div>`
+      : tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       ${a.foto ? `<button type="button" class="btn carica-foto" id="carica-foto">📷 Carica foto</button>
       <p class="esito-foto" id="esito-foto" role="status">Fotografa il fronte: numero e date si compilano da soli.</p>` : ''}
@@ -1895,6 +1901,10 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     return $('#rif').value.trim();
   };
   const aggiornaBanner = () => { $('#banner').innerHTML = bannerScadenza(a, { tipo: $('#tipo').value, nome: $('#nome').value.trim(), rif: leggiRif(), data: $('#data').value }); };
+  document.querySelectorAll('[data-pagamento]').forEach(b => b.onclick = () => {
+    $('#tipo').value = b.dataset.pagamento; aggiornaBanner();
+    document.querySelectorAll('[data-pagamento]').forEach(x => x.setAttribute('aria-checked', x === b));
+  });
   if ($('#banner')) { aggiornaBanner(); ['input', 'change'].forEach(ev => $('#modulo').addEventListener(ev, aggiornaBanner, true)); }
   const fotoAttuali = {}; // lato -> foto che si vede adesso
   const mostraAnteprima = (lato, src) => {
@@ -2038,89 +2048,63 @@ function chiediCalendario(s) {
   box.querySelector('#cal-no').onclick = () => { box.remove(); toast('Puoi aggiungerla dopo, aprendo la scadenza'); };
 }
 
-// Nuova scheda per un veicolo: se ne sposta uno che c'è già oppure se ne inserisce uno nuovo.
-function schermataSchedaVeicolo() {
-  intestazione('Scheda veicolo', '#/nuova-area');
-  const spostabili = dati.auto.filter(v => veicoliDi(schedaDi(v)).length > 1);
+// Schede pronte da scegliere in "Nuova scheda": nome, icona, colore e tipi, tutti modificabili.
+const SCHEDE_PRONTE = [
+  ['AFFITTO', '🔑', 'giallo', ['Affitto', 'Condominio', 'Assicurazione casa']],
+  ['BOLLETTE', '💡', 'arancio', ['Luce', 'Gas', 'Acqua', 'Internet']],
+  ['TASSE', '🧾', 'rosso', ['Tari', 'Imu', 'F24']],
+  ['ABBONAMENTI', '📺', 'viola', ['TV', 'Musica', 'Telefono', 'App']],
+  ['CASA', '🏠', 'verde', ['Caldaia', 'Climatizzatore', 'Manutenzione']],
+  ['SALUTE', '🩺', 'rosa', ['Visita medica', 'Dentista', 'Esami', 'Farmaci']],
+  ['ANIMALI', '🐶', 'petrolio', ['Vaccino', 'Antiparassitario', 'Veterinario']],
+  ['PALESTRA', '🏋️', 'blu', ['Abbonamento', 'Certificato medico']],
+  ['SCUOLA', '🎓', 'bordeaux', ['Iscrizione', 'Mensa', 'Gita']],
+];
+function schermataNuovaScheda() {
+  intestazione('Nuova scheda', '#/');
+  const riquadro = (attr, tinta, ico, nome, sotto) => `<button type="button" class="area tinta-${tinta}" ${attr}><span class="ico">${ico}</span><span class="nome">${esc(nome)}</span>${sotto ? `<span class="conta">${esc(sotto)}</span>` : ''}</button>`;
+  // Le schede di base eliminate si possono rimettere da qui.
+  const eliminate = dati.aree.filter(x => x.base && nascosta(x) && (!x.colori || !dati.aree.some(y => y.colori && !y.base)));
   $('#contenuto').innerHTML = `
-    <p class="nota">Tocca il veicolo da mettere in una scheda tutta sua. Le sue scadenze lo seguono.</p>
-    <ul class="lista scelta-veicolo">${spostabili.map(v => `<li><button type="button" data-sposta="${esc(v.id)}">${svgAuto(v.colore || ROSSO_AUTO, '', v.forma)}
-      <span><b>${esc(nomeAuto(v))}</b><small>ora in ${esc(nomeArea(trovaArea(schedaDi(v))))}</small></span></button></li>`).join('')}</ul>
-    <button class="btn" id="veicolo-nuovo">+ Inserisci un veicolo nuovo</button>`;
-  document.querySelectorAll('[data-sposta]').forEach(b => b.onclick = () => {
-    spostaVeicolo(trovaAuto(b.dataset.sposta), 'nuova'); salva(); toast('Scheda creata'); vai('#/');
+    <h2 class="domanda-tipo">Che scheda vuoi creare?</h2>
+    <div class="griglia schede-pronte">${eliminate.map(x => riquadro(`data-rimetti="${esc(x.id)}"`, TINTE_BASE[x.id], iconaHtml(x.icona), x.nome, 'Rimetti la scheda')).join('')}
+      ${SCHEDE_PRONTE.map(([nome, ico, tinta], i) => dati.aree.some(x => x.nome === nome) ? '' : riquadro(`data-pronta="${i}"`, tinta, ico, nome)).join('')}
+      <button type="button" class="area nuova" data-pronta="mia"><span class="ico">+</span><span class="nome">La decido io</span></button></div>`;
+  document.querySelectorAll('[data-rimetti]').forEach(b => b.onclick = () => {
+    delete trovaArea(b.dataset.rimetti).nascosta; salva(); toast('Scheda rimessa'); vai('#/');
   });
-  $('#veicolo-nuovo').onclick = () => vai('#/nuova-auto/nuova');
-}
-
-// Nuova scheda per i documenti, per esempio quelli di un'altra persona: ha foto, numero e titolare come quella di base.
-function schermataSchedaDocumenti() {
-  intestazione('Scheda documenti', '#/nuova-area');
-  const doc = attive().filter(s => (trovaArea(s.areaId) || {}).aRiquadri).sort(perData);
-  $('#contenuto').innerHTML = `
-    <form id="modulo" autocomplete="off">
-      <div id="banner"></div>
-      <label for="nome">Nome della scheda</label>
-      <input id="nome" required placeholder="es. DOCUMENTI ANNA">
-      ${doc.length ? `<label>Documenti da spostare qui <span class="nota">(facoltativo)</span></label>
-      <ul class="lista scelta-veicolo">${doc.map(s => `<li><label><input type="checkbox" name="doc" value="${esc(s.id)}"><span class="ico-doc">${iconaDocumento(s)}</span>
-        <span><b>${esc(s.tipo && s.tipo !== 'Altro' ? s.tipo : (s.nome || 'Documento'))}</b><small>${esc(s.rif || '')}</small></span></label></li>`).join('')}</ul>` : ''}
-      <button class="btn" type="submit">Crea scheda</button>
-    </form>`;
-  const aggiornaBanner = () => { $('#banner').innerHTML = bannerNome('tinta-blu', iconaHtml('📄'), $('#nome').value.trim().toUpperCase() || 'Nuova scheda'); };
-  aggiornaBanner(); $('#nome').oninput = aggiornaBanner;
-  $('#modulo').onsubmit = e => {
-    e.preventDefault();
-    const nome = $('#nome').value.trim().toUpperCase();
-    if (!nome) return toast('Scrivi un nome');
-    const { base, ...campi } = AREE_BASE[1];
-    const area = { ...campi, id: nuovoId(), nome };
-    dati.aree.push(area);
-    document.querySelectorAll('[name=doc]:checked').forEach(c => { trovaScadenza(c.value).areaId = area.id; });
-    salva(); toast('Scheda creata'); vai('#/area/' + area.id);
-  };
+  document.querySelectorAll('[data-pronta]').forEach(b => b.onclick = () => vai('#/nuova-area/' + b.dataset.pronta));
 }
 
 // Nuova scheda oppure (con id) modifica di una scheda già creata.
-function schermataModuloScheda(id) {
+function schermataModuloScheda(id, pronta) {
   const a = id ? trovaArea(id) : null;
   if (id && !a) return vai('#/');
-  intestazione(a ? 'Modifica scheda' : 'Nuova scheda', a ? '#/area/' + id : '#/');
-  let icona = a ? a.icona : ICONE[0];
+  intestazione(a ? 'Modifica scheda' : 'Nuova scheda', a ? '#/area/' + id : '#/nuova-area');
+  const [nomePronto, iconaPronta, tintaPronta, tipiPronti] = (!a && SCHEDE_PRONTE[pronta]) || ['', ICONE[0], '', []];
+  let icona = a ? a.icona : iconaPronta;
   const baseDi = a && a.base ? AREE_BASE.find(b => b.id === a.id) : null;
   // In cima l'icona di base e quella attuale, se non sono già nei gruppi qui sotto.
   const altre = [...new Set([...(baseDi ? [baseDi.icona] : []), ...(a ? [a.icona] : [])])].filter(i => !ICONE.includes(i));
   const gruppi = [...(altre.length ? [['Attuale', altre]] : []), ...GRUPPI_ICONE];
   const tastoIcona = i => `<button type="button" data-i="${esc(i)}" class="${i === icona ? 'scelta' : ''}">${iconaHtml(i)}</button>`;
   $('#contenuto').innerHTML = `
-    ${a ? '' : `<button type="button" class="scheda scheda-veicolo" id="per-veicolo">${svgAuto('#0a55f0', '', 'berlina')}
-      <span><b>Veicolo</b><small>Auto, moto, camper o furgone in una scheda sua</small></span><span class="freccia">›</span></button>
-    <button type="button" class="scheda scheda-veicolo" id="per-documenti"><span class="ico-doc">📄</span>
-      <span><b>Documenti</b><small>Per esempio quelli di un'altra persona</small></span><span class="freccia">›</span></button>
-    ${dati.aree.filter(x => !x.colori && nascosta(x)).map(x => `<button type="button" class="scheda scheda-veicolo" data-rimetti="${esc(x.id)}"><span class="ico-doc">${iconaHtml(x.icona)}</span>
-      <span><b>${esc(x.nome)}</b><small>Rimetti la scheda che avevi eliminato</small></span><span class="freccia">›</span></button>`).join('')}
-    <h2 class="titolo-sezione">Oppure un'altra scheda</h2>`}
     <form id="modulo" autocomplete="off">
       <div id="banner"></div>
       <label for="nome">Nome della scheda</label>
-      <input id="nome" required value="${esc(a ? nomeArea(a) : '')}" placeholder="es. CASA, SALUTE, ANIMALI">
+      <input id="nome" required value="${esc(a ? nomeArea(a) : nomePronto)}" placeholder="es. CASA, SALUTE, ANIMALI">
       ${a && a.colori ? '<p class="nota">Il disegno cambia da solo in base ai veicoli che inserisci.</p>'
         : '<label>Icona</label>' + gruppi.map(([n, l]) => `<div class="nota gruppo-icone">${n}</div><div class="icone">${l.map(tastoIcona).join('')}</div>`).join('')}
       ${a && (a.base || a.colori || a.aRiquadri) ? '' : `<label for="tipi">Tipi di scadenza <span class="nota">(facoltativo, separati da virgola)</span></label>
-      <input id="tipi" value="${esc(a ? (a.tipi || []).filter(t => t !== 'Altro').join(', ') : '')}" placeholder="es. Affitto, Condominio, Caldaia">`}
+      <input id="tipi" value="${esc((a ? a.tipi || [] : tipiPronti).filter(t => t !== 'Altro').join(', '))}" placeholder="es. Affitto, Condominio, Caldaia">`}
       <button class="btn" type="submit">${a ? '💾 Salva scheda' : 'Crea scheda'}</button>
     </form>
     ${a && a.colori && !a.base && veicoliDi('auto').length ? `<button class="btn secondario" id="riunisci">Unisci alla scheda ${esc(nomeArea(trovaArea('auto')))}</button>`
       : a && !a.base && !a.colori ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
   // Il colore di una scheda nuova è quello che avrà davvero in home.
-  const tinta = a ? tintaArea(a) : 'tinta-' + TINTE[dati.aree.filter(x => !x.base && !x.colori && !x.aRiquadri).length % TINTE.length];
+  const tinta = a ? tintaArea(a) : 'tinta-' + (tintaPronta || TINTE[dati.aree.filter(x => !x.base && !x.colori && !x.aRiquadri).length % TINTE.length]);
   const aggiornaBanner = () => { $('#banner').innerHTML = bannerNome(tinta, a && a.colori ? iconaArea(a) : iconaHtml(icona), $('#nome').value.trim().toUpperCase() || (a ? nomeArea(a) : 'Nuova scheda')); };
   aggiornaBanner(); $('#nome').oninput = aggiornaBanner;
-  document.querySelectorAll('[data-rimetti]').forEach(b => b.onclick = () => {
-    delete trovaArea(b.dataset.rimetti).nascosta; salva(); toast('Scheda rimessa'); vai('#/');
-  });
-  if ($('#per-documenti')) $('#per-documenti').onclick = () => vai('#/scheda-documenti');
-  if ($('#per-veicolo')) $('#per-veicolo').onclick = () => vai(dati.auto && dati.auto.some(v => veicoliDi(schedaDi(v)).length > 1) ? '#/scheda-veicolo' : '#/nuova-auto/nuova');
   if ($('#riunisci')) $('#riunisci').onclick = () => {
     veicoliDi(id).forEach(v => spostaVeicolo(v, 'auto'));
     salva(); toast('Schede unite'); vai('#/');
@@ -2135,7 +2119,7 @@ function schermataModuloScheda(id) {
     const scritti = $('#tipi') ? [...new Set($('#tipi').value.split(',').map(t => t.trim()).filter(t => t && t !== 'Altro'))] : [];
     const tipi = scritti.length ? [...scritti, 'Altro'] : [];
     if (!a) {
-      const area = { ...AREA_NUOVA, id: nuovoId(), nome, icona, tipi };
+      const area = { ...AREA_NUOVA, id: nuovoId(), nome, icona, tipi, ...(tintaPronta ? { tinta: tintaPronta } : {}) };
       dati.aree.push(area); salva(); toast('Scheda creata'); return vai('#/area/' + area.id);
     }
     const nomeCambiato = nome !== nomeArea(a);
@@ -2220,7 +2204,7 @@ const FAQ = [
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
-    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
+    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b> e scegli un riquadro, per esempio Affitto o Bollette, oppure <b>La decido io</b>. Nome, icona e tipi si possono sempre cambiare. Se hai più veicoli, apri <b>Modifica veicolo</b> per dare a uno una scheda tutta sua. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
   ['🪐', 'Cosa sono i pianeti in alto?', `
     <p>Sono le tue prossime scadenze, al massimo 4, che girano intorno a <b>Oggi</b>. Il numero dice quanti giorni mancano: la più vicina sta sul cerchio interno e, se mancano 10 giorni o meno, si illumina.</p>
     <p>Tocca un pianeta per aprire quella scadenza. Se non hai scadenze in arrivo i pianeti sono grigi.</p>
@@ -2522,7 +2506,7 @@ function mostraDemo(dopo) {
   box.className = 'demo'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Demo');
   box.innerHTML = `<button type="button" class="demo-chiudi" aria-label="Chiudi la demo">✕</button>
     <div class="demo-frasi">${SCENE.map(s => `<p>${s[2]}</p>`).join('')}</div>
-    <div class="demo-posto"><div class="demo-telefono">${SCENE.map(s => `<div class="demo-scena">${s[3]}</div>`).join('')}<i class="demo-dito"><b></b><svg viewBox="0 0 34 38" width="46" height="52" aria-hidden="true"><path d="M10 5.5a3.6 3.6 0 0 1 7.2 0V16l9.6 1.9c2.700.55 4.500 2.9 4.200 5.600l-1 8.300c-.3 2.500-2.400 4.200-4.900 4.200H15.500c-1.700 0-3.300-.8-4.300-2.200L3.900 23.700c-.9-1.300-.7-3 .5-4s2.900-.9 4 .2L10 21.500z" fill="#fff" stroke="#10201a" stroke-width="2" stroke-linejoin="round"/><path d="M17.2 16v5M21.5 17v4.5M25.8 18v4" stroke="#10201a" stroke-width="1.6" stroke-linecap="round"/></svg></i></div></div>
+    <div class="demo-posto"><div class="demo-telefono">${SCENE.map(s => `<div class="demo-scena">${s[3]}</div>`).join('')}<i class="demo-dito"><b></b><svg viewBox="0 0 34 38" width="36" height="40" aria-hidden="true"><path d="M10 5.5a3.6 3.6 0 0 1 7.2 0V16l9.6 1.9c2.700.55 4.500 2.9 4.200 5.600l-1 8.300c-.3 2.500-2.400 4.200-4.900 4.200H15.500c-1.700 0-3.300-.8-4.300-2.200L3.900 23.700c-.9-1.300-.7-3 .5-4s2.900-.9 4 .2L10 21.500z" fill="#fff" stroke="#10201a" stroke-width="2" stroke-linejoin="round"/><path d="M17.2 16v5M21.5 17v4.5M25.8 18v4" stroke="#10201a" stroke-width="1.6" stroke-linecap="round"/></svg></i></div></div>
     <div class="demo-comandi"><button type="button" class="demo-pausa" aria-label="Metti in pausa"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="ferma" d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/><path class="parti" d="M7 4.2v15.6a.8.8 0 0 0 1.2.7l12.2-7.8a.8.8 0 0 0 0-1.4L8.2 3.5A.8.8 0 0 0 7 4.2z"/></svg></button>
       <div class="demo-linea" role="slider" tabindex="0" aria-label="Avanti e indietro nella demo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="demo-barra"><i></i></div><b class="demo-pomello"><i></i></b></div></div>
     <div class="demo-fine"><button type="button" class="btn secondario" id="demo-rivedi">↻ Rivedi</button><button type="button" class="btn" id="demo-casa">Vai alla home</button></div>`;
@@ -2730,12 +2714,10 @@ function mostra() {
   else if (pagina === 'nuova') schermataModulo(id, null, terzo);
   else if (pagina === 'auto') schermataAuto(id);
   else if (pagina === 'nuova-auto') schermataModuloAuto(null, id);
-  else if (pagina === 'scheda-veicolo') schermataSchedaVeicolo();
-  else if (pagina === 'scheda-documenti') schermataSchedaDocumenti();
   else if (pagina === 'modifica-auto') schermataModuloAuto(id);
   else if (pagina === 'tagliando') schermataTagliando(id, terzo);
   else if (pagina === 'modifica') schermataModulo(null, id);
-  else if (pagina === 'nuova-area') schermataModuloScheda(null);
+  else if (pagina === 'nuova-area') id ? schermataModuloScheda(null, id) : schermataNuovaScheda();
   else if (pagina === 'modifica-scheda') schermataModuloScheda(id);
   else if (pagina === 'impostazioni') schermataImpostazioni();
   else if (pagina === 'faq') schermataFaq(id);
