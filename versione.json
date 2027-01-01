@@ -1,6 +1,13 @@
 {
-  "versione": "1.58",
+  "versione": "1.59",
   "novita": [
+    {
+      "versione": "1.59",
+      "cose": [
+        "Dentro le schede e i veicoli ogni scadenza è un riquadro colorato, con icona, data e giorni che mancano",
+        "Bollo, assicurazione, revisione e tagliando hanno ognuno la sua icona e il suo colore"
+      ]
+    },
     {
       "versione": "1.58",
       "cose": [
