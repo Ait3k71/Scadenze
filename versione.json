@@ -1,6 +1,13 @@
 {
-  "versione": "1.52",
+  "versione": "1.53",
   "novita": [
+    {
+      "versione": "1.53",
+      "cose": [
+        "Toccando Vedi, in cima alle scadenze in arrivo ci sono i livelli: più una scadenza è vicina, più il contenitore è pieno",
+        "La pagina di ogni veicolo ha in alto un riquadro colorato con la targa"
+      ]
+    },
     {
       "versione": "1.52",
       "cose": [
