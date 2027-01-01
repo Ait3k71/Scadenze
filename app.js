@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.51';
+const VERSIONE = '1.52';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.52', cose: [
+    'Nel riquadro rosso in alto tocca Vedi: si apre l\'elenco delle scadenze entro 30 giorni, dalla più vicina alla più lontana',
+    'Ogni scadenza dell\'elenco è in un riquadro grande del colore della sua scheda',
+  ] },
   { versione: '1.51', cose: [
     'Quando aggiungi un documento, dopo il tipo torna l\'avviso che spiega come usare la foto',
   ] },
