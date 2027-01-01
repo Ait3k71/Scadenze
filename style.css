@@ -295,7 +295,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .in-home .barra h1 { color: #cfe84a; }
 .riepilogo { background: var(--accento-tenue); border-color: transparent; }
 .riepilogo.attenzione { background: linear-gradient(#7a0c0f, #991416); border: 0; color: #fff; }
-.riepilogo.attenzione .nota { color: #dcec6a; }
+.riepilogo.attenzione { display: flex; align-items: center; justify-content: space-between; gap: 8px; white-space: nowrap; cursor: pointer; }
+.riepilogo .vedi { flex: none; padding: 4px 12px; border-radius: 999px; background: var(--accento); color: #10201a; font-size: 15px; font-weight: 700; }
+@media (max-width: 360px) { .riepilogo.attenzione { padding: 14px 12px; gap: 6px; font-size: 14px; } .riepilogo .vedi { font-size: 13px; padding: 4px 9px; } }
 .scheda { background: #121413; }
 .scheda input, .scheda select, .scheda textarea, .blocco-box input, .chiedi-nome-box input, .scheda .avviso-scelta, .scheda .campo-data, .scheda .voce-contenuto { background: var(--rialzo); }
 #blocco { background: #000; }
@@ -362,6 +364,13 @@ body:not(.in-home) main > .lista .voce-contenuto { padding: 16px 14px; }
 body:not(.in-home) main > .lista .nome { font-size: 20px; line-height: 1.25; }
 body:not(.in-home) main > .lista .sotto { font-size: 16px; margin-top: 2px; }
 body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px; }
+/* Scadenze in arrivo: ancora più grandi */
+body:not(.in-home) main > .in-arrivo .voce-contenuto { padding: 20px 14px; gap: 6px; }
+body:not(.in-home) main > .in-arrivo .nome { font-size: 22px; }
+body:not(.in-home) main > .in-arrivo .sotto { font-size: 16px; }
+body:not(.in-home) main > .in-arrivo .etichetta { font-size: 16px; }
+.in-arrivo .pallino { display: none; } /* il colore è già nell'etichetta dei giorni */
+@media (max-width: 360px) { body:not(.in-home) main > .in-arrivo .nome { font-size: 20px; } body:not(.in-home) main > .in-arrivo .sotto { font-size: 15px; } body:not(.in-home) main > .in-arrivo .etichetta { font-size: 15px; padding: 4px 9px; } }
 
 /* Simbolo della marca, vicino al nome */
 .nome.con-marca { display: flex; align-items: center; gap: 8px; }

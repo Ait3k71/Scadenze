@@ -1229,7 +1229,7 @@ function schermataHome() {
   const inArrivo = future.filter(imminente);
   let riep;
   if (!dati.scadenze.length) riep = 'Benvenuto! Tocca una scheda per aggiungere la tua prima scadenza.';
-  else if (inArrivo.length) riep = `${SVG_CAMPANELLA} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} nei prossimi 30 giorni.`;
+  else if (inArrivo.length) riep = `${SVG_CAMPANELLA} <b>${inArrivo.length}</b> ${inArrivo.length === 1 ? 'scadenza' : 'scadenze'} entro 30 giorni`;
   else riep = '✅ Tutto tranquillo: nessuna scadenza nei prossimi 30 giorni.';
 
   // Finché l'utente non le sposta: prima le schede con la scadenza più vicina, in fondo quelle senza scadenze in arrivo.
@@ -1242,7 +1242,7 @@ function schermataHome() {
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
   const scadute = [...att.filter(s => giorniMancanti(s.data) < 0), ...archivio.slice(0, MAX_SCADUTE_HOME)].sort(perData).reverse();
   $('#contenuto').innerHTML = `<div id="fascia-aggiorna"></div>${orbiteProssime(future)}
-    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo">${riep}</div>
+    <div class="riepilogo ${inArrivo.length ? 'attenzione' : ''}" id="riepilogo" ${inArrivo.length ? 'role="button" tabindex="0"' : ''}>${inArrivo.length ? `<span class="testo">${riep}</span><span class="vedi">Vedi ›</span>` : riep}</div>
     <div class="griglia" id="griglia">${riquadri}
       <button class="area nuova" id="nuova-area"><span class="ico">+</span><span class="nome">Nuova scheda</span></button>
     </div>
@@ -1256,6 +1256,7 @@ function schermataHome() {
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#orbite').onclick = apriOrbita;
   else if (!dati.scadenze.length) $('#orbite').onclick = () => vai('#/faq/home');
+  if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/in-arrivo');
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   fasciaAggiorna();
   collegaSchede();
@@ -1761,7 +1762,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   const auto = a.colori ? trovaAuto(s.autoId) : null;
   if (a.colori && !auto) return vai('#/');
   if (!esistente && a.foto && !tipoScelto && a.tipi && a.tipi.length > 1) return schermataTipoDocumento(a);
-  const indietro = auto ? '#/auto/' + auto.id : '#/area/' + a.id;
+  const indietro = esistente && daInArrivo ? '#/in-arrivo' : auto ? '#/auto/' + auto.id : '#/area/' + a.id;
   const titoloNuovo = auto ? 'Nuova scadenza' : a.aRiquadri ? 'Nuovo Documento' : a.aggiungi === 'Aggiungi Pagamento' ? 'Nuovo pagamento' : 'Nuova scadenza';
   intestazione(esistente ? 'Modifica' : titoloNuovo, indietro);
   // I tipi della scheda si possono cambiare: una scadenza già salvata tiene comunque il suo.
@@ -2106,6 +2107,14 @@ function schermataModuloScheda(id) {
   };
 }
 
+// Si apre dal riquadro rosso della home: le scadenze entro 30 giorni, dalla più vicina alla più lontana, in grande.
+function schermataInArrivo() {
+  intestazione('Scadenze in arrivo', '#/');
+  const lista = attive().filter(s => giorniMancanti(s.data) >= 0 && imminente(s)).sort(perData);
+  $('#contenuto').innerHTML = lista.length ? `<ul class="lista in-arrivo">${lista.map(voceLista).join('')}</ul>`
+    : '<div class="vuoto">Nessuna scadenza nei prossimi 30 giorni.</div>';
+  collegaVoci();
+}
 function schermataScadute(da) {
   intestazione('🗂️ Scadute', da === 'home' ? '#/' : '#/impostazioni');
   const lista = dati.scadenze.filter(archiviata).sort((x, y) => y.data.localeCompare(x.data));
@@ -2143,7 +2152,8 @@ const FAQ = [
     <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b>. Con <b>Veicolo</b> puoi dare a un mezzo una scheda tutta sua, con <b>Documenti</b> fare una scheda per ogni persona. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
   ['🪐', 'Cosa sono i pianeti in alto?', `
     <p>Sono le tue prossime scadenze, al massimo 4, che girano intorno a <b>Oggi</b>. Il numero dice quanti giorni mancano: la più vicina sta sul cerchio interno e, se mancano 10 giorni o meno, si illumina.</p>
-    <p>Tocca un pianeta per aprire quella scadenza. Se non hai scadenze in arrivo i pianeti sono grigi.</p>`],
+    <p>Tocca un pianeta per aprire quella scadenza. Se non hai scadenze in arrivo i pianeti sono grigi.</p>
+    <p>Nel riquadro rosso sotto i pianeti tocca <b>Vedi</b> per avere l'elenco delle scadenze entro 30 giorni, dalla più vicina alla più lontana.</p>`],
   ['🔔', 'Come ricevo gli avvisi?', NATIVO ? `
     <p>Arrivano da soli come notifiche, nei giorni scelti, anche ad app chiusa. <b>Non devi aggiungere niente al calendario</b>: basta salvare la scadenza.</p>
     <p>Al primo avvio, quando il telefono te lo chiede, tocca <b>Consenti</b>.</p>
@@ -2463,10 +2473,12 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Navigazione ----------
+let daInArrivo = false; // una scadenza aperta da "Scadenze in arrivo" poi torna lì
 function mostra() {
   if (!sbloccata) return;
   const [, pagina, id, terzo] = (location.hash || '#/').split('/');
   window.scrollTo(0, 0);
+  if (pagina !== 'modifica') daInArrivo = pagina === 'in-arrivo';
   if (pagina === 'area') schermataArea(id);
   else if (pagina === 'nuova') schermataModulo(id, null, terzo);
   else if (pagina === 'auto') schermataAuto(id);
@@ -2481,6 +2493,7 @@ function mostra() {
   else if (pagina === 'impostazioni') schermataImpostazioni();
   else if (pagina === 'faq') schermataFaq(id);
   else if (pagina === 'contatti') schermataContatti();
+  else if (pagina === 'in-arrivo') schermataInArrivo();
   else if (pagina === 'scadute') schermataScadute(id);
   else schermataHome();
 }
