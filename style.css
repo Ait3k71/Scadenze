@@ -191,12 +191,12 @@ form label.mini, .mini {
 .banner-scadenza .ico { position: relative; flex: none; width: 108px; display: flex; align-items: center; justify-content: center; font-size: 66px; line-height: 1; }
 .banner-scadenza .nome { font-size: 22px; overflow-wrap: anywhere; } .banner-scadenza .titolare { margin-top: 4px; overflow-wrap: anywhere; } .banner-scadenza .etichetta { display: inline-block; margin-top: 10px; }
 .banner-scadenza .ico { flex-wrap: wrap; } .banner-scadenza .ico .svg-auto { width: 104px; height: 52px; }
-.tipi-pagamento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.tipi-pagamento button { display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 8px 10px; border: 0; border-radius: 18px; background: linear-gradient(var(--da), var(--a)); color: #fff; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
-.tipi-pagamento span { flex: none; font-size: 28px; line-height: 1; } .tipi-pagamento .tinta-giallo { color: #1f2a26; } .tipi-pagamento button:last-child:nth-child(odd) { grid-column: 1 / -1; }
-.tipi-pagamento [aria-checked=true] { box-shadow: 0 0 0 3px #000, 0 0 0 6px var(--accento); }
+.tipi-riquadri { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tipi-riquadri button { display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 8px 10px; border: 0; border-radius: 18px; background: linear-gradient(var(--da), var(--a)); color: #fff; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
+.tipi-riquadri span { flex: none; font-size: 28px; line-height: 1; } .tipi-riquadri .tinta-giallo { color: #1f2a26; } .tipi-riquadri button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.tipi-riquadri [aria-checked=true] { box-shadow: 0 0 0 3px #000, 0 0 0 6px var(--accento); }
 .schede-pronte .area { min-height: 128px; }
-@media (max-width: 360px) { .tipi-pagamento button { padding: 8px; gap: 5px; font-size: 12.5px; } .tipi-pagamento span { font-size: 20px; } }
+@media (max-width: 360px) { .tipi-riquadri button { padding: 8px; gap: 5px; font-size: 12.5px; } .tipi-riquadri span { font-size: 20px; } }
 .banner-auto.tinta-giallo { color: #1f2a26; }
 .targa-vera { display: inline-flex; max-width: 100%; margin-top: 9px; border-radius: 6px; background: linear-gradient(90deg, #1d4fa8 9px, #fff 9px calc(100% - 9px), #1d4fa8 calc(100% - 9px)); color: #14181c; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .targa-vera span { padding: 3px 16px; font-size: 19px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -240,7 +240,7 @@ form label.mini, .mini {
 .demo-auto { display: flex; justify-content: center; } .demo-auto .svg-auto { width: 190px; height: 95px; }
 .demo-scena label { display: block; margin: 16px 0 6px; font-weight: 600; font-size: 16px; } .demo-campo { display: flex; align-items: center; min-height: 54px; padding: 0 14px; border-radius: 14px; background: var(--rialzo); font-size: 19px; } .demo-scena .btn { margin-top: 24px; text-align: center; }
 .demo-scena h2 { margin: 4px 0 14px; font-size: 22px; } .demo-tipo { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 11px 14px; border-radius: 16px; background: var(--rialzo); font-size: 19px; font-weight: 600; }
-.demo-avviso { position: relative; } .demo-avviso .si { position: absolute; inset: 0; } .demo-avviso .avviso-scelta { background: var(--rialzo); white-space: nowrap; }
+.demo-avviso { position: relative; } .demo-scelto { position: absolute; inset: 0; border-radius: 18px; box-shadow: 0 0 0 3px #000, 0 0 0 6px var(--accento); } .demo-scena .tipi-riquadri button { width: 100%; min-height: 50px; } .demo-avviso .si { position: absolute; inset: 0; } .demo-avviso .avviso-scelta { background: var(--rialzo); white-space: nowrap; }
 .demo-scorre .titolo-sezione { margin: 28px 0 12px; font-size: 20px; }
 .demo-foto { width: 320px; height: 400px; margin: 22px auto 0; border-radius: 6px; overflow: hidden; }
 .demo-foto text, .demo-mini text { font-family: inherit; } .demo-foto .angolo { transition: none; }
