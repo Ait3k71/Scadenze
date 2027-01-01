@@ -61,8 +61,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "v1.55.${{ github.run_number }}" LeMieScadenze.apk \
-            --title "Le mie Scadenze 1.55.${{ github.run_number }}" \
+          gh release create "v1.56.${{ github.run_number }}" LeMieScadenze.apk \
+            --title "Le mie Scadenze 1.56.${{ github.run_number }}" \
             --notes "Scarica LeMieScadenze.apk qui sotto e aprilo sul telefono Android." \
             --latest
 
