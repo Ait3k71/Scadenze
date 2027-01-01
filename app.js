@@ -1515,10 +1515,10 @@ function riquadroScadenza(x) {
         ${campanella([x])}<span class="matita">${SVG_MATITA}</span><span class="ico">${ico}</span>
         <span class="nome">${esc(x.nome || tipo || 'Scadenza')}</span>
         ${riga ? `<span class="conta">${esc(riga)}</span>` : ''}
-        <span class="conta">${dataBella(x.data).replace(/[a-zàì]{4,}/, m => m.slice(0, 3))}${x.ripeti ? ' 🔁' : ''}</span>
+        <span class="conta">${dataBella(x.data)}${x.ripeti ? ' 🔁' : ''}</span>
         <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`;
 }
-const grigliaScadenze = (lista, nuova) => `<div class="griglia griglia-scadenze">${lista.map(riquadroScadenza).join('')}
+const grigliaScadenze = (lista, nuova) => `<div class="griglia griglia-larga">${lista.map(riquadroScadenza).join('')}
       <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">${nuova}</span></button></div>`;
 function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
@@ -1603,7 +1603,7 @@ function schermataArea(id) {
   let elenco;
   if (a.colori) {
     // AUTO: un riquadro per ogni auto + "Nuova auto"
-    elenco = `<div class="griglia">${veicoliDi(id).map(au => {
+    elenco = `<div class="griglia griglia-larga">${veicoliDi(id).map(au => {
       const sueAu = sue.filter(x => x.autoId === au.id);
       return `<div class="area riquadro-auto tinta-verde" data-auto="${esc(au.id)}" role="button" tabindex="0">
         ${campanella(sueAu)}<button type="button" class="matita" data-matita="${esc(au.id)}" aria-label="Modifica ${esc(nomeAuto(au))}">${SVG_MATITA}</button><span class="ico">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}</span>
@@ -1615,7 +1615,7 @@ function schermataArea(id) {
       <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">Nuovo veicolo</span></button></div>`;
   } else if (a.aRiquadri) {
     // DOCUMENTI: un riquadro per ogni documento + "Nuovo Documento"
-    elenco = `<div class="griglia">${sue.map(x => { const g = giorniMancanti(x.data); return `
+    elenco = `<div class="griglia griglia-larga">${sue.map(x => { const g = giorniMancanti(x.data); return `
       <div class="area riquadro-doc ${tintaDocumento(x)}" data-doc="${esc(x.id)}" role="button" tabindex="0">
         <span class="matita">${SVG_MATITA}</span><span class="ico">${iconaDocumento(x)}</span>
         <span class="nome">${esc(x.tipo && x.tipo !== 'Altro' ? x.tipo : (x.nome || 'Documento'))}</span>
@@ -2492,7 +2492,7 @@ function mostraDemo(dopo) {
   const testa = (t, home) => `<div class="demo-testa${home ? ' casa' : ''}">${home ? '' : '<i>‹</i>'}<b>${t}</b></div>`;
   const lettere = (t, tempi) => [...t].map((c, i) => `<span data-appare="${tempi[i]}">${esc(c)}</span>`).join('');
   const rosso = (n = 1) => `<div class="riepilogo attenzione"><span class="testo">${SVG_CAMPANELLA} <b>${n}</b> ${n === 1 ? 'scadenza' : 'scadenze'} entro 30 giorni</span><span class="vedi">Vedi ›</span></div>`;
-  const nuovo = nome => `<div class="griglia"><div class="area nuova"><span class="ico" data-tocca>+</span><span class="nome">${nome}</span></div></div>`;
+  const nuovo = nome => `<div class="griglia griglia-larga"><div class="area nuova"><span class="ico" data-tocca>+</span><span class="nome">${nome}</span></div></div>`;
   const tipoDoc = (t, tocca = '') => `<div class="demo-tipo" ${tocca}><span class="ico-doc">${iconaDocumento({ tipo: t })}</span><span>${esc(t)}</span></div>`;
   // Documento inventato per la foto: appoggiato storto sul tavolo, poi ritagliato e dritto.
   const tessera = `<rect width="250" height="158" rx="10" fill="#e9f1f4"/><rect width="250" height="30" rx="10" fill="#7fb3c8"/><rect y="20" width="250" height="10" fill="#7fb3c8"/><text x="12" y="20" font-size="13" font-weight="700" fill="#12303c">CARTA D'IDENTITÀ</text><text x="238" y="20" font-size="10" text-anchor="end" fill="#12303c">ESEMPIO</text>
