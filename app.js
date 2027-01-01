@@ -2453,6 +2453,7 @@ function mostraDemo(dopo) {
       <label>Num. Documento</label><div class="demo-campo"><span data-appare="1330">CA12345AB</span></div><label>Data di scadenza</label><div class="demo-campo"><span data-appare="1490">📅 ${dataBella(carta.data)}</span></div><div class="btn" data-tocca>💾 Salva</div>`],
     [2300, [], '<b>Fatto!</b> Le trovi tutte in alto', `${testa('Le mie Scadenze', true)}${orbite([assicurazione, carta])}${rosso}<div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre('1 scadenza')}</div>`],
   ];
+  const LENTEZZA = 1.14; // più è alto, più la demo è lenta (i tempi qui sopra restano uguali)
   const inizi = []; const DURATA = SCENE.reduce((somma, s) => { inizi.push(somma); return somma + s[0]; }, 0);
   if (!dati.impostazioni.demoVista) { dati.impostazioni.demoVista = true; salva(); } // in home "Guarda demo" diventa "Rivedi demo"
   const box = document.createElement('div');
@@ -2471,7 +2472,7 @@ function mostraDemo(dopo) {
   const anima = (el, passi, easing = 'linear') => {
     if (passi[0][0] > 0) passi.unshift([0, passi[0][1]]);
     if (passi[passi.length - 1][0] < DURATA) passi.push([DURATA, passi[passi.length - 1][1]]);
-    const a = el.animate(passi.map(([t, stile]) => ({ ...stile, offset: t / DURATA, easing })), { duration: DURATA, fill: 'both' });
+    const a = el.animate(passi.map(([t, stile]) => ({ ...stile, offset: t / DURATA, easing })), { duration: DURATA * LENTEZZA, fill: 'both' });
     animazioni.push(a); return a;
   };
   const scene = [...box.querySelectorAll('.demo-scena')], frasi = [...box.querySelectorAll('.demo-frasi p')];
