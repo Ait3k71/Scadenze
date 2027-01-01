@@ -236,6 +236,12 @@ form .testata-auto { margin: 4px 0 6px; }
 .demo-scena h2 { margin: 4px 0 14px; font-size: 22px; } .demo-tipo { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 11px 14px; border-radius: 16px; background: var(--rialzo); font-size: 19px; font-weight: 600; }
 .demo-avviso { position: relative; } .demo-avviso .si { position: absolute; inset: 0; } .demo-avviso .avviso-scelta { background: var(--rialzo); white-space: nowrap; }
 .demo-scorre .titolo-sezione { margin: 28px 0 12px; font-size: 20px; }
+.demo-foto { width: 320px; height: 400px; margin: 22px auto 0; border-radius: 6px; overflow: hidden; }
+.demo-foto text, .demo-mini text { font-family: inherit; } .demo-foto .angolo { transition: none; }
+.demo-foto ~ .btn { margin-top: 20px; } .demo-foto ~ .btn.secondario { margin-top: 8px; }
+.demo-modulo .btn:first-child { margin-top: 0; } .demo-modulo .btn { margin-top: 16px; } .demo-modulo label { margin-top: 12px; } .demo-modulo .demo-campo { min-height: 50px; }
+.demo-esito { position: relative; height: 29px; } .demo-esito p { position: absolute; left: 0; top: 0; } .demo-esito .legge { animation: none; }
+.demo-mini { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-weight: 600; font-size: 16px; } .demo-mini svg { width: 118px; height: 75px; border-radius: 6px; }
 .demo-testa { z-index: 2; } .demo-testa.casa { margin: -20px -16px 0; padding: 20px 16px 16px; height: 80px; background: #000; }
 .demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: rgba(255,255,255,.6); border: 2px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
 .demo-barra { width: 200px; height: 5px; margin: 14px 0; border-radius: 5px; background: rgba(255,255,255,.17); overflow: hidden; } .demo-barra i { display: block; height: 100%; background: var(--accento); transform-origin: 0 0; }
