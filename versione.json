@@ -1,6 +1,13 @@
 {
-  "versione": "1.54",
+  "versione": "1.55",
   "novita": [
+    {
+      "versione": "1.55",
+      "cose": [
+        "La demo si può mettere in pausa, con il tasto o toccando il telefono",
+        "Trascina la linea sotto la demo per andare avanti o indietro"
+      ]
+    },
     {
       "versione": "1.54",
       "cose": [
