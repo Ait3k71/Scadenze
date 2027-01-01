@@ -234,7 +234,7 @@ form .testata-auto { margin: 4px 0 6px; }
 .demo-auto { display: flex; justify-content: center; } .demo-auto .svg-auto { width: 190px; height: 95px; }
 .demo-scena label { display: block; margin: 16px 0 6px; font-weight: 600; font-size: 16px; } .demo-campo { display: flex; align-items: center; min-height: 54px; padding: 0 14px; border-radius: 14px; background: var(--rialzo); font-size: 19px; } .demo-scena .btn { margin-top: 24px; text-align: center; }
 .demo-scena h2 { margin: 4px 0 14px; font-size: 22px; } .demo-tipo { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; padding: 11px 14px; border-radius: 16px; background: var(--rialzo); font-size: 19px; font-weight: 600; }
-.demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 32px; height: 32px; margin: -16px; border-radius: 50%; background: rgba(255,255,255,.55); border: 2px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+.demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: rgba(255,255,255,.6); border: 2px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
 .demo-barra { width: 200px; height: 5px; margin: 14px 0; border-radius: 5px; background: rgba(255,255,255,.17); overflow: hidden; } .demo-barra i { display: block; height: 100%; background: var(--accento); transform-origin: 0 0; }
 .demo-fine { display: flex; gap: 12px; width: 100%; max-width: 360px; visibility: hidden; } .demo.finita .demo-fine { visibility: visible; } .demo-fine .btn { flex: 1; margin: 0; }
 .chiedi-nome-box label { margin-top: 0; font-weight: 600; font-size: 18px; }
