@@ -27,9 +27,15 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.57';
+const VERSIONE = '1.58';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.58', cose: [
+    'In ogni pagina in cui crei o modifichi qualcosa c\'è in alto un riquadro colorato, con il nome che scrivi e l\'icona che scegli',
+    'Nuova scheda: scegli tra riquadri colorati già pronti, come Affitto, Bollette o Salute, oppure decidi tutto tu',
+    'Altri pagamenti: bolletta, abbonamento, rata e tassa si scelgono toccando un riquadro colorato',
+    'Icone da scegliere più grandi e una manina bianca nella demo',
+  ] },
   { versione: '1.57', cose: [
     'L\'app ha una nuova icona: un calendario in orbita. Su iPhone, chi ha già l\'app continua a vedere quella di prima',
   ] },
