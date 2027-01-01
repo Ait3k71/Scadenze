@@ -358,6 +358,9 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .orb-sopra b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; }
 .orb-nome { font-size: 20px; font-weight: 700; letter-spacing: -.4px; line-height: 1.2; margin: 3px 0 2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .orb-data { font-size: 14px; opacity: .85; }
+/* App ancora vuota: la demo si apre da qui finché non c'è la prima scadenza */
+.orb-demo { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; margin-top: 9px; padding: 8px 14px; border-radius: 999px; background: var(--accento); color: #10201a; font-size: 15px; font-weight: 700; white-space: nowrap; animation: demo-play 1.8s ease-in-out infinite; } .orb-demo span { font-size: 12px; }
+@media (max-width: 360px) { .orb-demo { padding: 7px 10px; font-size: 13px; } }
 @keyframes orb-gira { from { transform: rotate(0deg) translateX(var(--r)) rotate(0deg); } to { transform: rotate(360deg) translateX(var(--r)) rotate(-360deg); } }
 @keyframes orb-attenua { 0%, 100% { opacity: .4; } 50% { opacity: 1; } }
 @keyframes orb-accende { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }

@@ -1193,7 +1193,7 @@ function intestazione(titolo, indietro) {
 
 // Orbite in cima alla home: "Oggi" al centro e le prossime scadenze (al massimo 4) che gli girano intorno.
 // La più vicina sta sul cerchio interno; il testo accanto si alterna, una scadenza alla volta.
-// Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo si apre la guida.
+// Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo parte la demo.
 const COLORI_ORBITE = ['#ff6b6b', '#ffb93d', '#cfe84a', '#4fcf80'];
 const MISURE_ORBITE = [22, 24, 26, 28]; // la più vicina a oggi è la pallina più piccola, la più lontana la più grande (voluto da Ale)
 const GIRO_ORBITE = 10, TURNO_ORBITE = 2.5; // secondi: un giro del cerchio esterno, e quanto resta ogni testo
@@ -1217,7 +1217,7 @@ function orbiteProssime(future) {
       return `<div class="orb-voce" data-orbita="${esc(s.id)}" ${n > 1 ? `style="animation:orb-turno${n} ${n * TURNO_ORBITE}s ease ${(i - n) * TURNO_ORBITE}s infinite both"` : ''}>
         <div class="orb-sopra"><b style="background:${COLORI_ORBITE[i]}"></b>${quando}</div><div class="orb-nome">${esc(titoloScadenza(s))}</div><div class="orb-data">${dataBella(s.data)}</div></div>`;
     }).join('')
-    : `<div class="orb-voce"><div class="orb-sopra">Prossima scadenza</div><div class="orb-nome">${vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo'}</div><div class="orb-data">${vuota ? 'Come si fa? Tocca qui per la guida ›' : 'Qui vedrai i giorni che mancano'}</div></div>`;
+    : `<div class="orb-voce"><div class="orb-sopra">Prossima scadenza</div><div class="orb-nome">${vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo'}</div>${vuota ? '<div class="orb-demo"><span aria-hidden="true">▶</span> Guarda demo</div>' : '<div class="orb-data">Qui vedrai i giorni che mancano</div>'}</div>`;
   return `<div class="orbite${n || vuota ? '' : ' fermo'}" id="orbite" ${n || vuota ? 'role="button" tabindex="0"' : ''}>
     <div class="orb-cielo" aria-hidden="true"><i class="orb-giro" style="--r:31px"></i><i class="orb-giro" style="--r:62px"></i><i class="orb-oggi">Oggi</i>${palle}</div>
     <div class="orb-info">${testi}</div></div>`;
@@ -1263,7 +1263,7 @@ function schermataHome() {
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#orbite').onclick = apriOrbita;
-  else if (!dati.scadenze.length) $('#orbite').onclick = () => vai('#/faq/home');
+  else if (!dati.scadenze.length) $('#orbite').onclick = mostraDemo; // finché non c'è la prima scadenza
   if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/in-arrivo');
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   fasciaAggiorna();
