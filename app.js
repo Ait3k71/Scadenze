@@ -1724,6 +1724,7 @@ function schermataModuloAuto(autoId, scheda = 'auto') {
     ...(veicoliDi(attuale).length > 1 ? [['nuova', '+ Una scheda tutta sua']] : [])] : [];
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
+      <div id="banner"></div>
       <label for="titolare">Titolare</label>
       <input id="titolare" list="lista-titolari" value="${esc(esistente ? au.titolare : mioNome())}" placeholder="${esc(esempioNome())}" required>
       <datalist id="lista-titolari">${titolari.map(t => `<option value="${esc(t)}">`).join('')}</datalist>
@@ -1745,14 +1746,17 @@ function schermataModuloAuto(autoId, scheda = 'auto') {
     ${esistente ? '<button class="btn pericolo" id="elimina-auto">Elimina veicolo</button>' : ''}`;
   if (esistente) $('#elimina-auto').onclick = () => eliminaVeicolo(esistente);
   $('#targa').oninput = e => { const p = e.target.selectionStart; e.target.value = e.target.value.toUpperCase(); e.target.setSelectionRange(p, p); };
+  const aggiornaBanner = () => { $('#banner').innerHTML = bannerAuto({ ...au, titolare: $('#titolare').value.trim(), marca: $('#marca').value, targa: $('#targa').value.trim().toUpperCase(), colore, forma }); };
+  $('#modulo').addEventListener('input', aggiornaBanner);
   const mostraMarca = () => { const m = $('#marca').value; $('#scegli-marca').innerHTML = `${simboloMarca(m)}<span>${esc(m || '— scegli la marca —')}</span>`; };
   mostraMarca();
   $('#scegli-marca').onclick = async () => {
     const m = await apriMarche($('#marca').value, marchePer(forma));
-    if (m && $('#marca')) { $('#marca').value = m; mostraMarca(); }
+    if (m && $('#marca')) { $('#marca').value = m; mostraMarca(); aggiornaBanner(); }
   };
   // Le anteprime si aggiornano: forme nel colore scelto, colori nella forma scelta.
   const disegna = () => {
+    aggiornaBanner();
     $('#forme').innerHTML = Object.entries(FORME_AUTO).map(([k, f]) => `<button type="button" data-forma="${k}" class="${k === forma ? 'scelto' : ''}">${svgAuto(colore, '', k)}<span>${f.nome}</span></button>`).join('');
     $('#colori').innerHTML = COLORI_AUTO.map(([c, n]) => `<button type="button" data-colore="${c}" title="${n}" class="${c === colore ? 'scelto' : ''}">${svgAuto(c, '', forma)}</button>`).join('');
     document.querySelectorAll('[data-forma]').forEach(b => b.onclick = () => { forma = b.dataset.forma; if (!marchePer(forma).includes($('#marca').value)) { $('#marca').value = ''; mostraMarca(); } disegna(); });
@@ -1778,12 +1782,13 @@ function schermataModuloAuto(autoId, scheda = 'auto') {
   };
 }
 
-// Stesso riquadro per le scadenze che non sono di un veicolo: colore e icona della scheda. Si aggiorna mentre si compila.
+// Stesso riquadro dove non c'è un veicolo: il titolo è il nome che uno scrive, e cambia mentre si compila.
+const bannerNome = (tinta, icona, titolo, sotto = '', fine = '') => `<div class="banner-auto banner-scadenza ${tinta}"><span class="ico" aria-hidden="true">${icona}</span>
+    <div class="dati"><div class="nome">${esc(titolo)}</div>${sotto ? `<div class="titolare">${esc(sotto)}</div>` : ''}${fine}</div></div>`;
 function bannerScadenza(a, { tipo, nome, rif, data }) {
-  const g = data ? giorniMancanti(data) : null, titolo = tipo && tipo !== 'Altro' ? tipo : nome || a.nome;
-  const sotto = [titolo === nome ? '' : nome, rif].filter(Boolean).join(' · ');
-  return `<div class="banner-auto banner-scadenza ${a.aRiquadri ? tintaDocumento({ areaId: a.id, tipo }) : tintaArea(a)}"><span class="ico" aria-hidden="true">${a.aRiquadri ? iconaDocumento({ areaId: a.id, tipo }) : iconaHtml(a.icona)}</span>
-    <div class="dati"><div class="nome">${esc(titolo)}</div>${sotto ? `<div class="titolare">${esc(sotto)}</div>` : ''}${g === null ? '' : `<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>`}</div></div>`;
+  const g = data ? giorniMancanti(data) : null, t = tipo === 'Altro' ? '' : tipo, documento = { areaId: a.id, tipo };
+  return bannerNome(a.aRiquadri ? tintaDocumento(documento) : tintaArea(a), a.aRiquadri ? iconaDocumento(documento) : iconaHtml(a.icona),
+    nome || t || a.nome, [nome && t, rif].filter(Boolean).join(' · '), g === null ? '' : `<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>`);
 }
 function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   const esistente = scadenzaId ? trovaScadenza(scadenzaId) : null;
@@ -2054,6 +2059,7 @@ function schermataSchedaDocumenti() {
   const doc = attive().filter(s => (trovaArea(s.areaId) || {}).aRiquadri).sort(perData);
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
+      <div id="banner"></div>
       <label for="nome">Nome della scheda</label>
       <input id="nome" required placeholder="es. DOCUMENTI ANNA">
       ${doc.length ? `<label>Documenti da spostare qui <span class="nota">(facoltativo)</span></label>
@@ -2061,6 +2067,8 @@ function schermataSchedaDocumenti() {
         <span><b>${esc(s.tipo && s.tipo !== 'Altro' ? s.tipo : (s.nome || 'Documento'))}</b><small>${esc(s.rif || '')}</small></span></label></li>`).join('')}</ul>` : ''}
       <button class="btn" type="submit">Crea scheda</button>
     </form>`;
+  const aggiornaBanner = () => { $('#banner').innerHTML = bannerNome('tinta-blu', iconaHtml('📄'), $('#nome').value.trim().toUpperCase() || 'Nuova scheda'); };
+  aggiornaBanner(); $('#nome').oninput = aggiornaBanner;
   $('#modulo').onsubmit = e => {
     e.preventDefault();
     const nome = $('#nome').value.trim().toUpperCase();
@@ -2093,6 +2101,7 @@ function schermataModuloScheda(id) {
       <span><b>${esc(x.nome)}</b><small>Rimetti la scheda che avevi eliminato</small></span><span class="freccia">›</span></button>`).join('')}
     <h2 class="titolo-sezione">Oppure un'altra scheda</h2>`}
     <form id="modulo" autocomplete="off">
+      <div id="banner"></div>
       <label for="nome">Nome della scheda</label>
       <input id="nome" required value="${esc(a ? nomeArea(a) : '')}" placeholder="es. CASA, SALUTE, ANIMALI">
       ${a && a.colori ? '<p class="nota">Il disegno cambia da solo in base ai veicoli che inserisci.</p>'
@@ -2103,6 +2112,10 @@ function schermataModuloScheda(id) {
     </form>
     ${a && a.colori && !a.base && veicoliDi('auto').length ? `<button class="btn secondario" id="riunisci">Unisci alla scheda ${esc(nomeArea(trovaArea('auto')))}</button>`
       : a && !a.base && !a.colori ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
+  // Il colore di una scheda nuova è quello che avrà davvero in home.
+  const tinta = a ? tintaArea(a) : 'tinta-' + TINTE[dati.aree.filter(x => !x.base && !x.colori && !x.aRiquadri).length % TINTE.length];
+  const aggiornaBanner = () => { $('#banner').innerHTML = bannerNome(tinta, a && a.colori ? iconaArea(a) : iconaHtml(icona), $('#nome').value.trim().toUpperCase() || (a ? nomeArea(a) : 'Nuova scheda')); };
+  aggiornaBanner(); $('#nome').oninput = aggiornaBanner;
   document.querySelectorAll('[data-rimetti]').forEach(b => b.onclick = () => {
     delete trovaArea(b.dataset.rimetti).nascosta; salva(); toast('Scheda rimessa'); vai('#/');
   });
@@ -2113,7 +2126,7 @@ function schermataModuloScheda(id) {
     salva(); toast('Schede unite'); vai('#/');
   };
   document.querySelectorAll('[data-i]').forEach(b => b.onclick = () => {
-    document.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('scelta', x === b)); icona = b.dataset.i;
+    document.querySelectorAll('[data-i]').forEach(x => x.classList.toggle('scelta', x === b)); icona = b.dataset.i; aggiornaBanner();
   });
   $('#modulo').onsubmit = e => {
     e.preventDefault();
