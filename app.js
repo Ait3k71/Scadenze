@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.54';
+const VERSIONE = '1.55';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.55', cose: [
+    'La demo si può mettere in pausa, con il tasto o toccando il telefono',
+    'Trascina la linea sotto la demo per andare avanti o indietro',
+  ] },
   { versione: '1.54', cose: [
     'Guarda demo: un breve filmato mostra come aggiungere un veicolo, una scadenza e la foto di un documento',
     'La demo si rivede quando vuoi dalla guida, con il tasto in alto',
