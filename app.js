@@ -1854,7 +1854,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   const auto = a.colori ? trovaAuto(s.autoId) : null;
   if (a.colori && !auto) return vai('#/');
   if (!esistente && a.foto && !tipoScelto && a.tipi && a.tipi.length > 1) return schermataTipoDocumento(a);
-  const indietro = esistente && daInArrivo ? '#/in-arrivo' : auto ? '#/auto/' + auto.id : '#/area/' + a.id;
+  const indietro = esistente && provenienza ? provenienza : auto ? '#/auto/' + auto.id : '#/area/' + a.id;
   const titoloNuovo = auto ? 'Nuova scadenza' : a.aRiquadri ? 'Nuovo Documento' : a.aggiungi === 'Aggiungi Pagamento' ? 'Nuovo pagamento' : 'Nuova scadenza';
   intestazione(esistente ? 'Modifica' : titoloNuovo, indietro);
   // I tipi della scheda si possono cambiare: una scadenza già salvata tiene comunque il suo.
@@ -2742,12 +2742,15 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- Navigazione ----------
-let daInArrivo = false; // una scadenza aperta da "Scadenze in arrivo" poi torna lì
+let provenienza, altezzaHome = 0; // da quale elenco è stata aperta la scadenza, e a che punto era la home
 function mostra() {
   if (!sbloccata) return;
   const [, pagina, id, terzo] = (location.hash || '#/').split('/');
-  window.scrollTo(0, 0);
-  if (pagina !== 'modifica') daInArrivo = pagina === 'in-arrivo';
+  const inHome = document.body.classList.contains('in-home');
+  if (pagina === 'modifica' && inHome) altezzaHome = window.scrollY;
+  const torna = !pagina && provenienza === '#/' && !inHome ? altezzaHome : 0;
+  // Chi apre una scadenza dalla home o da "Scadenze in arrivo" torna lì con la freccia, non nella sua scheda (voluto da Ale).
+  if (pagina !== 'modifica') { provenienza = { 'in-arrivo': '#/in-arrivo', '': '#/' }[pagina || '']; if (pagina) altezzaHome = 0; }
   if (pagina === 'area') schermataArea(id);
   else if (pagina === 'nuova') schermataModulo(id, null, terzo);
   else if (pagina === 'auto') schermataAuto(id);
@@ -2763,6 +2766,7 @@ function mostra() {
   else if (pagina === 'in-arrivo') schermataInArrivo();
   else if (pagina === 'scadute') schermataScadute(id);
   else schermataHome();
+  window.scrollTo(0, torna);
 }
 $('#btn-impostazioni').onclick = () => vai('#/impostazioni');
 window.addEventListener('hashchange', mostra);
