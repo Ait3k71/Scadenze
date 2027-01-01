@@ -1,9 +1,9 @@
 // Fa funzionare l'app anche senza internet.
-const CACHE = 'scadenze-v59';
+const CACHE = 'scadenze-v60';
 // Il programma che legge le foto pesa: ha una memoria sua, che resta anche quando l'app si aggiorna. Se cambia, cambiare il numero.
 const CACHE_LETTURA = 'scadenze-lettura-1';
 const FILE = ['./', './index.html', './style.css', './app.js', './manifest.json',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+  './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable.png', './icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILE.map(f => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));

@@ -5,6 +5,6 @@
   "backgroundColor": "#000000",
   "plugins": {
     "SystemBars": { "style": "DARK" },
-    "LocalNotifications": { "smallIcon": "ic_stat_scadenze", "iconColor": "#1f4e79" }
+    "LocalNotifications": { "smallIcon": "ic_stat_scadenze", "iconColor": "#0f7459" }
   }
 }
