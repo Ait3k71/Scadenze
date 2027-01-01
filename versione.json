@@ -1,6 +1,12 @@
 {
-  "versione": "1.60",
+  "versione": "1.61",
   "novita": [
+    {
+      "versione": "1.61",
+      "cose": [
+        "In Scadenze in arrivo scorri una scadenza a destra se è già evasa, a sinistra per eliminarla"
+      ]
+    },
     {
       "versione": "1.60",
       "cose": [
