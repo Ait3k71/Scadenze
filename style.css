@@ -513,7 +513,7 @@ body:not(.in-home) main > .in-arrivo .sotto { color: inherit; opacity: .92; whit
 .griglia-larga .ico .svg-auto { width: 88px; height: 48px; } .griglia-larga .ico .svg-doc { width: 72px; height: 72px; }
 .griglia-larga .area.nuova { justify-content: center; } .griglia-larga .area.nuova .nome { margin: 0; }
 .griglia-larga .area .nome { flex: none; font-size: 21px; line-height: 1.2; margin-top: 0; } .griglia-larga .area .nome.targa { font-size: 18px; margin-top: 4px; }
-.griglia-larga .area .nome:not(.con-marca) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.griglia-larga .area .nome:not(.con-marca) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .griglia-larga .area .conta { flex: none; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .griglia-larga .riquadro-auto .conta:last-child { align-self: flex-start; padding: 5px 14px; }
 .griglia-larga .etichetta { font-size: 15px; padding: 4px 12px; margin-top: 4px; }
 @media (max-width: 374px) {
