@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.59';
+const VERSIONE = '1.60';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.60', cose: [
+    'Nei veicoli revisione, bollo, assicurazione e tagliando si scelgono toccando un riquadro colorato',
+  ] },
   { versione: '1.59', cose: [
     'Dentro le schede e i veicoli ogni scadenza è un riquadro colorato, con icona, data e giorni che mancano',
     'Bollo, assicurazione, revisione e tagliando hanno ognuno la sua icona e il suo colore',
@@ -363,8 +366,11 @@ const modelloDocumento = s => {
   const nome = s.tipo && s.tipo !== 'Altro' ? s.tipo : s.nome || '';
   return DISEGNI_DOC.find(([quale]) => quale.test(nome));
 };
-// Altri pagamenti: il tipo si sceglie toccando un riquadro colorato, non da un menu (voluto da Ale).
+// Veicoli e Altri pagamenti: il tipo si sceglie toccando un riquadro colorato, non da un menu (voluto da Ale).
+const TIPI_VEICOLO = { Revisione: ['🔍', 'petrolio'], Bollo: ['🧾', 'rosso'], Assicurazione: ['🛡️', 'blu'], Tagliando: ['🔧', 'arancio'], Altro: ['📌', 'viola'] };
 const TIPI_PAGAMENTO = { Bolletta: ['💡', 'giallo'], Abbonamento: ['📺', 'viola'], Rata: ['💳', 'blu'], Tassa: ['🧾', 'rosso'], Altro: ['💶', 'petrolio'] };
+const riquadroTipo = (tavola, tipo, scelto, attributi = '') => { const [ico, tinta] = tavola[tipo] || tavola.Altro;
+  return `<button type="button" role="radio" aria-checked="${scelto}" class="tinta-${tinta}" ${attributi}><span aria-hidden="true">${ico}</span>${esc(tipo)}</button>`; };
 const iconaDocumento = s => (modelloDocumento(s) || [])[1] || iconaHtml((trovaArea(s.areaId) || {}).icona || '📄');
 const tintaDocumento = s => 'tinta-' + ((modelloDocumento(s) || [])[2] || 'viola');
 
@@ -1492,7 +1498,6 @@ function collegaTrascina(modo) {
 
 const riga = (attributi, dentro, classe = '') => `<li class="voce ${classe}" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
 // Icona e colore di una scadenza: per tipo nei veicoli, nei documenti e in Altri pagamenti, altrimenti quelli della scheda.
-const TIPI_VEICOLO = { Revisione: ['🔍', 'petrolio'], Bollo: ['🧾', 'rosso'], Assicurazione: ['🛡️', 'blu'], Tagliando: ['🔧', 'arancio'], Altro: ['📌', 'viola'] };
 function aspettoScadenza(a, tipo) {
   if (a.aRiquadri) { const d = { areaId: a.id, tipo }; return [iconaDocumento(d), tintaDocumento(d)]; }
   const t = a.colori ? TIPI_VEICOLO[tipo] || TIPI_VEICOLO.Altro : a.id === 'pagamenti' && tipo !== 'Altro' && TIPI_PAGAMENTO[tipo];
@@ -1832,6 +1837,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   // I tipi della scheda si possono cambiare: una scadenza già salvata tiene comunque il suo.
   const tipoAttuale = esistente ? s.tipo || 'Altro' : tipoScelto || '';
   let tipi = a.tipi && a.tipi.length > 1 ? a.tipi : null;
+  const riquadri = tipi && (a.colori ? TIPI_VEICOLO : a.id === 'pagamenti' && TIPI_PAGAMENTO);
   if (esistente && s.tipo && !(tipi || []).includes(s.tipo)) tipi = [s.tipo, ...(tipi || ['Altro'])];
   // Elenco di auto / persone / ecc. già usate in quest'area, per sceglierle con un tocco.
   const giaUsati = [...new Set([...dati.scadenze.filter(x => x.areaId === a.id && x.rif).map(x => x.rif),
@@ -1844,9 +1850,8 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       ${auto ? bannerAuto(auto) : tipi ? '<div id="banner"></div>' : ''}
-      ${tipi && a.id === 'pagamenti' ? `<label id="titolo-tipo">Tipo</label><input type="hidden" id="tipo" value="${esc(tipoAttuale || tipi[0])}">
-      <div class="tipi-pagamento" role="radiogroup" aria-labelledby="titolo-tipo">${tipi.map(t => { const [ico, tinta] = TIPI_PAGAMENTO[t] || TIPI_PAGAMENTO.Altro, si = t === (tipoAttuale || tipi[0]);
-        return `<button type="button" role="radio" aria-checked="${si}" class="tinta-${tinta}" data-pagamento="${esc(t)}"><span aria-hidden="true">${ico}</span>${esc(t)}</button>`; }).join('')}</div>`
+      ${riquadri ? `<label id="titolo-tipo">Tipo</label><input type="hidden" id="tipo" value="${esc(tipoAttuale || tipi[0])}">
+      <div class="tipi-riquadri" role="radiogroup" aria-labelledby="titolo-tipo">${tipi.map(t => riquadroTipo(riquadri, t, t === (tipoAttuale || tipi[0]), `data-scegli="${esc(t)}"`)).join('')}</div>`
       : tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       ${a.foto ? `<button type="button" class="btn carica-foto" id="carica-foto">📷 Carica foto</button>
@@ -1925,9 +1930,9 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     return $('#rif').value.trim();
   };
   const aggiornaBanner = () => { $('#banner').innerHTML = bannerScadenza(a, { tipo: $('#tipo').value, nome: $('#nome').value.trim(), rif: leggiRif(), data: $('#data').value }); };
-  document.querySelectorAll('[data-pagamento]').forEach(b => b.onclick = () => {
-    $('#tipo').value = b.dataset.pagamento; aggiornaBanner();
-    document.querySelectorAll('[data-pagamento]').forEach(x => x.setAttribute('aria-checked', x === b));
+  document.querySelectorAll('[data-scegli]').forEach(b => b.onclick = () => {
+    $('#tipo').value = b.dataset.scegli; if ($('#banner')) aggiornaBanner();
+    document.querySelectorAll('[data-scegli]').forEach(x => x.setAttribute('aria-checked', x === b));
   });
   if ($('#banner')) { aggiornaBanner(); ['input', 'change'].forEach(ev => $('#modulo').addEventListener(ev, aggiornaBanner, true)); }
   const fotoAttuali = {}; // lato -> foto che si vede adesso
@@ -2506,8 +2511,8 @@ function mostraDemo(dopo) {
       <label>Targa</label><div class="demo-campo">${lettere('AB123CD', [820, 930, 1190, 1280, 1400, 1690, 1780])}</div><div class="btn" data-tocca>💾 Salva veicolo</div>`],
     [1250, [950], 'Tocca <b>Nuova scadenza</b>', `${testa('Fiat · AB123CD')}<div class="banner-auto tinta-verde">${auto()}<div class="dati"><div class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></div><div class="targa-vera"><span>AB123CD</span></div></div></div>
       ${nuovo('Nuova scadenza')}`],
-    [3900, [1750, 2420, 3580], 'Scegli <b>data</b> e <b>avvisi</b>, poi salva', `${testa('Nuova scadenza')}<label>Tipo</label><div class="demo-campo"><span data-appare="420">Assicurazione</span></div>
-      <label>Data di scadenza</label><div class="demo-campo"><span data-appare="980">📅 ${dataBella(assicurazione.data)}</span></div>
+    [3900, [800, 1750, 2420, 3580], 'Scegli <b>tipo</b>, <b>data</b> e <b>avvisi</b>', `${testa('Nuova scadenza')}<label>Tipo</label><div class="tipi-riquadri">${['Revisione', 'Bollo', 'Assicurazione', 'Tagliando'].map(t => `<div class="demo-avviso" ${t === 'Assicurazione' ? 'data-tocca' : ''}>${riquadroTipo(TIPI_VEICOLO, t, false)}${t === 'Assicurazione' ? `<i class="demo-scelto" data-appare="800"></i>` : ''}</div>`).join('')}</div>
+      <label>Data di scadenza</label><div class="demo-campo"><span data-appare="1200">📅 ${dataBella(assicurazione.data)}</span></div>
       <label>Avvisami</label><div class="avvisi-scelti">${AVVISI_POSSIBILI.map(g => avviso(g, { 7: 1750, 0: 2420 }[g])).join('')}</div><div class="btn" data-tocca>💾 Salva</div>`],
     [1700, [1320], 'Auto fatta! Ora un <b>documento</b>', `${testa('Le mie Scadenze', true)}${orbite([assicurazione])}${rosso()}<div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre('vuota', 'data-tocca')}</div>`],
     [950, [690], 'Tocca il <b>+</b>', `${testa('📄 DOCUMENTI')}${nuovo('Nuovo Documento')}`],
