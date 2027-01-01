@@ -2224,8 +2224,10 @@ function schermataFaq(da) {
   $('#contenuto').innerHTML = `
     ${inizio ? `<div class="riepilogo"><b>Ciao${mioNome() ? ' ' + esc(mioNome()) : ''}!</b><br>Qui trovi le risposte alle domande più comuni. Tocca una domanda per leggerla.
       <span class="nota">Le ritrovi quando vuoi in Impostazioni.</span></div>` : ''}
+    <button type="button" class="guarda-demo in-guida" id="faq-demo"><span class="play" aria-hidden="true">${dati.impostazioni.demoVista ? '↻' : '▶'}</span><span><b>${dati.impostazioni.demoVista ? 'Rivedi demo' : 'Guarda demo'}</b><small>Un'auto e un documento</small></span></button>
     ${FAQ.map(([icona, domanda, risposta], i) => `<details class="scheda faq" ${inizio && i === aperta ? 'open' : ''}><summary><span class="faq-ico">${icona}</span><span>${domanda}</span></summary>${risposta}</details>`).join('')}
     ${inizio ? '<button class="btn" id="faq-inizia">Ho capito, inizia</button>' : ''}`;
+  $('#faq-demo').onclick = () => mostraDemo();
   if (inizio) $('#faq-inizia').onclick = () => vai('#/');
 }
 

@@ -221,6 +221,7 @@ form .testata-auto { margin: 4px 0 6px; }
 .guarda-demo b, .guarda-demo small { display: block; } .guarda-demo small { font-size: 13px; opacity: .85; }
 .chiedi-nome-box h2 { margin: 0 0 4px; font-size: 22px; } .chiedi-nome-box p { margin: 0; color: var(--grigio); }
 .salta-demo { display: block; margin: 12px auto -6px; padding: 8px 20px; border: 0; background: none; color: var(--grigio); font: inherit; cursor: pointer; }
+.guarda-demo.in-guida { margin: 0 0 14px; }
 @keyframes demo-play { 50% { box-shadow: 0 0 0 8px rgba(207,232,74,.18); } }
 .demo { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; padding: calc(14px + env(safe-area-inset-top)) 20px calc(16px + env(safe-area-inset-bottom)); background: #000; -webkit-user-select: none; user-select: none; }
 .demo-chiudi { align-self: flex-end; width: 40px; height: 40px; border: 1px solid var(--bordo); border-radius: 50%; background: none; color: #fff; font-size: 16px; cursor: pointer; }
