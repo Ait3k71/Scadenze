@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.55';
+const VERSIONE = '1.56';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.56', cose: [
+    'Il riquadro con il veicolo e la targa si vede anche aprendo una sua scadenza o un tagliando',
+    'In home il riquadro dei pianeti è un po\' più alto',
+  ] },
   { versione: '1.55', cose: [
     'La demo si può mettere in pausa, con il tasto o toccando il telefono',
     'Trascina la linea sotto la demo per andare avanti o indietro',
@@ -1588,14 +1592,16 @@ function eliminaVeicolo(au) {
   salva(); toast('Veicolo eliminato'); vai(trovaArea(scheda) && schedaVisibile(trovaArea(scheda)) ? '#/area/' + scheda : '#/');
 }
 
+// Riquadro con il veicolo e la targa: in cima alla sua pagina, a ogni sua scadenza e ai tagliandi.
+const bannerAuto = au => `<div class="banner-auto ${tintaArea(trovaArea(schedaDi(au)))}">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
+      <div class="dati"><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></div>
+      ${au.targa ? `<div class="targa-vera"><span>${esc(au.targa)}</span></div>` : ''}${au.titolare ? `<div class="titolare">Titolare: <b>${esc(au.titolare)}</b></div>` : ''}</div></div>`;
 function schermataAuto(autoId) {
   const au = trovaAuto(autoId); if (!au) return vai('#/');
   intestazione(nomeAuto(au), '#/area/' + schedaDi(au));
   const sue = attive().filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
-    <div class="banner-auto ${tintaArea(trovaArea(schedaDi(au)))}">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
-      <div class="dati"><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></div>
-      ${au.targa ? `<div class="targa-vera"><span>${esc(au.targa)}</span></div>` : ''}${au.titolare ? `<div class="titolare">Titolare: <b>${esc(au.titolare)}</b></div>` : ''}</div></div>
+    ${bannerAuto(au)}
     ${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per questo veicolo.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
@@ -1660,8 +1666,7 @@ function schermataTagliando(autoId, tagliandoId) {
   intestazione(esistente ? 'Tagliando' : 'Registra tagliando', '#/auto/' + autoId);
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}<div><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(nomeAuto(au))}</span></div>
-        ${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
+      ${bannerAuto(au)}
       <label for="t-data">Data del tagliando</label>
       ${campoData('t-data', t.data)}
       <label for="t-km">Km <span class="nota">(facoltativi)</span></label>
@@ -1796,8 +1801,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
 
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      ${auto ? `<div class="scheda testata-auto">${svgAuto(auto.colore || ROSSO_AUTO, '', auto.forma)}<div><div class="nome con-marca">${simboloMarca(auto.marca)}<span>${esc(nomeAuto(auto))}</span></div>
-        ${auto.titolare ? `<div class="nota">Titolare: ${esc(auto.titolare)}</div>` : ''}</div></div>` : ''}
+      ${auto ? bannerAuto(auto) : ''}
       ${tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
       ${a.foto ? `<button type="button" class="btn carica-foto" id="carica-foto">📷 Carica foto</button>
