@@ -31,6 +31,7 @@
     .suggerimento p { margin: 0 0 8px; white-space: pre-wrap; overflow-wrap: anywhere; }
     .suggerimento button { width: auto; margin: 10px 0 0; padding: 8px 14px; background: #3d1a1b; color: #ff7b7b; font-size: 15px; }
     button { width: 100%; margin-top: 20px; padding: 15px; border: 0; border-radius: 14px; background: #cfe84a; color: #10140a; font: inherit; font-weight: 700; }
+    #azzera { background: none; border: 1.5px solid #ff6b6b; color: #ff8a8a; }
   </style>
 </head>
 <body>
@@ -43,6 +44,7 @@
       <div id="suggerimenti"></div>
       <h2>Giorno per giorno</h2>
       <table><thead><tr><th>Giorno</th><th>Pagina aperta</th><th>APK scaricato</th></tr></thead><tbody id="giorni"></tbody></table>
+      <button id="azzera">Azzera i numeri</button>
       <p class="nota" style="margin-top:16px">Se una persona apre la pagina due volte, conta due. Chi scarica l'APK potrebbe non averlo installato. Su iPhone si vede solo l'apertura della pagina. Chi scrive a mano l'indirizzo senza /locandina finisce tra gli altri.</p>
     </div>
     <button id="aggiorna">Aggiorna</button>
@@ -86,6 +88,11 @@
         $('numeri').hidden = false;
       } catch (e) { $('stato').textContent = 'Non riesco a caricare i numeri. Controlla internet e riprova tra poco.'; }
     }
+    $('azzera').onclick = async () => {
+      if (!confirm('Azzerare tutti i numeri dei download? Si cancellano per sempre e si riparte da zero. I suggerimenti restano.')) return;
+      const r = await chiedi('/azzera').catch(() => null);
+      if (r && r.ok) carica(); else $('stato').textContent = 'Non riesco ad azzerare. Riprova tra poco.';
+    };
     $('aggiorna').onclick = carica;
     addEventListener('hashchange', carica);
     carica();
