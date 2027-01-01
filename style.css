@@ -245,7 +245,7 @@ form .testata-auto { margin: 4px 0 6px; }
 .demo-testa { z-index: 2; } .demo-testa.casa { margin: -20px -16px 0; padding: 20px 16px 16px; height: 80px; background: #000; }
 .demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: rgba(255,255,255,.6); border: 2px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
 .demo-barra { width: 200px; height: 5px; margin: 14px 0; border-radius: 5px; background: rgba(255,255,255,.17); overflow: hidden; } .demo-barra i { display: block; height: 100%; background: var(--accento); transform-origin: 0 0; }
-.demo-fine { display: flex; gap: 12px; width: 100%; max-width: 360px; visibility: hidden; } .demo.finita .demo-fine { visibility: visible; } .demo-fine .btn { flex: 1; margin: 0; }
+.demo-fine { display: flex; gap: 12px; width: 100%; max-width: 360px; visibility: hidden; } .demo.finita .demo-fine { visibility: visible; } .demo-fine .btn { flex: 1.5; margin: 0; padding-left: 8px; padding-right: 8px; white-space: nowrap; } .demo-fine .secondario { flex: 1; }
 .chiedi-nome-box label { margin-top: 0; font-weight: 600; font-size: 18px; }
 
 .novita { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.7); display: flex; align-items: center; justify-content: center; padding: 24px; }
