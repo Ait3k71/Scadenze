@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.60';
+const VERSIONE = '1.61';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.61', cose: [
+    'In Scadenze in arrivo scorri una scadenza a destra se è già evasa, a sinistra per eliminarla',
+  ] },
   { versione: '1.60', cose: [
     'Nei veicoli revisione, bollo, assicurazione e tagliando si scelgono toccando un riquadro colorato',
   ] },
@@ -1496,7 +1499,7 @@ function collegaTrascina(modo) {
   });
 }
 
-const riga = (attributi, dentro, classe = '') => `<li class="voce ${classe}" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
+const riga = (attributi, dentro, classe = '', prima = '') => `<li class="voce ${classe}" ${attributi}>${prima}<div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
 // Icona e colore di una scadenza: per tipo nei veicoli, nei documenti e in Altri pagamenti, altrimenti quelli della scheda.
 function aspettoScadenza(a, tipo) {
   if (a.aRiquadri) { const d = { areaId: a.id, tipo }; return [iconaDocumento(d), tintaDocumento(d)]; }
@@ -1533,28 +1536,44 @@ function collegaVoci() {
   document.querySelectorAll('[data-copia]').forEach(b => b.onclick = e => { e.stopPropagation(); copia(b.dataset.copia); });
   document.querySelectorAll('.voce').forEach(attivaScorrimento);
 }
-// Scorri a sinistra una riga: compare "Elimina" in rosso. A destra non succede niente.
+// Segna come fatta: se si ripete passa alla volta dopo, altrimenti si toglie dall'elenco. Vero se è cambiata; `poi` dice dove andare.
+function segnaFatta(s, poi) {
+  const ripete = !!s.ripeti;
+  if (ripete) {
+    s.data = aggiungiMesi(s.data, s.ripeti);
+    salva(); toast('Rinnovata: prossima scadenza ' + dataBella(s.data));
+  } else {
+    if (!confirm('Fatto! Vuoi togliere questa scadenza dall\'elenco?')) return;
+    cancellaFotoDi(s.id);
+    dati.scadenze = dati.scadenze.filter(x => x.id !== s.id);
+    salva(); toast('Scadenza completata ✓');
+  }
+  if (s.autoId && s.tipo === 'Tagliando' && confirm('Vuoi registrare ora cosa è stato cambiato in questo tagliando?')) return vai('#/tagliando/' + s.autoId);
+  poi(ripete);
+}
+// Scorri a sinistra una riga: compare "Elimina" in rosso. A destra, solo in "Scadenze in arrivo", compare "Evasa" in verde.
 function attivaScorrimento(v) {
   const c = v.querySelector('.voce-contenuto'); if (!c || v.dataset.swipe) return;
   v.dataset.swipe = '1';
-  const LARG = 96; let x0 = null, y0 = 0, base = 0, dx = 0, oriz = null;
+  const LARG = 96, pagata = v.querySelector('.swipe-pagata'); let x0 = null, y0 = 0, base = 0, dx = 0, oriz = null;
   const chiudiAltre = () => document.querySelectorAll('.voce.aperta').forEach(o => { if (o !== v) { o.classList.remove('aperta'); o.querySelector('.voce-contenuto').style.transform = ''; } });
-  c.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; base = v.classList.contains('aperta') ? -LARG : 0; dx = 0; oriz = null; c.style.transition = 'none'; });
+  c.addEventListener('pointerdown', e => { x0 = e.clientX; y0 = e.clientY; base = v.classList.contains('aperta') ? (v.classList.contains('a-destra') ? LARG : -LARG) : 0; dx = base; oriz = null; c.style.transition = 'none'; });
   c.addEventListener('pointermove', e => {
     if (x0 === null || schedaSollevata) return;
     const mx = e.clientX - x0, my = e.clientY - y0;
     if (oriz === null && (Math.abs(mx) > 8 || Math.abs(my) > 8)) { oriz = Math.abs(mx) > Math.abs(my); if (oriz) { chiudiAltre(); try { c.setPointerCapture(e.pointerId); } catch {} } }
     if (!oriz) return;
-    dx = Math.min(0, Math.max(-LARG * 1.3, base + mx));
+    dx = Math.min(pagata ? LARG * 1.3 : 0, Math.max(-LARG * 1.3, base + mx));
+    v.classList.toggle('a-destra', dx > 0);
     c.style.transform = `translateX(${dx}px)`;
   });
   const fine = () => {
     if (x0 === null) return;
     c.style.transition = '';
     if (oriz) {
-      const apri = dx < -LARG / 2;
+      const apri = Math.abs(dx) > LARG / 2;
       v.classList.toggle('aperta', apri);
-      c.style.transform = apri ? `translateX(${-LARG}px)` : '';
+      c.style.transform = apri ? `translateX(${dx > 0 ? LARG : -LARG}px)` : '';
       v.dataset.scorsa = '1'; setTimeout(() => { delete v.dataset.scorsa; }, 300);
     }
     x0 = null;
@@ -1562,6 +1581,7 @@ function attivaScorrimento(v) {
   c.addEventListener('pointerup', fine); c.addEventListener('pointercancel', fine);
   // tocco su una riga aperta: la richiude invece di aprirla
   c.addEventListener('click', e => { if (v.dataset.scorsa) { e.stopPropagation(); return; } if (v.classList.contains('aperta')) { e.stopPropagation(); v.classList.remove('aperta'); c.style.transform = ''; } }, true);
+  if (pagata) pagata.onclick = e => { e.stopPropagation(); segnaFatta(trovaScadenza(v.dataset.id), mostra); };
   v.querySelector('.swipe-elimina').onclick = e => {
     e.stopPropagation();
     if (v.dataset.id) {
@@ -2042,22 +2062,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   };
   if (!esistente) return;
   if ($('#cal')) $('#cal').onclick = () => aggiungiACalendario([esistente], titoloScadenza(esistente) + '-' + esistente.data);
-  $('#fatto').onclick = () => {
-    const eTagliando = auto && esistente.tipo === 'Tagliando';
-    const chiediTagliando = () => eTagliando && confirm('Vuoi registrare ora cosa è stato cambiato in questo tagliando?');
-    if (esistente.ripeti) {
-      esistente.data = aggiungiMesi(esistente.data, esistente.ripeti);
-      salva(); toast('Rinnovata: prossima scadenza ' + dataBella(esistente.data));
-      if (chiediTagliando()) return vai('#/tagliando/' + auto.id);
-      schermataModulo(null, esistente.id);
-    } else if (confirm('Fatto! Vuoi togliere questa scadenza dall\'elenco?')) {
-      cancellaFotoDi(esistente.id);
-      dati.scadenze = dati.scadenze.filter(x => x.id !== esistente.id);
-      salva(); toast('Scadenza completata ✓');
-      if (chiediTagliando()) return vai('#/tagliando/' + auto.id);
-      vai(indietro);
-    }
-  };
+  $('#fatto').onclick = () => segnaFatta(esistente, ripete => ripete ? schermataModulo(null, esistente.id) : vai(indietro));
   $('#elimina').onclick = () => {
     if (eliminaScadenza(esistente)) vai(indietro);
   };
@@ -2173,7 +2178,7 @@ function voceInArrivo(s) {
   const icona = !a ? '📌' : a.colori ? svgAuto(coloreAutoDi(s), '', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona);
   return riga(`data-id="${esc(s.id)}"`, `<span class="ico" aria-hidden="true">${icona}</span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div><div class="sotto">${dataBella(s.data)}${s.importo ? ' · € ' + esc(s.importo) : ''}</div></span>
-    <span class="quanti${g === 0 ? ' oggi' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</span>`, a ? tintaArea(a) : 'tinta-petrolio');
+    <span class="quanti${g === 0 ? ' oggi' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</span>`, a ? tintaArea(a) : 'tinta-petrolio', '<button type="button" class="swipe-pagata">✓<br>Evasa</button>');
 }
 // In cima a "Scadenze in arrivo": le prime 4 come contenitori che si riempiono, più la scadenza è vicina e più sono pieni.
 const ALTEZZA_LIVELLO = 108, LARGO_LIVELLO = 64; // 64 = anche lo spostamento di liv-onda in style.css
@@ -2195,7 +2200,8 @@ function livelliInArrivo(lista) {
 function schermataInArrivo() {
   intestazione('Scadenze in arrivo', '#/');
   const lista = attive().filter(s => giorniMancanti(s.data) >= 0 && imminente(s)).sort(perData);
-  $('#contenuto').innerHTML = lista.length ? `${livelliInArrivo(lista)}<ul class="lista in-arrivo">${lista.map(voceInArrivo).join('')}</ul>`
+  $('#contenuto').innerHTML = lista.length ? `${livelliInArrivo(lista)}<ul class="lista in-arrivo">${lista.map(voceInArrivo).join('')}</ul>
+    <p class="nota scorri-nota"><span><b class="verso-pagata">→</b> Scorri a destra se è già evasa</span><span><b class="verso-elimina">←</b> Scorri a sinistra per eliminarla</span></p>`
     : '<div class="vuoto">Nessuna scadenza nei prossimi 30 giorni.</div>';
   collegaVoci();
 }
@@ -2245,7 +2251,7 @@ const FAQ = [
     <p>Gli avvisi passano dal <b>calendario del telefono</b>. Dopo aver salvato una scadenza tocca <b>Aggiungi al calendario del telefono</b>: senza questo passaggio non arriva nessun avviso.</p>
     <p>Se poi la cambi o la elimini, il calendario non si aggiorna da solo: togli da lì i vecchi avvisi e, se serve, aggiungili di nuovo.</p>`],
   ['✅', 'Ho pagato o rinnovato: cosa faccio?', `
-    <p>Apri la scadenza e tocca <b>Fatto / pagato</b>. Se si ripete, la data passa da sola alla volta successiva. Se non si ripete, puoi toglierla dall'elenco.</p>
+    <p>Apri la scadenza e tocca <b>Fatto / pagato</b>, oppure in <b>Scadenze in arrivo</b> scorrila verso destra e tocca <b>Evasa</b>. Se si ripete, la data passa da sola alla volta successiva. Se non si ripete, puoi toglierla dall'elenco.</p>
     <p>Quelle passate che non si ripetono finiscono in <b>Impostazioni</b>, alla voce <b>Scadute</b>.</p>`],
   ['📱', 'Dove sono salvati i miei dati?', `
     <p><b>Solo su questo telefono</b>, foto dei documenti comprese. Non c'è un account da creare e chi ha fatto l'app non può vederli.</p>

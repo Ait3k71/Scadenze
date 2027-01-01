@@ -71,6 +71,9 @@ main { padding: 16px; max-width: 640px; margin: 0 auto; }
   position: absolute; right: 0; top: 0; bottom: 0; width: 96px; border: 0;
   background: #b93b3b; color: #fff; font: inherit; font-weight: 700; cursor: pointer;
 }
+.swipe-pagata { position: absolute; left: 0; top: 0; bottom: 0; width: 96px; border: 0; background: var(--accento); color: #1f2a26; font: inherit; font-weight: 700; line-height: 1.25; cursor: pointer; }
+.voce.a-destra .swipe-elimina, .voce:not(.a-destra) .swipe-pagata { visibility: hidden; }
+.scorri-nota { display: flex; flex-direction: column; gap: 6px; align-items: center; margin: 4px 0 0; } .scorri-nota b { display: inline-block; width: 1.3em; } .verso-pagata { color: #5fd38d; } .verso-elimina { color: #ff8a84; }
 .scheda .voce-contenuto { background: var(--rialzo); }
 .pallino { width: 14px; height: 14px; border-radius: 50%; flex: none; }
 .rosso { background: var(--rosso); } .giallo { background: var(--giallo); } .verde { background: var(--verde); }
