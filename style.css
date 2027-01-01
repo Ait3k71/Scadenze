@@ -102,12 +102,12 @@ textarea { min-height: 70px; resize: vertical; }
   background: var(--carta); border: 1px solid var(--bordo); border-radius: 20px; padding: 8px 12px;
 }
 .spunte input { width: auto; }
-.icone { display: flex; flex-wrap: wrap; gap: 8px; }
+.icone { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 9px; }
 .icone button {
-  font-size: 26px; width: 50px; height: 50px; border-radius: 12px; cursor: pointer;
-  border: 2px solid var(--bordo); background: var(--carta);
+  height: 66px; padding: 0; font-size: 38px; line-height: 1; border-radius: 16px; border: 2px solid var(--bordo); background: var(--carta); cursor: pointer;
 }
-.icone .svg-webcam { width: 30px; height: 30px; display: block; margin: auto; }
+@media (max-width: 360px) { .icone button { height: 56px; font-size: 32px; } }
+.icone .svg-webcam { width: 42px; height: 42px; display: block; margin: auto; }
 .gruppo-icone { margin: 12px 0 6px; }
 .icone button.scelta { border-color: var(--accento); background: var(--accento-tenue); }
 .scheda { background: var(--carta); border: 1px solid var(--bordo); border-radius: 20px; padding: 16px; margin-bottom: 14px; }
@@ -188,6 +188,16 @@ form label.mini, .mini {
 .banner-auto .dati { position: relative; flex: 1; min-width: 0; }
 .banner-auto .nome { font-size: 19px; font-weight: 700; line-height: 1.2; }
 .banner-auto .titolare { margin-top: 8px; font-size: 15px; }
+.banner-scadenza .ico { position: relative; flex: none; width: 108px; display: flex; align-items: center; justify-content: center; font-size: 66px; line-height: 1; }
+.banner-scadenza .nome { font-size: 22px; overflow-wrap: anywhere; } .banner-scadenza .titolare { margin-top: 4px; overflow-wrap: anywhere; } .banner-scadenza .etichetta { display: inline-block; margin-top: 10px; }
+.banner-scadenza .ico { flex-wrap: wrap; } .banner-scadenza .ico .svg-auto { width: 104px; height: 52px; }
+.tipi-pagamento { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.tipi-pagamento button { display: flex; align-items: center; gap: 8px; min-height: 62px; padding: 8px 10px; border: 0; border-radius: 18px; background: linear-gradient(var(--da), var(--a)); color: #fff; font: inherit; font-size: 16px; font-weight: 700; text-align: left; cursor: pointer; }
+.tipi-pagamento span { flex: none; font-size: 28px; line-height: 1; } .tipi-pagamento .tinta-giallo { color: #1f2a26; } .tipi-pagamento button:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.tipi-pagamento [aria-checked=true] { box-shadow: 0 0 0 3px #000, 0 0 0 6px var(--accento); }
+.schede-pronte .area { min-height: 128px; }
+@media (max-width: 360px) { .tipi-pagamento button { padding: 8px; gap: 5px; font-size: 12.5px; } .tipi-pagamento span { font-size: 20px; } }
+.banner-auto.tinta-giallo { color: #1f2a26; }
 .targa-vera { display: inline-flex; max-width: 100%; margin-top: 9px; border-radius: 6px; background: linear-gradient(90deg, #1d4fa8 9px, #fff 9px calc(100% - 9px), #1d4fa8 calc(100% - 9px)); color: #14181c; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .targa-vera span { padding: 3px 16px; font-size: 19px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 360px) { .banner-auto { gap: 8px; padding: 14px 10px; } .banner-auto .svg-auto { width: 104px; height: 52px; } .banner-auto .nome { font-size: 17px; } .targa-vera span { font-size: 16px; padding: 3px 14px; } }
@@ -239,7 +249,10 @@ form label.mini, .mini {
 .demo-esito { position: relative; height: 29px; } .demo-esito p { position: absolute; left: 0; top: 0; } .demo-esito .legge { animation: none; }
 .demo-mini { display: flex; align-items: center; gap: 14px; margin-top: 14px; font-weight: 600; font-size: 16px; } .demo-mini svg { width: 118px; height: 75px; border-radius: 6px; }
 .demo-testa { z-index: 2; } .demo-testa.casa { margin: -20px -16px 0; padding: 20px 16px 16px; height: 80px; background: #000; }
-.demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 22px; height: 22px; margin: -11px; border-radius: 50%; background: rgba(255,255,255,.6); border: 2px solid #fff; box-shadow: 0 4px 18px rgba(0,0,0,.6); }
+/* La manina: la punta dell'indice sta nel punto che tocca (0,0), il cerchio verde si allarga da lì. */
+.demo-dito { position: absolute; left: 0; top: 0; z-index: 3; width: 0; height: 0; transform-origin: 0 0; }
+.demo-dito svg { position: absolute; left: -14px; top: -3px; filter: drop-shadow(0 4px 6px rgba(0,0,0,.55)); }
+.demo-dito b { position: absolute; left: -18px; top: -18px; width: 36px; height: 36px; border: 3px solid var(--accento); border-radius: 50%; opacity: 0; }
 .demo-comandi { display: flex; align-items: center; gap: 14px; width: 100%; max-width: 360px; margin: 10px 0 8px; }
 .demo-pausa { flex: none; width: 44px; height: 44px; padding: 0; border: 1px solid var(--bordo); border-radius: 50%; background: none; color: var(--accento); display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .demo-pausa .parti, .demo.in-pausa .demo-pausa .ferma, .demo.finita .demo-pausa .ferma { display: none; } .demo.in-pausa .demo-pausa .parti, .demo.finita .demo-pausa .parti { display: block; }
@@ -477,20 +490,11 @@ body:not(.in-home) main > .in-arrivo .sotto { color: inherit; opacity: .92; whit
 .avviso-vicine { position: absolute; top: 14px; right: 14px; width: 38px; height: 38px; border-radius: 50%; background: rgba(0,0,0,.4); display: flex; align-items: center; justify-content: center; }
 .avviso-vicine .campanella { width: 23px; height: 23px; }
 .avviso-vicine b { position: absolute; top: -6px; right: -6px; min-width: 21px; height: 21px; padding: 0 5px; border-radius: 11px; background: #ff2d3a; color: #fff; font-size: 13px; line-height: 21px; text-align: center; }
-/* Nuova scheda: scelta "Veicolo" ed elenco dei veicoli da spostare */
-.scheda-veicolo, .scelta-veicolo button { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.scelta-veicolo button { background: none; border: 0; padding: 4px 0; }
-.scheda-veicolo .svg-auto, .scelta-veicolo .svg-auto { width: 72px; height: 36px; flex: none; }
-.scheda-veicolo small, .scelta-veicolo small { display: block; font-size: 15px; opacity: .8; margin-top: 2px; }
-.scheda-veicolo .freccia { margin-left: auto; font-size: 26px; }
 /* Numero sotto l'icona di documenti, pagamenti e schede create */
 .icona-contata { display: flex; flex-direction: column; align-items: center; font-size: 24px; line-height: 30px; gap: 1px; }
 .icona-contata svg { height: 31px; }
 .icona-contata small { font-size: 14px; font-weight: 700; line-height: 14px; color: #1f2a26; }
-.scelta-veicolo label { display: flex; align-items: center; gap: 12px; margin: 0; padding: 7px 0; font-weight: 400; color: inherit; font-size: inherit; }
-.scelta-veicolo input { width: 24px; height: 24px; flex: none; margin: 0; }
 .ico-doc { width: 72px; flex: none; text-align: center; font-size: 34px; line-height: 1; }
-.scelta-veicolo .ico-doc { width: 44px; }
 .ico-doc .svg-doc { width: 42px; height: 42px; display: block; margin: auto; }
 /* Scheda tenuta premuta e trascinata: segue il dito, sopra le altre */
 .area.sollevata { z-index: 5; pointer-events: none; box-shadow: 0 14px 34px rgba(0,0,0,.75), 0 0 0 3px var(--accento); transition: none; }
