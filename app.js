@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.53';
+const VERSIONE = '1.54';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.54', cose: [
+    'Guarda demo: un breve filmato mostra come aggiungere un veicolo, una scadenza e la foto di un documento',
+    'La demo si rivede quando vuoi dalla guida, con il tasto in alto',
+  ] },
   { versione: '1.53', cose: [
     'Toccando Vedi, in cima alle scadenze in arrivo ci sono i livelli: più una scadenza è vicina, più il contenitore è pieno',
     'La pagina di ogni veicolo ha in alto un riquadro colorato con la targa',
@@ -1193,7 +1197,7 @@ function intestazione(titolo, indietro) {
 
 // Orbite in cima alla home: "Oggi" al centro e le prossime scadenze (al massimo 4) che gli girano intorno.
 // La più vicina sta sul cerchio interno; il testo accanto si alterna, una scadenza alla volta.
-// Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo si apre la guida.
+// Senza scadenze in arrivo girano solo palline vuote; ad app ancora vuota, toccandolo si apre la guida; sotto c'è il tasto della demo.
 const COLORI_ORBITE = ['#ff6b6b', '#ffb93d', '#cfe84a', '#4fcf80'];
 const MISURE_ORBITE = [22, 24, 26, 28]; // la più vicina a oggi è la pallina più piccola, la più lontana la più grande (voluto da Ale)
 const GIRO_ORBITE = 10, TURNO_ORBITE = 2.5; // secondi: un giro del cerchio esterno, e quanto resta ogni testo
@@ -1217,7 +1221,7 @@ function orbiteProssime(future) {
       return `<div class="orb-voce" data-orbita="${esc(s.id)}" ${n > 1 ? `style="animation:orb-turno${n} ${n * TURNO_ORBITE}s ease ${(i - n) * TURNO_ORBITE}s infinite both"` : ''}>
         <div class="orb-sopra"><b style="background:${COLORI_ORBITE[i]}"></b>${quando}</div><div class="orb-nome">${esc(titoloScadenza(s))}</div><div class="orb-data">${dataBella(s.data)}</div></div>`;
     }).join('')
-    : `<div class="orb-voce"><div class="orb-sopra">Prossima scadenza</div><div class="orb-nome">${vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo'}</div><div class="orb-data">${vuota ? 'Come si fa? Tocca qui per la guida ›' : 'Qui vedrai i giorni che mancano'}</div></div>`;
+    : `<div class="orb-voce"><div class="orb-sopra">Prossima scadenza</div><div class="orb-nome">${vuota ? 'Aggiungi la prima!' : 'Nessuna in arrivo'}</div>${vuota ? `<div class="orb-data">Tocca per la guida ›</div><div class="orb-demo" role="button" tabindex="0">${dati.impostazioni.demoVista ? '<span aria-hidden="true">↻</span> Rivedi demo' : '<span aria-hidden="true">▶</span> Guarda demo'}</div>` : '<div class="orb-data">Qui vedrai i giorni che mancano</div>'}</div>`;
   return `<div class="orbite${n || vuota ? '' : ' fermo'}" id="orbite" ${n || vuota ? 'role="button" tabindex="0"' : ''}>
     <div class="orb-cielo" aria-hidden="true"><i class="orb-giro" style="--r:31px"></i><i class="orb-giro" style="--r:62px"></i><i class="orb-oggi">Oggi</i>${palle}</div>
     <div class="orb-info">${testi}</div></div>`;
@@ -1263,7 +1267,7 @@ function schermataHome() {
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#orbite').onclick = apriOrbita;
-  else if (!dati.scadenze.length) $('#orbite').onclick = () => vai('#/faq/home');
+  else if (!dati.scadenze.length) $('#orbite').onclick = e => e.target.closest('.orb-demo') ? mostraDemo() : vai('#/faq/home'); // finché non c'è la prima scadenza
   if (inArrivo.length) $('#riepilogo').onclick = () => vai('#/in-arrivo');
   if ($('#tutte-scadute')) $('#tutte-scadute').onclick = () => vai('#/scadute/home');
   fasciaAggiorna();
@@ -2224,8 +2228,10 @@ function schermataFaq(da) {
   $('#contenuto').innerHTML = `
     ${inizio ? `<div class="riepilogo"><b>Ciao${mioNome() ? ' ' + esc(mioNome()) : ''}!</b><br>Qui trovi le risposte alle domande più comuni. Tocca una domanda per leggerla.
       <span class="nota">Le ritrovi quando vuoi in Impostazioni.</span></div>` : ''}
+    <button type="button" class="guarda-demo in-guida" id="faq-demo"><span class="play" aria-hidden="true">${dati.impostazioni.demoVista ? '↻' : '▶'}</span><span><b>${dati.impostazioni.demoVista ? 'Rivedi demo' : 'Guarda demo'}</b><small>Un'auto e un documento</small></span></button>
     ${FAQ.map(([icona, domanda, risposta], i) => `<details class="scheda faq" ${inizio && i === aperta ? 'open' : ''}><summary><span class="faq-ico">${icona}</span><span>${domanda}</span></summary>${risposta}</details>`).join('')}
     ${inizio ? '<button class="btn" id="faq-inizia">Ho capito, inizia</button>' : ''}`;
+  $('#faq-demo').onclick = () => mostraDemo();
   if (inizio) $('#faq-inizia').onclick = () => vai('#/');
 }
 
@@ -2403,9 +2409,161 @@ function chiediNome() {
     const n = box.querySelector('input').value.trim();
     if (!n) return box.querySelector('input').focus();
     imp.nome = n; imp.nomeChiesto = true; salva(); box.remove();
-    if (primaVolta) vai('#/faq/inizio'); else mostra();
+    if (primaVolta) invitaDemo(() => vai('#/faq/inizio')); else mostra();
   };
   setTimeout(() => box.querySelector('input').focus(), 50);
+}
+// ---------- Demo del primo avvio ----------
+// Subito dopo il nome: si guarda la demo o si salta, poi si va avanti.
+function invitaDemo(dopo) {
+  const box = document.createElement('div');
+  box.className = 'chiedi-nome';
+  box.innerHTML = `<div class="chiedi-nome-box" role="dialog" aria-modal="true" aria-label="Guarda demo"><h2>Ciao ${esc(mioNome())}!</h2>
+    <p>Vuoi vedere come si usa l'app?</p>
+    <button type="button" class="guarda-demo" id="guarda-demo"><span class="play" aria-hidden="true">▶</span><span><b>Guarda demo</b><small>Un'auto e un documento</small></span></button>
+    <button type="button" class="salta-demo" id="salta-demo">Salta</button></div>`;
+  document.body.appendChild(box);
+  box.querySelector('#guarda-demo').onclick = () => { box.remove(); mostraDemo(dopo); };
+  box.querySelector('#salta-demo').onclick = () => { box.remove(); dopo(); };
+}
+// Un dito aggiunge un'auto con la sua assicurazione, poi un documento. È tutto finto: non tocca i dati di chi usa l'app.
+function mostraDemo(dopo) {
+  const fra = g => { const x = new Date(); x.setDate(x.getDate() + g); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
+  const assicurazione = { id: 'demo1', tipo: 'Assicurazione', data: fra(14) }, carta = { id: 'demo2', tipo: "Carta d'identità", data: fra(75) };
+  const affitto = { id: 'demo3', tipo: 'Affitto', data: fra(4) }, bollo = { id: 'demo4', tipo: 'Bollo', data: fra(20) }, tari = { id: 'demo5', tipo: 'Tari', data: fra(26) };
+  const emessa = fra(75 - 3652);
+  const auto = (classe = '') => svgAuto('#1e6fd9', classe, 'citycar');
+  const orbite = future => orbiteProssime(future).replace('id="orbite"', '').replace(/ data-orbita="[^"]*"/g, '');
+  const scheda = (tinta, ico, nome, conta, extra = '', sopra = '') => `<div class="area tinta-${tinta}" ${extra}>${sopra}<span class="ico">${ico}</span><span class="nome">${nome}</span><span class="conta">${conta}</span></div>`;
+  const altre = (doc = 'vuota', tocca = '') => scheda('blu', '📄', 'DOCUMENTI', doc, tocca) + scheda('petrolio', '💶', 'ALTRI PAGAMENTI', 'vuota') + '<div class="area nuova"><span class="ico">+</span><span class="nome">Nuova scheda</span></div>';
+  const testa = (t, home) => `<div class="demo-testa${home ? ' casa' : ''}">${home ? '' : '<i>‹</i>'}<b>${t}</b></div>`;
+  const lettere = (t, tempi) => [...t].map((c, i) => `<span data-appare="${tempi[i]}">${esc(c)}</span>`).join('');
+  const rosso = (n = 1) => `<div class="riepilogo attenzione"><span class="testo">${SVG_CAMPANELLA} <b>${n}</b> ${n === 1 ? 'scadenza' : 'scadenze'} entro 30 giorni</span><span class="vedi">Vedi ›</span></div>`;
+  const nuovo = nome => `<div class="griglia"><div class="area nuova"><span class="ico" data-tocca>+</span><span class="nome">${nome}</span></div></div>`;
+  const tipoDoc = (t, tocca = '') => `<div class="demo-tipo" ${tocca}><span class="ico-doc">${iconaDocumento({ tipo: t })}</span><span>${esc(t)}</span></div>`;
+  // Documento inventato per la foto: appoggiato storto sul tavolo, poi ritagliato e dritto.
+  const tessera = `<rect width="250" height="158" rx="10" fill="#e9f1f4"/><rect width="250" height="30" rx="10" fill="#7fb3c8"/><rect y="20" width="250" height="10" fill="#7fb3c8"/><text x="12" y="20" font-size="13" font-weight="700" fill="#12303c">CARTA D'IDENTITÀ</text><text x="238" y="20" font-size="10" text-anchor="end" fill="#12303c">ESEMPIO</text>
+    <rect x="12" y="42" width="66" height="84" rx="5" fill="#c3d5dc"/><circle cx="45" cy="74" r="15" fill="#6d8a96"/><path d="M19 126c2-22 13-31 26-31s24 9 26 31z" fill="#6d8a96"/>
+    <g font-size="8" fill="#5b7480"><text x="92" y="50">NUMERO</text><text x="92" y="82">EMISSIONE</text><text x="92" y="114">SCADENZA</text></g><g font-size="14" font-weight="700" fill="#12303c"><text x="92" y="65">CA12345AB</text><text x="92" y="97">${dataBella(emessa)}</text><text x="92" y="129">${dataBella(carta.data)}</text></g><path d="M12 144h226" stroke="#a9c3cd" stroke-width="5" stroke-dasharray="7 3"/>`;
+  const FOTO = [320, 400], storta = -9 * Math.PI / 180; // misure della foto e quanto è storto il documento
+  const spigoli = [[-125, -79], [125, -79], [125, 79], [-125, 79]].map(([x, y]) => [160 + x * Math.cos(storta) - y * Math.sin(storta), 200 + x * Math.sin(storta) + y * Math.cos(storta)]);
+  const giro = 'M' + spigoli.map(p => p.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
+  const ritaglio = `<div class="ritaglio-foto demo-foto"><svg viewBox="0 0 ${FOTO.join(' ')}" aria-hidden="true"><rect width="320" height="400" fill="#7a553a"/><path d="M0 62h320M0 148h320M0 236h320M0 322h320" stroke="#64432c" stroke-width="3"/><circle cx="286" cy="52" r="42" fill="#efe9df"/><circle cx="286" cy="52" r="31" fill="#4a2c1a"/>
+      <g transform="translate(160 200) rotate(-9) translate(-125 -79)"><rect x="5" y="7" width="250" height="158" rx="10" fill="rgba(0,0,0,.35)"/>${tessera}</g></svg>
+    <svg viewBox="0 0 ${FOTO.join(' ')}" data-appare="880" aria-hidden="true"><path class="fuori" fill-rule="evenodd" d="M0 0H320V400H0Z${giro}"/><path class="bordo" d="${giro}"/></svg>
+    ${spigoli.map(([x, y], i) => `<i class="angolo" data-da="${(i % 3 ? 290 : 30) - x},${(i < 2 ? 30 : 370) - y}" style="left:${x}px;top:${y}px"></i>`).join('')}</div>`;
+  // Un avviso: grigio, e acceso dal momento in cui il dito lo tocca.
+  const avviso = (g, acceso) => { const r = (classe, attr = '') => `<div class="avviso-scelta ${classe}" ${attr}><span class="pallino-scelta"></span>${testoAvviso(g)}</div>`; return `<div class="demo-avviso" ${acceso ? 'data-tocca' : ''}>${r('')}${acceso ? r('si', `data-appare="${acceso}"`) : ''}</div>`; };
+  const voce = (s, nome, ico, numero = '') => { const g = giorniMancanti(s.data); return `<li class="voce"><div class="voce-contenuto"><span class="pallino ${colore(g)}"></span><span class="info"><div class="nome">${esc(nome)}</div><div class="sotto">${ico} ${dataBella(s.data)}</div>${numero}</span><span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div></li>`; };
+  // Ogni scena: quanto dura, quando il dito tocca (gli elementi con data-tocca, in ordine), frase, pagina. Tempi in millisecondi dall'inizio della scena.
+  const SCENE = [
+    [1500, [1150], 'Tocca <b>Veicoli</b>', `${testa('Le mie Scadenze', true)}${orbite([])}<div class="griglia">${scheda('verde', auto(), 'VEICOLI', 'vuota', 'data-tocca')}${altre()}</div>`],
+    [1050, [760], 'Tocca il <b>+</b>', `${testa('VEICOLI')}${nuovo('Nuovo veicolo')}`],
+    [2650, [2330], 'Scrivi <b>marca</b> e <b>targa</b>, poi salva', `${testa('Nuovo veicolo')}<div class="demo-auto">${auto()}</div>
+      <label>Marca</label><div class="demo-campo"><span data-appare="450" class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></span></div>
+      <label>Targa</label><div class="demo-campo">${lettere('AB123CD', [820, 930, 1190, 1280, 1400, 1690, 1780])}</div><div class="btn" data-tocca>💾 Salva veicolo</div>`],
+    [1250, [950], 'Tocca <b>Aggiungi scadenza</b>', `${testa('Fiat · AB123CD')}<div class="banner-auto tinta-verde">${auto()}<div class="dati"><div class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></div><div class="targa-vera"><span>AB123CD</span></div></div></div>
+      <div class="vuoto">Nessuna scadenza per questo veicolo.</div><div class="btn" data-tocca>+ Aggiungi scadenza</div>`],
+    [3900, [1750, 2420, 3580], 'Scegli <b>data</b> e <b>avvisi</b>, poi salva', `${testa('Nuova scadenza')}<label>Tipo</label><div class="demo-campo"><span data-appare="420">Assicurazione</span></div>
+      <label>Data di scadenza</label><div class="demo-campo"><span data-appare="980">📅 ${dataBella(assicurazione.data)}</span></div>
+      <label>Avvisami</label><div class="avvisi-scelti">${AVVISI_POSSIBILI.map(g => avviso(g, { 7: 1750, 0: 2420 }[g])).join('')}</div><div class="btn" data-tocca>💾 Salva</div>`],
+    [1700, [1320], 'Auto fatta! Ora un <b>documento</b>', `${testa('Le mie Scadenze', true)}${orbite([assicurazione])}${rosso()}<div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre('vuota', 'data-tocca')}</div>`],
+    [950, [690], 'Tocca il <b>+</b>', `${testa('📄 DOCUMENTI')}${nuovo('Nuovo Documento')}`],
+    [1300, [960], 'Scegli <b>che documento è</b>', `${testa('Nuovo Documento')}<h2>Che documento è?</h2>${tipoDoc("Carta d'identità", 'data-tocca')}${tipoDoc('Patente')}${tipoDoc('Passaporto')}${tipoDoc('Tessera sanitaria')}`],
+    [1150, [820], 'Tocca <b>Carica foto</b>', `${testa("Carta d'identità")}<div class="demo-modulo"><div class="btn" data-tocca>📷 Carica foto</div><p class="esito-foto">Fotografa il fronte del documento.</p>
+      ${['Num. Documento', 'Data di emissione', 'Data di scadenza'].map(n => `<label>${n}</label><div class="demo-campo"></div>`).join('')}<div class="btn">💾 Salva</div></div>`],
+    [2650, [2300], 'L\'app trova i bordi e <b>ritaglia</b>', `<div class="ruota-testa demo-ritaglia"><span class="ruota-annulla">Annulla</span><b>Ritaglia la foto</b><span class="ruota-vuoto"></span></div>${ritaglio}<div class="btn" data-tocca>Usa la foto ritagliata</div><div class="btn secondario">Usa la foto intera</div>`],
+    [3700, [3350], 'I dati <b>si compilano da soli</b>', `${testa("Carta d'identità")}<div class="demo-modulo"><div class="btn">📷 Carica foto</div><div class="demo-esito"><p class="esito-foto legge" data-sparisce="1150">Leggo la foto…</p><p class="esito-foto fatto" data-appare="2050">✓ Dati letti dalla foto: controllali.</p></div>
+      <label>Num. Documento</label><div class="demo-campo"><span data-appare="1200">CA12345AB</span></div><label>Data di emissione</label><div class="demo-campo"><span data-appare="1560">📅 ${dataBella(emessa)}</span></div><label>Data di scadenza</label><div class="demo-campo"><span data-appare="1900">📅 ${dataBella(carta.data)}</span></div>
+      <div class="demo-mini"><svg viewBox="0 0 250 158" aria-hidden="true">${tessera}</svg><span>Foto del documento</span></div><div class="btn" data-tocca>💾 Salva</div></div>`],
+    [6500, [], 'Ecco <b>tutte le tue scadenze</b>', `${testa('Le mie Scadenze', true)}<div class="demo-scorre">${orbite([affitto, assicurazione, bollo, tari])}${rosso(4)}<div class="griglia">${[
+      ['giallo', '🏠', 'AFFITTO', affitto], ['verde', auto(), 'AUTO', assicurazione], ['rosso', '🧾', 'BOLLO', bollo], ['arancio', '♻️', 'TARI', tari], ['blu', '📄', 'DOCUMENTI', carta], ['viola', '💪', 'PALESTRA', { data: fra(80) }], ['petrolio', '💶', 'ALTRI PAGAMENTI', { data: fra(95) }],
+    ].map(([tinta, ico, nome, x]) => scheda(tinta, ico, nome, '1 scadenza', '', campanella([x]))).join('')}<div class="area nuova"><span class="ico">+</span><span class="nome">Nuova scheda</span></div></div>
+      <h2 class="titolo-sezione">Prossime scadenze</h2><ul class="lista">${voce(affitto, 'Affitto', '🏠')}${voce(assicurazione, 'Assicurazione · Fiat', svgAuto('#1e6fd9', 'piccola', 'citycar'))}${voce(bollo, 'Bollo', '🧾')}${voce(tari, 'Tari', '♻️')}${voce(carta, "Carta d'identità", iconaDocumento({ tipo: "Carta d'identità" }), '<div class="sotto">N. CA12345AB</div>')}</ul></div>`],
+  ];
+  const LENTEZZA = 1.14; // più è alto, più la demo è lenta (i tempi qui sopra restano uguali)
+  const inizi = []; const DURATA = SCENE.reduce((somma, s) => { inizi.push(somma); return somma + s[0]; }, 0);
+  if (!dati.impostazioni.demoVista) { dati.impostazioni.demoVista = true; salva(); } // in home "Guarda demo" diventa "Rivedi demo"
+  const box = document.createElement('div');
+  box.className = 'demo'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Demo');
+  box.innerHTML = `<button type="button" class="demo-chiudi" aria-label="Chiudi la demo">✕</button>
+    <div class="demo-frasi">${SCENE.map(s => `<p>${s[2]}</p>`).join('')}</div>
+    <div class="demo-posto"><div class="demo-telefono">${SCENE.map(s => `<div class="demo-scena">${s[3]}</div>`).join('')}<i class="demo-dito"></i></div></div>
+    <div class="demo-barra"><i></i></div>
+    <div class="demo-fine"><button type="button" class="btn secondario" id="demo-rivedi">↻ Rivedi</button><button type="button" class="btn" id="demo-casa">Vai alla home</button></div>`;
+  document.body.appendChild(box);
+  const tel = box.querySelector('.demo-telefono'), posto = box.querySelector('.demo-posto');
+  const scala = Math.min(1, posto.clientHeight / tel.offsetHeight, posto.clientWidth / tel.offsetWidth);
+  tel.style.transform = `translate(-50%, -50%) scale(${scala})`;
+  const animazioni = [];
+  // passi: [millisecondi, stile]. Prima del primo e dopo l'ultimo lo stile resta quello.
+  const anima = (el, passi, easing = 'linear') => {
+    if (passi[0][0] > 0) passi.unshift([0, passi[0][1]]);
+    if (passi[passi.length - 1][0] < DURATA) passi.push([DURATA, passi[passi.length - 1][1]]);
+    const a = el.animate(passi.map(([t, stile]) => ({ ...stile, offset: t / DURATA, easing })), { duration: DURATA * LENTEZZA, fill: 'both' });
+    animazioni.push(a); return a;
+  };
+  const scene = [...box.querySelectorAll('.demo-scena')], frasi = [...box.querySelectorAll('.demo-frasi p')];
+  const base = tel.getBoundingClientRect(), dito = [];
+  // Il dito si muove come uno vero: resta fermo, parte piano, accelera, rallenta vicino al tasto, con un percorso un po' curvo e mai preciso al centro.
+  let qui = [265, 590], numero = 0;
+  const punto = ([x, y], premuto = 1, opacity = 1) => ({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${premuto})`, opacity });
+  dito.push([0, punto(qui, 1, 0)], [180, punto(qui, 1, 0)]);
+  const muoviDito = (verso, tocco, daQuando) => {
+    const dx = verso[0] - qui[0], dy = verso[1] - qui[1], lontano = Math.hypot(dx, dy), arrivo = tocco - 110;
+    const parte = Math.max(daQuando, dito[dito.length - 1][0] + 20, arrivo - Math.min(640, 230 + lontano * .95)), curva = (numero++ % 2 ? -1 : 1) * .09;
+    for (let k = 0; k <= 12; k++) {
+      const u = k / 12, s = u * u * u * (10 - 15 * u + 6 * u * u), arco = Math.sin(Math.PI * s) * curva;
+      dito.push([parte + (arrivo - parte) * u, punto([qui[0] + dx * s - dy * arco, qui[1] + dy * s + dx * arco])]);
+    }
+    dito.push([tocco, punto(verso, .72)], [tocco + 70, punto(verso, .72)], [tocco + 190, punto(verso)]);
+    qui = verso;
+  };
+  const posti = scene.map(s => [...s.querySelectorAll('[data-tocca]')].map(b => b.getBoundingClientRect())); // prima che le scene comincino a spostarsi
+  SCENE.forEach(([, tocchi], i) => {
+    const da = inizi[i], a = i + 1 < SCENE.length ? inizi[i + 1] : DURATA + 1;
+    [[scene[i], 'translateX(40px)'], [frasi[i], 'translateY(8px)']].forEach(([el, parte]) => {
+      const passi = i ? [[da, { opacity: 0, transform: parte }], [da + 220, { opacity: 1, transform: 'none' }]] : [[0, { opacity: 1, transform: 'none' }]];
+      if (a <= DURATA) passi.push([a, { opacity: 1, transform: 'none' }], [a + 120, { opacity: 0, transform: 'none' }]);
+      anima(el, passi, 'ease-out');
+    });
+    const toccati = scene[i].querySelectorAll('[data-tocca]');
+    tocchi.forEach((quando, k) => {
+      const tocco = da + quando, b = toccati[k], r = posti[i][k];
+      // un po' a destra e in basso rispetto al centro, ogni volta in modo diverso
+      const storto = [[14, 9], [3, 4], [38, 5], [-26, 6], [24, 5], [30, 4], [22, 3], [-12, 12], [4, 2], [46, 4], [30, 5], [-18, 3]][numero % 12];
+      muoviDito([(r.left + r.width / 2 - base.left) / scala - tel.clientLeft + storto[0], (r.top + r.height / 2 - base.top) / scala - tel.clientTop + storto[1]], tocco, da + 130);
+      anima(b, [[tocco - 60, { filter: 'brightness(1)', scale: '1' }], [tocco, { filter: 'brightness(1.12)', scale: '.96' }], [tocco + 200, { filter: 'brightness(1)', scale: '1' }]]);
+    });
+    scene[i].querySelectorAll('[data-sparisce]').forEach(el => { const t = da + +el.dataset.sparisce; anima(el, [[t, { opacity: 1 }], [t + 60, { opacity: 0 }]]); });
+    scene[i].querySelectorAll('[data-da]').forEach(el => { const [x, y] = el.dataset.da.split(','); anima(el, [[da + 480, { translate: `${x}px ${y}px` }], [da + 880, { translate: '0px 0px' }]], 'ease-in-out'); });
+    scene[i].querySelectorAll('[data-appare]').forEach(el => { const t = da + +el.dataset.appare; anima(el, [[t, { opacity: 0 }], [t + 60, { opacity: 1 }]]); });
+  });
+  // Alla fine il dito scorre la home da cima a fondo, in tre volte: prima i pianeti, poi le schede, poi l'elenco.
+  const scorre = box.querySelector('.demo-scorre'), finale = inizi[inizi.length - 1], scorsa = [[finale, { transform: 'none' }]];
+  const tutto = Math.max(0, (scorre.getBoundingClientRect().bottom - base.bottom) / scala + 30);
+  let fatto = 0;
+  [[2100, tutto * .36], [3200, tutto * .34], [4250, tutto * .3]].forEach(([quando, quanto], giroN) => {
+    const via = finale + quando, x = 250 - giroN * 14, y = 570 - giroN * 22;
+    muoviDito([x, y], via, via - 620); dito.splice(-2);
+    scorsa.push([via + 40, { transform: `translateY(${(-fatto).toFixed(1)}px)` }]);
+    for (let k = 1; k <= 14; k++) {
+      const u = k / 14, s = 1 - (1 - u) ** 3; // parte veloce e rallenta da sola, come su un telefono vero
+      scorsa.push([via + 40 + 900 * u, { transform: `translateY(${(-fatto - quanto * s).toFixed(1)}px)` }]);
+      if (900 * u <= 330) dito.push([via + 40 + 900 * u, punto([x + 10 * u, y - quanto * s], .8)]);
+    }
+    qui = [x + 4, y - quanto * .74]; dito.push([via + 480, punto(qui)]); fatto += quanto;
+  });
+  anima(scorre, scorsa);
+  const ultimo = dito[dito.length - 1]; dito.push([ultimo[0] + 300, { ...ultimo[1], opacity: 0 }]);
+  anima(box.querySelector('.demo-dito'), dito);
+  const barra = anima(box.querySelector('.demo-barra i'), [[0, { transform: 'scaleX(0)' }], [DURATA, { transform: 'scaleX(1)' }]]);
+  barra.onfinish = () => box.classList.add('finita');
+  const togli = () => { animazioni.forEach(a => a.cancel()); box.remove(); };
+  const chiudi = () => { togli(); if (dopo) dopo(); else mostra(); };
+  box.querySelector('.demo-chiudi').onclick = chiudi;
+  box.querySelector('#demo-casa').onclick = () => { togli(); if (/^#?\/?$/.test(location.hash)) mostra(); else vai('#/'); }; // dall'inizio o dalla guida: sempre in home
+  box.querySelector('#demo-rivedi').onclick = () => { box.classList.remove('finita'); animazioni.forEach(a => { a.currentTime = 0; a.play(); }); };
 }
 // ---------- Novità e nuove versioni ----------
 const CHIAVE_VISTA = 'scadenze-versione-vista'; // ultima versione di cui si sono lette le novità
