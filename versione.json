@@ -1,6 +1,12 @@
 {
-  "versione": "1.56",
+  "versione": "1.57",
   "novita": [
+    {
+      "versione": "1.57",
+      "cose": [
+        "L'app ha una nuova icona: un calendario in orbita. Su iPhone, chi ha già l'app continua a vedere quella di prima"
+      ]
+    },
     {
       "versione": "1.56",
       "cose": [
