@@ -1,5 +1,5 @@
 // Fa funzionare l'app anche senza internet.
-const CACHE = 'scadenze-v61';
+const CACHE = 'scadenze-v62';
 // Il programma che legge le foto pesa: ha una memoria sua, che resta anche quando l'app si aggiorna. Se cambia, cambiare il numero.
 const CACHE_LETTURA = 'scadenze-lettura-1';
 const FILE = ['./', './index.html', './style.css', './app.js', './manifest.json',
