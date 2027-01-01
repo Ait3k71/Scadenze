@@ -1548,7 +1548,7 @@ function segnaFatta(s, poi) {
   if (s.autoId && s.tipo === 'Tagliando' && confirm('Vuoi registrare ora cosa è stato cambiato in questo tagliando?')) return vai('#/tagliando/' + s.autoId);
   poi(ripete);
 }
-// Scorri a sinistra una riga: compare "Elimina" in rosso. A destra, solo in "Scadenze in arrivo", compare "Pagata" in verde.
+// Scorri a sinistra una riga: compare "Elimina" in rosso. A destra, solo in "Scadenze in arrivo", compare "Evasa" in verde.
 function attivaScorrimento(v) {
   const c = v.querySelector('.voce-contenuto'); if (!c || v.dataset.swipe) return;
   v.dataset.swipe = '1';
@@ -2175,7 +2175,7 @@ function voceInArrivo(s) {
   const icona = !a ? '📌' : a.colori ? svgAuto(coloreAutoDi(s), '', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona);
   return riga(`data-id="${esc(s.id)}"`, `<span class="ico" aria-hidden="true">${icona}</span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div><div class="sotto">${dataBella(s.data)}${s.importo ? ' · € ' + esc(s.importo) : ''}</div></span>
-    <span class="quanti${g === 0 ? ' oggi' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</span>`, a ? tintaArea(a) : 'tinta-petrolio', '<button type="button" class="swipe-pagata">✓<br>Pagata</button>');
+    <span class="quanti${g === 0 ? ' oggi' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</span>`, a ? tintaArea(a) : 'tinta-petrolio', '<button type="button" class="swipe-pagata">✓<br>Evasa</button>');
 }
 // In cima a "Scadenze in arrivo": le prime 4 come contenitori che si riempiono, più la scadenza è vicina e più sono pieni.
 const ALTEZZA_LIVELLO = 108, LARGO_LIVELLO = 64; // 64 = anche lo spostamento di liv-onda in style.css
@@ -2198,7 +2198,7 @@ function schermataInArrivo() {
   intestazione('Scadenze in arrivo', '#/');
   const lista = attive().filter(s => giorniMancanti(s.data) >= 0 && imminente(s)).sort(perData);
   $('#contenuto').innerHTML = lista.length ? `${livelliInArrivo(lista)}<ul class="lista in-arrivo">${lista.map(voceInArrivo).join('')}</ul>
-    <p class="nota scorri-nota"><span><b class="verso-pagata">→</b> Scorri a destra se l'hai pagata</span><span><b class="verso-elimina">←</b> Scorri a sinistra per eliminarla</span></p>`
+    <p class="nota scorri-nota"><span><b class="verso-pagata">→</b> Scorri a destra se è già evasa</span><span><b class="verso-elimina">←</b> Scorri a sinistra per eliminarla</span></p>`
     : '<div class="vuoto">Nessuna scadenza nei prossimi 30 giorni.</div>';
   collegaVoci();
 }
@@ -2248,7 +2248,7 @@ const FAQ = [
     <p>Gli avvisi passano dal <b>calendario del telefono</b>. Dopo aver salvato una scadenza tocca <b>Aggiungi al calendario del telefono</b>: senza questo passaggio non arriva nessun avviso.</p>
     <p>Se poi la cambi o la elimini, il calendario non si aggiorna da solo: togli da lì i vecchi avvisi e, se serve, aggiungili di nuovo.</p>`],
   ['✅', 'Ho pagato o rinnovato: cosa faccio?', `
-    <p>Apri la scadenza e tocca <b>Fatto / pagato</b>, oppure in <b>Scadenze in arrivo</b> scorrila verso destra e tocca <b>Pagata</b>. Se si ripete, la data passa da sola alla volta successiva. Se non si ripete, puoi toglierla dall'elenco.</p>
+    <p>Apri la scadenza e tocca <b>Fatto / pagato</b>, oppure in <b>Scadenze in arrivo</b> scorrila verso destra e tocca <b>Evasa</b>. Se si ripete, la data passa da sola alla volta successiva. Se non si ripete, puoi toglierla dall'elenco.</p>
     <p>Quelle passate che non si ripetono finiscono in <b>Impostazioni</b>, alla voce <b>Scadute</b>.</p>`],
   ['📱', 'Dove sono salvati i miei dati?', `
     <p><b>Solo su questo telefono</b>, foto dei documenti comprese. Non c'è un account da creare e chi ha fatto l'app non può vederli.</p>
