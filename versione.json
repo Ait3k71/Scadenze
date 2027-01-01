@@ -1,6 +1,13 @@
 {
-  "versione": "1.53",
+  "versione": "1.54",
   "novita": [
+    {
+      "versione": "1.54",
+      "cose": [
+        "Guarda demo: un breve filmato mostra come aggiungere un veicolo, una scadenza e la foto di un documento",
+        "La demo si rivede quando vuoi dalla guida, con il tasto in alto"
+      ]
+    },
     {
       "versione": "1.53",
       "cose": [
