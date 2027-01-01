@@ -1,6 +1,13 @@
 {
-  "versione": "1.55",
+  "versione": "1.56",
   "novita": [
+    {
+      "versione": "1.56",
+      "cose": [
+        "Il riquadro con il veicolo e la targa si vede anche aprendo una sua scadenza o un tagliando",
+        "In home il riquadro dei pianeti è un po' più alto"
+      ]
+    },
     {
       "versione": "1.55",
       "cose": [
