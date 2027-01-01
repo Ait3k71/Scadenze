@@ -180,9 +180,6 @@ form label.mini, .mini {
 .riga-stato { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--bordo); }
 .riga-stato .mini { flex: none; }
 
-.testata-auto { display: flex; align-items: center; gap: 14px; }
-.testata-auto .svg-auto { width: 88px; height: 44px; flex: none; }
-.testata-auto .nome { font-weight: 700; font-size: 18px; }
 .riquadro-auto .nome, .riquadro-doc .nome { font-size: 16px; }
 /* Pagina del veicolo: riquadro del colore della scheda, con la targa disegnata */
 .banner-auto { position: relative; display: flex; align-items: center; gap: 14px; min-height: 132px; padding: 16px; margin-bottom: 14px; border-radius: 22px; color: #fff; background: linear-gradient(var(--da), var(--a)); overflow: hidden; }
@@ -194,7 +191,6 @@ form label.mini, .mini {
 .targa-vera { display: inline-flex; max-width: 100%; margin-top: 9px; border-radius: 6px; background: linear-gradient(90deg, #1d4fa8 9px, #fff 9px calc(100% - 9px), #1d4fa8 calc(100% - 9px)); color: #14181c; box-shadow: 0 2px 6px rgba(0,0,0,.35); }
 .targa-vera span { padding: 3px 16px; font-size: 19px; font-weight: 800; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 360px) { .banner-auto { gap: 8px; padding: 14px 10px; } .banner-auto .svg-auto { width: 104px; height: 52px; } .banner-auto .nome { font-size: 17px; } .targa-vera span { font-size: 16px; padding: 3px 14px; } }
-form .testata-auto { margin: 4px 0 6px; }
 
 .forme { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .forme button {
@@ -358,7 +354,7 @@ input:focus, select:focus, textarea:focus, button:focus-visible, .area:focus-vis
 .area:not(.nuova):not(.riquadro-doc) .conta:last-child { background: rgba(255,255,255,.86); color: #1f2a26; font-weight: 600; border-radius: 8px; padding: 4px 9px; margin-top: 8px; }
 
 /* Orbite in cima alla home */
-.orbite { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 12px; height: 160px; padding: 0 10px; margin-bottom: 14px;
+.orbite { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 12px; height: 174px; padding: 0 10px; margin-bottom: 14px;
   border-radius: 22px; background: linear-gradient(120deg, #07130f, #0b3024); border: 1px solid #1f3a30; color: #fff; cursor: pointer; font-variant-numeric: tabular-nums; }
 .orbite.fermo { cursor: default; }
 .orb-cielo { position: relative; flex: none; width: 158px; height: 158px; font-style: normal; }
