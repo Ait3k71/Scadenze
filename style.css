@@ -502,9 +502,16 @@ body:not(.in-home) main > .in-arrivo .sotto { color: inherit; opacity: .92; whit
 .matita { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; padding: 0; border: 0; border-radius: 50%; background: rgba(0,0,0,.4); color: #fff; cursor: pointer; }
 /* Sempre in alto a destra; la campanella, se c'è, sta alla sua sinistra. */
 .riquadro-auto > .matita, .riquadro-doc > .matita { position: absolute; right: 11px; top: 14px; width: 34px; height: 34px; }
-.riquadro-auto .avviso-vicine { right: 52px; width: 34px; height: 34px; }
+.riquadro-auto .avviso-vicine, .riquadro-scadenza .avviso-vicine { right: 52px; width: 34px; height: 34px; }
+.griglia-scadenze { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 210px; }
+.riquadro-scadenza .nome { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; flex: none; margin-top: 8px; }
+.riquadro-scadenza .conta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: none; }
+@media (max-width: 374px) {
+  .griglia-scadenze { grid-auto-rows: 180px; } .griglia-scadenze .area { min-height: 0; } .riquadro-scadenza { padding: 12px; } .riquadro-scadenza .nome { font-size: 15px; } .riquadro-scadenza .conta { font-size: 13px; } .riquadro-scadenza .etichetta { font-size: 11px; padding: 3px 6px; letter-spacing: -.2px; }
+  .riquadro-scadenza .ico { width: 46px; height: 46px; font-size: 24px; } .area.riquadro-scadenza > .matita { width: 30px; height: 30px; right: 8px; top: 12px; }
+  .riquadro-scadenza .avviso-vicine { width: 30px; height: 30px; right: 43px; top: 12px; }
+}
 @media (max-width: 374px) { .riquadro-auto .ico { width: 52px; height: 52px; } .riquadro-auto .ico .svg-auto { width: 46px; height: 25px; } }
-.voce .matita { margin: -4px 0 7px; width: 34px; height: 34px; background: rgba(255,255,255,.1); color: var(--accento); }
 .matita-titolo { background: none; color: var(--accento); vertical-align: middle; margin: -8px -8px -8px 0; }
 /* Cestino in basso, visibile solo mentre si trascina una scheda */
 .cestino { position: fixed; left: 50%; bottom: max(76px, 46px + env(safe-area-inset-bottom)); z-index: 40; width: 46px; height: 46px; margin-left: -23px; border-radius: 50%; pointer-events: none;

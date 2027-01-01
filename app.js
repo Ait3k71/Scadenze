@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.58';
+const VERSIONE = '1.59';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.59', cose: [
+    'Dentro le schede e i veicoli ogni scadenza è un riquadro colorato, con icona, data e giorni che mancano',
+    'Bollo, assicurazione, revisione e tagliando hanno ognuno la sua icona e il suo colore',
+  ] },
   { versione: '1.58', cose: [
     'In ogni pagina in cui crei o modifichi qualcosa c\'è in alto un riquadro colorato, con il nome che scrivi e l\'icona che scegli',
     'Nuova scheda: scegli tra riquadri colorati già pronti, come Affitto, Bollette o Salute, oppure decidi tutto tu',
@@ -1444,14 +1448,13 @@ function collegaSchede() {
     },
   });
 }
-// Dentro le schede: veicoli (si possono anche spostare), documenti e righe delle scadenze (in ordine di data).
+// Dentro le schede: veicoli (si possono anche spostare), documenti e scadenze (in ordine di data).
 function collegaTrascinaInterno() {
   const pagina = location.hash;
   const ridisegna = () => { if (location.hash === pagina) { const y = window.scrollY; mostra(); window.scrollTo(0, y); } };
   collegaTrascina({ quali: '#contenuto [data-auto]', ridisegna, elimina: el => eliminaVeicolo(trovaAuto(el.dataset.auto)),
     ordina: elementi => ordinaCome(dati.auto, elementi.map(x => x.dataset.auto)) });
   collegaTrascina({ quali: '#contenuto [data-doc]', ridisegna, elimina: el => eliminaScadenza(trovaScadenza(el.dataset.doc)) });
-  collegaTrascina({ quali: '#contenuto .voce[data-id]', ridisegna, elimina: el => eliminaScadenza(trovaScadenza(el.dataset.id)) });
 }
 function eliminaScadenza(s) {
   if (!s || !confirm(`Sei sicuro di eliminare "${titoloScadenza(s)}"?`)) return false;
@@ -1488,18 +1491,39 @@ function collegaTrascina(modo) {
 }
 
 const riga = (attributi, dentro, classe = '') => `<li class="voce ${classe}" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
-// Con `matita` la riga mostra che si può modificare (nelle schede aperte, non in home).
-function voceLista(s, matita) {
+// Icona e colore di una scadenza: per tipo nei veicoli, nei documenti e in Altri pagamenti, altrimenti quelli della scheda.
+const TIPI_VEICOLO = { Revisione: ['🔍', 'petrolio'], Bollo: ['🧾', 'rosso'], Assicurazione: ['🛡️', 'blu'], Tagliando: ['🔧', 'arancio'], Altro: ['📌', 'viola'] };
+function aspettoScadenza(a, tipo) {
+  if (a.aRiquadri) { const d = { areaId: a.id, tipo }; return [iconaDocumento(d), tintaDocumento(d)]; }
+  const t = a.colori ? TIPI_VEICOLO[tipo] || TIPI_VEICOLO.Altro : a.id === 'pagamenti' && tipo !== 'Altro' && TIPI_PAGAMENTO[tipo];
+  return t ? [t[0], 'tinta-' + t[1]] : [iconaHtml(a.icona), tintaArea(a)];
+}
+// Dentro le schede ogni scadenza è un riquadro colorato, come i veicoli (voluto da Ale).
+function riquadroScadenza(x) {
+  const a = trovaArea(x.areaId), g = giorniMancanti(x.data), tipo = x.tipo === 'Altro' ? '' : x.tipo || '', [ico, tinta] = aspettoScadenza(a, x.tipo);
+  // Due righe sole sotto il nome, così i riquadri restano tutti alti uguali (voluto da Ale).
+  const riga = [x.importo && '€ ' + x.importo, testoPezzi(x) || x.rif || (x.nome && !x.nome.toLowerCase().includes(tipo.toLowerCase()) && tipo)].filter(Boolean).join(' · ');
+  return `<div class="area riquadro-doc riquadro-scadenza ${tinta}" data-doc="${esc(x.id)}" role="button" tabindex="0">
+        ${campanella([x])}<span class="matita">${SVG_MATITA}</span><span class="ico">${ico}</span>
+        <span class="nome">${esc(x.nome || tipo || 'Scadenza')}</span>
+        ${riga ? `<span class="conta">${esc(riga)}</span>` : ''}
+        <span class="conta">${dataBella(x.data).replace(/[a-zàì]{4,}/, m => m.slice(0, 3))}${x.ripeti ? ' 🔁' : ''}</span>
+        <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`;
+}
+const grigliaScadenze = (lista, nuova) => `<div class="griglia griglia-scadenze">${lista.map(riquadroScadenza).join('')}
+      <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">${nuova}</span></button></div>`;
+function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return riga(`data-id="${esc(s.id)}"`, `<span class="pallino ${colore(g)}"></span>
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div>
     <div class="sotto">${a ? (a.colori ? svgAuto(coloreAutoDi(s), 'piccola', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona)) + ' ' : ''}${dataBella(s.data)}${s.ripeti ? ' · 🔁' : ''}${s.importo ? ' · € ' + esc(s.importo) : ''}</div>
     ${s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)}</div>` : ''}
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
-    <span class="giorni">${matita === true ? `<span class="matita">${SVG_MATITA}</span><br>` : ''}<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
+    <span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
     ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span>`);
 }
 function collegaVoci() {
+  document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
   document.querySelectorAll('.voce[data-id]').forEach(v => v.onclick = () => { if (!v.dataset.scorsa) vai('#/modifica/' + v.dataset.id); });
   document.querySelectorAll('[data-copia]').forEach(b => b.onclick = e => { e.stopPropagation(); copia(b.dataset.copia); });
   document.querySelectorAll('.voce').forEach(attivaScorrimento);
@@ -1574,9 +1598,7 @@ function schermataArea(id) {
         <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`; }).join('')}
       <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">${esc(a.aggiungi)}</span></button></div>`;
   } else {
-    elenco = `${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
-      : `<div class="vuoto">Nessuna scadenza in questa scheda.<br>Aggiungi la prima qui sotto.</div>`}
-    <button class="btn" id="aggiungi">+ ${esc(a.aggiungi || 'Aggiungi scadenza')}</button>`;
+    elenco = grigliaScadenze(sue, id === 'pagamenti' ? 'Nuovo pagamento' : 'Nuova scadenza');
   }
   const aiuto = a.colori ? veicoliDi(id).length && (veicoliDi(id).length > 1 ? 'Tieni premuto un veicolo per spostarlo o eliminarlo' : 'Tieni premuto il veicolo per eliminarlo')
     : sue.length && (a.aRiquadri ? 'Tieni premuto un documento per eliminarlo' : 'Tieni premuta una scadenza per eliminarla');
@@ -1589,7 +1611,6 @@ function schermataArea(id) {
   collegaTrascinaInterno();
   document.querySelectorAll('[data-auto]').forEach(el => el.onclick = () => vai('#/auto/' + el.dataset.auto));
   document.querySelectorAll('[data-matita]').forEach(el => el.onclick = e => { e.stopPropagation(); vai('#/modifica-auto/' + el.dataset.matita); });
-  document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
   $('#aggiungi').onclick = () => vai(a.colori ? '#/nuova-auto/' + id : '#/nuova/' + id);
 }
 
@@ -1613,9 +1634,7 @@ function schermataAuto(autoId) {
   const sue = attive().filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
     ${bannerAuto(au)}
-    ${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
-      : `<div class="vuoto">Nessuna scadenza per questo veicolo.<br>Aggiungi la prima qui sotto.</div>`}
-    <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
+    ${grigliaScadenze(sue, 'Nuova scadenza')}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
       ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => riga(`data-tagliando="${esc(t.id)}"`, `
         <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(kmBelli(t.km)) + ' km' : ''}</div>
@@ -1794,9 +1813,8 @@ function schermataModuloAuto(autoId, scheda = 'auto') {
 const bannerNome = (tinta, icona, titolo, sotto = '', fine = '') => `<div class="banner-auto banner-scadenza ${tinta}"><span class="ico" aria-hidden="true">${icona}</span>
     <div class="dati"><div class="nome">${esc(titolo)}</div>${sotto ? `<div class="titolare">${esc(sotto)}</div>` : ''}${fine}</div></div>`;
 function bannerScadenza(a, { tipo, nome, rif, data }) {
-  const g = data ? giorniMancanti(data) : null, t = tipo === 'Altro' ? '' : tipo, documento = { areaId: a.id, tipo };
-  const pagamento = a.id === 'pagamenti' && t && TIPI_PAGAMENTO[t];
-  return bannerNome(a.aRiquadri ? tintaDocumento(documento) : pagamento ? 'tinta-' + pagamento[1] : tintaArea(a), a.aRiquadri ? iconaDocumento(documento) : iconaHtml(pagamento ? pagamento[0] : a.icona),
+  const g = data ? giorniMancanti(data) : null, t = tipo === 'Altro' ? '' : tipo, [ico, tinta] = aspettoScadenza(a, tipo);
+  return bannerNome(tinta, ico,
     nome || t || a.nome, [nome && t, rif].filter(Boolean).join(' · '), g === null ? '' : `<span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>`);
 }
 function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
@@ -2486,8 +2504,8 @@ function mostraDemo(dopo) {
     [2650, [2330], 'Scrivi <b>marca</b> e <b>targa</b>, poi salva', `${testa('Nuovo veicolo')}<div class="demo-auto">${auto()}</div>
       <label>Marca</label><div class="demo-campo"><span data-appare="450" class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></span></div>
       <label>Targa</label><div class="demo-campo">${lettere('AB123CD', [820, 930, 1190, 1280, 1400, 1690, 1780])}</div><div class="btn" data-tocca>💾 Salva veicolo</div>`],
-    [1250, [950], 'Tocca <b>Aggiungi scadenza</b>', `${testa('Fiat · AB123CD')}<div class="banner-auto tinta-verde">${auto()}<div class="dati"><div class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></div><div class="targa-vera"><span>AB123CD</span></div></div></div>
-      <div class="vuoto">Nessuna scadenza per questo veicolo.</div><div class="btn" data-tocca>+ Aggiungi scadenza</div>`],
+    [1250, [950], 'Tocca <b>Nuova scadenza</b>', `${testa('Fiat · AB123CD')}<div class="banner-auto tinta-verde">${auto()}<div class="dati"><div class="nome con-marca">${simboloMarca('Fiat')}<span>Fiat</span></div><div class="targa-vera"><span>AB123CD</span></div></div></div>
+      ${nuovo('Nuova scadenza')}`],
     [3900, [1750, 2420, 3580], 'Scegli <b>data</b> e <b>avvisi</b>, poi salva', `${testa('Nuova scadenza')}<label>Tipo</label><div class="demo-campo"><span data-appare="420">Assicurazione</span></div>
       <label>Data di scadenza</label><div class="demo-campo"><span data-appare="980">📅 ${dataBella(assicurazione.data)}</span></div>
       <label>Avvisami</label><div class="avvisi-scelti">${AVVISI_POSSIBILI.map(g => avviso(g, { 7: 1750, 0: 2420 }[g])).join('')}</div><div class="btn" data-tocca>💾 Salva</div>`],
