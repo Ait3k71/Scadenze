@@ -1497,16 +1497,16 @@ function aspettoScadenza(a, tipo) {
 // Dentro le schede ogni scadenza è un riquadro colorato, come i veicoli (voluto da Ale).
 function riquadroScadenza(x) {
   const a = trovaArea(x.areaId), g = giorniMancanti(x.data), tipo = x.tipo === 'Altro' ? '' : x.tipo || '', [ico, tinta] = aspettoScadenza(a, x.tipo);
-  const riga = [x.nome && !x.nome.toLowerCase().includes(tipo.toLowerCase()) && tipo, x.rif].filter(Boolean).join(' · ');
+  // Due righe sole sotto il nome, così i riquadri restano tutti alti uguali (voluto da Ale).
+  const riga = [x.importo && '€ ' + x.importo, testoPezzi(x) || x.rif || (x.nome && !x.nome.toLowerCase().includes(tipo.toLowerCase()) && tipo)].filter(Boolean).join(' · ');
   return `<div class="area riquadro-doc riquadro-scadenza ${tinta}" data-doc="${esc(x.id)}" role="button" tabindex="0">
         ${campanella([x])}<span class="matita">${SVG_MATITA}</span><span class="ico">${ico}</span>
         <span class="nome">${esc(x.nome || tipo || 'Scadenza')}</span>
         ${riga ? `<span class="conta">${esc(riga)}</span>` : ''}
-        ${testoPezzi(x) ? `<span class="conta">🔧 ${esc(testoPezzi(x))}</span>` : ''}
-        <span class="conta">${dataBella(x.data)}${x.ripeti ? ' 🔁' : ''}</span>${x.importo ? `<span class="conta">€ ${esc(x.importo)}</span>` : ''}
+        <span class="conta">${dataBella(x.data).replace(/[a-zàì]{4,}/, m => m.slice(0, 3))}${x.ripeti ? ' 🔁' : ''}</span>
         <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`;
 }
-const grigliaScadenze = (lista, nuova) => `<div class="griglia">${lista.map(riquadroScadenza).join('')}
+const grigliaScadenze = (lista, nuova) => `<div class="griglia griglia-scadenze">${lista.map(riquadroScadenza).join('')}
       <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">${nuova}</span></button></div>`;
 function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
