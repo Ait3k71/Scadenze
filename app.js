@@ -1295,9 +1295,9 @@ function schermataHome() {
     </div>
     <p class="nota" style="text-align:center;margin:10px 0 0">Tieni premuta una scheda per spostarla o eliminarla</p>
     ${future.length ? `<h2 class="titolo-sezione">Prossime scadenze</h2>
-      <ul class="lista">${future.slice(0, 5).map(voceLista).join('')}</ul>` : ''}
+      <ul class="lista calendario">${future.slice(0, 5).map(voceCalendario).join('')}</ul>` : ''}
     ${scadute.length ? `<h2 class="titolo-sezione">Scadute</h2>
-      <ul class="lista">${scadute.map(voceLista).join('')}</ul>` : ''}
+      <ul class="lista calendario">${scadute.map(voceCalendario).join('')}</ul>` : ''}
     ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le archiviate (${archivio.length})</button>` : ''}
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
@@ -1532,6 +1532,20 @@ function voceLista(s) {
     ${testoPezzi(s) ? `<div class="sotto">🔧 ${esc(testoPezzi(s))}</div>` : ''}</span>
     <span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span>
     ${s.numDoc ? `<br><button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button>` : ''}</span>`);
+}
+// In home ogni scadenza ha il suo foglietto di calendario del colore della scheda (scelto da Ale).
+function dentroCalendario({ data, nome, sotto, icona, tinta, numero = '' }) {
+  const [anno, mese, giorno] = data.split('-'), g = giorniMancanti(data), altroAnno = +anno !== oggi().getFullYear();
+  return `<span class="foglietto ${tinta}" aria-hidden="true"><i>${MESI[mese - 1].slice(0, 3)}${altroAnno ? ' ’' + anno.slice(2) : ''}</i><b>${+giorno}</b></span>
+    <span class="info"><div class="nome">${esc(nome)}</div><div class="sotto"><span class="${colore(g) === 'rosso' ? 'urgente' : ''}">${testoGiorni(g)}</span>${sotto ? ' · ' + esc(sotto) : ''}</div>${numero}</span>
+    <span class="ico" aria-hidden="true">${icona}</span>`;
+}
+function voceCalendario(s) {
+  const a = trovaArea(s.areaId), au = s.autoId && trovaAuto(s.autoId), nome = s.nome || s.tipo || 'Scadenza';
+  return riga(`data-id="${esc(s.id)}"`, dentroCalendario({ data: s.data, nome: au && au.marca && au.marca !== 'Altro' ? nome + ' ' + au.marca : nome,
+    sotto: [s.importo && '€ ' + s.importo, au ? au.targa : s.rif].filter(Boolean).join(' · '), tinta: a ? tintaArea(a) : 'tinta-petrolio',
+    icona: !a ? '📌' : a.colori ? svgAuto(coloreAutoDi(s), '', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona),
+    numero: s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)} <button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button></div>` : '' }));
 }
 function collegaVoci() {
   document.querySelectorAll('[data-doc]').forEach(el => el.onclick = () => vai('#/modifica/' + el.dataset.doc));
@@ -2510,7 +2524,7 @@ function mostraDemo(dopo) {
     ${spigoli.map(([x, y], i) => `<i class="angolo" data-da="${(i % 3 ? 290 : 30) - x},${(i < 2 ? 30 : 370) - y}" style="left:${x}px;top:${y}px"></i>`).join('')}</div>`;
   // Un avviso: grigio, e acceso dal momento in cui il dito lo tocca.
   const avviso = (g, acceso) => { const r = (classe, attr = '') => `<div class="avviso-scelta ${classe}" ${attr}><span class="pallino-scelta"></span>${testoAvviso(g)}</div>`; return `<div class="demo-avviso" ${acceso ? 'data-tocca' : ''}>${r('')}${acceso ? r('si', `data-appare="${acceso}"`) : ''}</div>`; };
-  const voce = (s, nome, ico, numero = '') => { const g = giorniMancanti(s.data); return `<li class="voce"><div class="voce-contenuto"><span class="pallino ${colore(g)}"></span><span class="info"><div class="nome">${esc(nome)}</div><div class="sotto">${ico} ${dataBella(s.data)}</div>${numero}</span><span class="giorni"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div></li>`; };
+  const voce = (s, nome, icona, tinta, sotto = '', numero = '') => `<li class="voce"><div class="voce-contenuto">${dentroCalendario({ data: s.data, nome, icona, tinta, sotto, numero })}</div></li>`;
   // Ogni scena: quanto dura, quando il dito tocca (gli elementi con data-tocca, in ordine), frase, pagina. Tempi in millisecondi dall'inizio della scena.
   const SCENE = [
     [1500, [1150], 'Tocca <b>Veicoli</b>', `${testa('Le mie Scadenze', true)}${orbite([])}<div class="griglia">${scheda('verde', auto(), 'VEICOLI', 'vuota', 'data-tocca')}${altre()}</div>`],
@@ -2535,7 +2549,7 @@ function mostraDemo(dopo) {
     [6500, [], 'Ecco <b>tutte le tue scadenze</b>', `${testa('Le mie Scadenze', true)}<div class="demo-scorre">${orbite([affitto, assicurazione, bollo, tari])}${rosso(4)}<div class="griglia">${[
       ['giallo', '🏠', 'AFFITTO', affitto], ['verde', auto(), 'AUTO', assicurazione], ['rosso', '🧾', 'BOLLO', bollo], ['arancio', '♻️', 'TARI', tari], ['blu', '📄', 'DOCUMENTI', carta], ['viola', '💪', 'PALESTRA', { data: fra(80) }], ['petrolio', '💶', 'ALTRI PAGAMENTI', { data: fra(95) }],
     ].map(([tinta, ico, nome, x]) => scheda(tinta, ico, nome, '1 scadenza', '', campanella([x]))).join('')}<div class="area nuova"><span class="ico">+</span><span class="nome">Nuova scheda</span></div></div>
-      <h2 class="titolo-sezione">Prossime scadenze</h2><ul class="lista">${voce(affitto, 'Affitto', '🏠')}${voce(assicurazione, 'Assicurazione · Fiat', svgAuto('#1e6fd9', 'piccola', 'citycar'))}${voce(bollo, 'Bollo', '🧾')}${voce(tari, 'Tari', '♻️')}${voce(carta, "Carta d'identità", iconaDocumento({ tipo: "Carta d'identità" }), '<div class="sotto">N. CA12345AB</div>')}</ul></div>`],
+      <h2 class="titolo-sezione">Prossime scadenze</h2><ul class="lista calendario">${voce(affitto, 'Affitto', '🏠', 'tinta-giallo', '€ 460')}${voce(assicurazione, 'Assicurazione Fiat', auto(), 'tinta-verde')}${voce(bollo, 'Bollo', '🧾', 'tinta-rosso')}${voce(tari, 'Tari', '♻️', 'tinta-arancio')}${voce(carta, "Carta d'identità", iconaDocumento({ tipo: "Carta d'identità" }), 'tinta-blu', '', '<div class="sotto">N. CA12345AB</div>')}</ul></div>`],
   ];
   const LENTEZZA = 1.14; // più è alto, più la demo è lenta (i tempi qui sopra restano uguali)
   const inizi = []; const DURATA = SCENE.reduce((somma, s) => { inizi.push(somma); return somma + s[0]; }, 0);
