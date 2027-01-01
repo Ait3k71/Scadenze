@@ -507,8 +507,8 @@ body:not(.in-home) main > .in-arrivo .sotto { color: inherit; opacity: .92; whit
 .riquadro-auto > .matita, .riquadro-doc > .matita { position: absolute; right: 11px; top: 14px; width: 34px; height: 34px; }
 .riquadro-auto .avviso-vicine, .riquadro-scadenza .avviso-vicine { right: 52px; width: 34px; height: 34px; }
 /* Dentro le schede: riquadri larghi tutto lo schermo, tutti alti uguali, con l'icona grande a sinistra (voluto da Ale) */
-.griglia-larga { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 210px; }
-.griglia-larga .area { position: relative; min-height: 0; padding: 16px 16px 20px 136px; justify-content: flex-end; }
+.griglia-larga { grid-template-columns: minmax(0, 1fr); grid-auto-rows: 184px; }
+.griglia-larga .area { position: relative; min-height: 0; padding: 14px 16px 16px 136px; justify-content: flex-end; }
 .griglia-larga .area .ico { position: absolute; left: 18px; top: 50%; width: 100px; height: 100px; margin: -50px 0 0; font-size: 50px; }
 .griglia-larga .ico .svg-auto { width: 88px; height: 48px; } .griglia-larga .ico .svg-doc { width: 72px; height: 72px; }
 .griglia-larga .area.nuova { justify-content: center; } .griglia-larga .area.nuova .nome { margin: 0; }
@@ -517,7 +517,7 @@ body:not(.in-home) main > .in-arrivo .sotto { color: inherit; opacity: .92; whit
 .griglia-larga .area .conta { flex: none; font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .griglia-larga .riquadro-auto .conta:last-child { align-self: flex-start; padding: 5px 14px; }
 .griglia-larga .etichetta { font-size: 15px; padding: 4px 12px; margin-top: 4px; }
 @media (max-width: 374px) {
-  .griglia-larga { grid-auto-rows: 180px; } .griglia-larga .area { padding: 12px 12px 16px 104px; }
+  .griglia-larga { grid-auto-rows: 166px; } .griglia-larga .area { padding: 12px 12px 14px 104px; }
   .griglia-larga .area .ico { left: 12px; width: 78px; height: 78px; margin-top: -39px; font-size: 38px; } .griglia-larga .ico .svg-auto { width: 68px; height: 37px; } .griglia-larga .ico .svg-doc { width: 56px; height: 56px; }
   .griglia-larga .area .nome { font-size: 18px; } .griglia-larga .area .conta { font-size: 14px; } .griglia-larga .etichetta { font-size: 13px; }
 }
