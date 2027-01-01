@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.62';
+const VERSIONE = '1.63';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.63', cose: [
+    'In home le prossime scadenze hanno un foglietto di calendario con il giorno e il mese',
+    'Se apri una scadenza dalla home, la freccia indietro ti riporta subito alla home',
+  ] },
   { versione: '1.62', cose: [
     'Dentro le schede i riquadri sono larghi tutto lo schermo, con icone e scritte più grandi',
   ] },
