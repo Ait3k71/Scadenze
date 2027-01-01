@@ -27,9 +27,13 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.52';
+const VERSIONE = '1.53';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.53', cose: [
+    'Toccando Vedi, in cima alle scadenze in arrivo ci sono i livelli: più una scadenza è vicina, più il contenitore è pieno',
+    'La pagina di ogni veicolo ha in alto un riquadro colorato con la targa',
+  ] },
   { versione: '1.52', cose: [
     'Nel riquadro rosso in alto tocca Vedi: si apre l\'elenco delle scadenze entro 30 giorni, dalla più vicina alla più lontana',
     'Ogni scadenza dell\'elenco è in un riquadro grande del colore della sua scheda',
@@ -1581,8 +1585,9 @@ function schermataAuto(autoId) {
   intestazione(nomeAuto(au), '#/area/' + schedaDi(au));
   const sue = attive().filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
-    <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
-      <div><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(nomeAuto(au))}</span></div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
+    <div class="banner-auto ${tintaArea(trovaArea(schedaDi(au)))}">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
+      <div class="dati"><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></div>
+      ${au.targa ? `<div class="targa-vera"><span>${esc(au.targa)}</span></div>` : ''}${au.titolare ? `<div class="titolare">Titolare: <b>${esc(au.titolare)}</b></div>` : ''}</div></div>
     ${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per questo veicolo.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
@@ -2119,11 +2124,27 @@ function voceInArrivo(s) {
     <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div><div class="sotto">${dataBella(s.data)}${s.importo ? ' · € ' + esc(s.importo) : ''}</div></span>
     <span class="quanti${g === 0 ? ' oggi' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</span>`, a ? tintaArea(a) : 'tinta-petrolio');
 }
+// In cima a "Scadenze in arrivo": le prime 4 come contenitori che si riempiono, più la scadenza è vicina e più sono pieni.
+const ALTEZZA_LIVELLO = 108, LARGO_LIVELLO = 64; // 64 = anche lo spostamento di liv-onda in style.css
+const ONDA_LIVELLO = (() => {
+  let p = ''; for (let k = 0; k <= LARGO_LIVELLO * 2; k += 4) p += `${k ? 'L' : 'M'}${k} ${(6 + 4 * Math.sin(2 * Math.PI * k / LARGO_LIVELLO)).toFixed(1)}`;
+  return `${p}L${LARGO_LIVELLO * 2} 130L0 130Z`;
+})();
+function livelliInArrivo(lista) {
+  const onda = classe => `<svg class="${classe}" width="${LARGO_LIVELLO * 2}" height="130"><path d="${ONDA_LIVELLO}"/></svg>`;
+  return `<div class="livelli" aria-hidden="true">${lista.slice(0, 4).map((s, i) => {
+    const g = giorniMancanti(s.data), alto = Math.round(ALTEZZA_LIVELLO * Math.max(.18, (32 - g) / 32));
+    const nome = s.autoId ? s.tipo || 'Scadenza' : s.nome || s.tipo || 'Scadenza';
+    return `<div class="livello" style="--c:${COLORI_ORBITE[i]}"><div class="vaso"><div class="liquido" style="top:${ALTEZZA_LIVELLO - alto}px;animation-delay:-${(i * .6).toFixed(1)}s">${onda('dietro')}${onda('davanti')}</div>
+      ${[14, 32, 46].map((l, k) => `<i style="left:${l}px;width:${4 + k}px;height:${4 + k}px;animation-delay:-${(k * .83 + i * .3).toFixed(2)}s"></i>`).join('')}
+      <b>${g === 0 ? '<span>Oggi</span>' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</b></div><div class="sotto-vaso">${esc(nome)}</div></div>`;
+  }).join('')}</div>`;
+}
 // Si apre dal riquadro rosso della home: le scadenze entro 30 giorni, dalla più vicina alla più lontana, in grande.
 function schermataInArrivo() {
   intestazione('Scadenze in arrivo', '#/');
   const lista = attive().filter(s => giorniMancanti(s.data) >= 0 && imminente(s)).sort(perData);
-  $('#contenuto').innerHTML = lista.length ? `<ul class="lista in-arrivo">${lista.map(voceInArrivo).join('')}</ul>`
+  $('#contenuto').innerHTML = lista.length ? `${livelliInArrivo(lista)}<ul class="lista in-arrivo">${lista.map(voceInArrivo).join('')}</ul>`
     : '<div class="vuoto">Nessuna scadenza nei prossimi 30 giorni.</div>';
   collegaVoci();
 }
