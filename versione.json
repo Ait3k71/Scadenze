@@ -1,6 +1,15 @@
 {
-  "versione": "1.57",
+  "versione": "1.58",
   "novita": [
+    {
+      "versione": "1.58",
+      "cose": [
+        "In ogni pagina in cui crei o modifichi qualcosa c'è in alto un riquadro colorato, con il nome che scrivi e l'icona che scegli",
+        "Nuova scheda: scegli tra riquadri colorati già pronti, come Affitto, Bollette o Salute, oppure decidi tutto tu",
+        "Altri pagamenti: bolletta, abbonamento, rata e tassa si scelgono toccando un riquadro colorato",
+        "Icone da scegliere più grandi e una manina bianca nella demo"
+      ]
+    },
     {
       "versione": "1.57",
       "cose": [
