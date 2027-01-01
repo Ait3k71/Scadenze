@@ -2489,7 +2489,8 @@ function mostraDemo(dopo) {
   box.innerHTML = `<button type="button" class="demo-chiudi" aria-label="Chiudi la demo">✕</button>
     <div class="demo-frasi">${SCENE.map(s => `<p>${s[2]}</p>`).join('')}</div>
     <div class="demo-posto"><div class="demo-telefono">${SCENE.map(s => `<div class="demo-scena">${s[3]}</div>`).join('')}<i class="demo-dito"></i></div></div>
-    <div class="demo-barra"><i></i></div>
+    <div class="demo-comandi"><button type="button" class="demo-pausa" aria-label="Metti in pausa"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="ferma" d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/><path class="parti" d="M7 4.2v15.6a.8.8 0 0 0 1.2.7l12.2-7.8a.8.8 0 0 0 0-1.4L8.2 3.5A.8.8 0 0 0 7 4.2z"/></svg></button>
+      <div class="demo-linea" role="slider" tabindex="0" aria-label="Avanti e indietro nella demo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="demo-barra"><i></i></div><b class="demo-pomello"><i></i></b></div></div>
     <div class="demo-fine"><button type="button" class="btn secondario" id="demo-rivedi">↻ Rivedi</button><button type="button" class="btn" id="demo-casa">Vai alla home</button></div>`;
   document.body.appendChild(box);
   const tel = box.querySelector('.demo-telefono'), posto = box.querySelector('.demo-posto');
@@ -2558,12 +2559,32 @@ function mostraDemo(dopo) {
   const ultimo = dito[dito.length - 1]; dito.push([ultimo[0] + 300, { ...ultimo[1], opacity: 0 }]);
   anima(box.querySelector('.demo-dito'), dito);
   const barra = anima(box.querySelector('.demo-barra i'), [[0, { transform: 'scaleX(0)' }], [DURATA, { transform: 'scaleX(1)' }]]);
+  anima(box.querySelector('.demo-pomello'), [[0, { transform: 'translateX(0)' }], [DURATA, { transform: 'translateX(100%)' }]]);
   barra.onfinish = () => box.classList.add('finita');
+  // Pausa (dal tasto o toccando il telefono) e linea da trascinare per andare avanti o indietro.
+  const FINE = DURATA * LENTEZZA, linea = box.querySelector('.demo-linea'), tasto = box.querySelector('.demo-pausa');
+  const ferma = si => {
+    box.classList.toggle('in-pausa', si); tasto.setAttribute('aria-label', si ? 'Riprendi' : 'Metti in pausa');
+    animazioni.forEach(a => si ? a.pause() : a.play());
+  };
+  const vaiA = ms => { // mai proprio alla fine: da lì "play" ripartirebbe da capo
+    const t = Math.max(0, Math.min(FINE - 1, ms)); box.classList.remove('finita');
+    animazioni.forEach(a => { a.currentTime = t; }); linea.setAttribute('aria-valuenow', Math.round(t / FINE * 100));
+  };
+  const ricomincia = () => { vaiA(0); ferma(false); };
+  const premiPausa = () => box.classList.contains('finita') ? ricomincia() : ferma(!box.classList.contains('in-pausa'));
+  tasto.onclick = premiPausa; posto.onclick = premiPausa;
+  let trascina = null; // mentre il dito è sulla linea: se la demo era già in pausa
+  const segui = e => { const r = linea.getBoundingClientRect(); vaiA((e.clientX - r.left) / r.width * FINE); };
+  linea.onpointerdown = e => { e.preventDefault(); linea.setPointerCapture(e.pointerId); trascina = { pausa: box.classList.contains('in-pausa') }; animazioni.forEach(a => a.pause()); segui(e); };
+  linea.onpointermove = e => { if (trascina) segui(e); };
+  linea.onpointerup = linea.onpointercancel = () => { if (!trascina) return; const { pausa } = trascina; trascina = null; ferma(pausa); };
+  linea.onkeydown = e => { const passo = { ArrowRight: 3000, ArrowLeft: -3000 }[e.key]; if (passo) { e.preventDefault(); vaiA(barra.currentTime + passo); ferma(box.classList.contains('in-pausa')); } };
   const togli = () => { animazioni.forEach(a => a.cancel()); box.remove(); };
   const chiudi = () => { togli(); if (dopo) dopo(); else mostra(); };
   box.querySelector('.demo-chiudi').onclick = chiudi;
   box.querySelector('#demo-casa').onclick = () => { togli(); if (/^#?\/?$/.test(location.hash)) mostra(); else vai('#/'); }; // dall'inizio o dalla guida: sempre in home
-  box.querySelector('#demo-rivedi').onclick = () => { box.classList.remove('finita'); animazioni.forEach(a => { a.currentTime = 0; a.play(); }); };
+  box.querySelector('#demo-rivedi').onclick = ricomincia;
 }
 // ---------- Novità e nuove versioni ----------
 const CHIAVE_VISTA = 'scadenze-versione-vista'; // ultima versione di cui si sono lette le novità
