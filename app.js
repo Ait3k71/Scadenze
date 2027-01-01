@@ -1581,8 +1581,9 @@ function schermataAuto(autoId) {
   intestazione(nomeAuto(au), '#/area/' + schedaDi(au));
   const sue = attive().filter(s => s.autoId === autoId).sort((x, y) => x.data.localeCompare(y.data));
   $('#contenuto').innerHTML = `
-    <div class="scheda testata-auto">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
-      <div><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(nomeAuto(au))}</span></div>${au.titolare ? `<div class="nota">Titolare: ${esc(au.titolare)}</div>` : ''}</div></div>
+    <div class="banner-auto ${tintaArea(trovaArea(schedaDi(au)))}">${svgAuto(au.colore || ROSSO_AUTO, '', au.forma)}
+      <div class="dati"><div class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></div>
+      ${au.targa ? `<div class="targa-vera"><span>${esc(au.targa)}</span></div>` : ''}${au.titolare ? `<div class="titolare">Titolare: <b>${esc(au.titolare)}</b></div>` : ''}</div></div>
     ${sue.length ? `<ul class="lista">${sue.map(x => voceLista(x, true)).join('')}</ul>`
       : `<div class="vuoto">Nessuna scadenza per questo veicolo.<br>Aggiungi la prima qui sotto.</div>`}
     <button class="btn" id="aggiungi">+ Aggiungi scadenza</button>
