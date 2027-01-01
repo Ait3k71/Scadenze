@@ -40,11 +40,11 @@
     /* Il telefono si vede intero e finisce prima della fascia gialla. */
     .telefono { padding-top: 8px; aspect-ratio: 640 / 1200; border: 5px solid #3a413d; border-radius: 26px; overflow: hidden; background: #000; }
     .telefono img { display: block; width: 100%; height: auto; }
-    .fascia { position: relative; background: #cfe84a; color: #10140a; padding: 20px 22px calc(18px + env(safe-area-inset-bottom)); }
-    .fascia > h2 { margin: 0 0 12px; font-size: 24px; line-height: 1.1; font-weight: 800; letter-spacing: -.5px; }
+    .fascia { position: relative; background: #cfe84a; color: #10140a; padding: 15px 22px calc(13px + env(safe-area-inset-bottom)); }
+    .fascia > h2 { margin: 0 0 10px; font-size: 24px; line-height: 1.1; font-weight: 800; letter-spacing: -.5px; }
     .scelte { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .scelta {
-      display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 62px; padding: 8px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 56px; padding: 8px; cursor: pointer;
       border: 3px solid #10140a; border-radius: 16px; background: #10140a; color: #fff; font: inherit; font-size: 20px; font-weight: 700;
     }
     .scelta svg { width: 18px; height: 30px; fill: none; stroke: #cfe84a; stroke-width: 4; stroke-linecap: round; flex: none; }
@@ -61,7 +61,7 @@
     .passi .aiuto b { color: #f5f7f6; }
     .tasto { width: 1.2em; height: 1.2em; vertical-align: -.25em; fill: none; stroke: #cfe84a; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
     .btn { display: block; padding: 15px; margin-top: 14px; border-radius: 14px; background: #cfe84a; color: #10140a; font-weight: 700; font-size: 19px; text-align: center; text-decoration: none; }
-    .piede { margin: 13px 0 0; font-size: 12.5px; line-height: 1.35; color: #2f3a10; }
+    .piede { margin: 10px 0 0; font-size: 12.5px; line-height: 1.35; color: #2f3a10; }
     @media (max-width: 375px) {
       .alto { padding: calc(14px + env(safe-area-inset-top)) 16px 0; }
       .marca { font-size: 18px; } .marca img { width: 36px; height: 36px; }
@@ -69,9 +69,9 @@
       .corpo { grid-template-columns: 1fr 42%; gap: 10px; padding-bottom: 20px; }
       .testi .prima { font-size: 17px; margin-bottom: 11px; }
       .testi h2 { font-size: 15px; } .testi h2 + p { font-size: 13.5px; line-height: 1.25; margin-bottom: 9px; }
-      .fascia { padding: 14px 16px calc(14px + env(safe-area-inset-bottom)); }
+      .fascia { padding: 12px 16px calc(11px + env(safe-area-inset-bottom)); }
       .fascia > h2 { margin-bottom: 9px; font-size: 22px; }
-      .scelta { min-height: 56px; }
+      .scelta { min-height: 52px; }
     }
     button:focus-visible, a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
   </style>
