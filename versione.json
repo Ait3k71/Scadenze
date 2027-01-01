@@ -1,6 +1,12 @@
 {
-  "versione": "1.61",
+  "versione": "1.62",
   "novita": [
+    {
+      "versione": "1.62",
+      "cose": [
+        "Dentro le schede i riquadri sono larghi tutto lo schermo, con icone e scritte più grandi"
+      ]
+    },
     {
       "versione": "1.61",
       "cose": [
