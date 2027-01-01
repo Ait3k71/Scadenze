@@ -2522,7 +2522,7 @@ function mostraDemo(dopo) {
   box.className = 'demo'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Demo');
   box.innerHTML = `<button type="button" class="demo-chiudi" aria-label="Chiudi la demo">✕</button>
     <div class="demo-frasi">${SCENE.map(s => `<p>${s[2]}</p>`).join('')}</div>
-    <div class="demo-posto"><div class="demo-telefono">${SCENE.map(s => `<div class="demo-scena">${s[3]}</div>`).join('')}<i class="demo-dito"></i></div></div>
+    <div class="demo-posto"><div class="demo-telefono">${SCENE.map(s => `<div class="demo-scena">${s[3]}</div>`).join('')}<i class="demo-dito"><b></b><svg viewBox="0 0 34 38" width="46" height="52" aria-hidden="true"><path d="M10 5.5a3.6 3.6 0 0 1 7.2 0V16l9.6 1.9c2.700.55 4.500 2.9 4.200 5.600l-1 8.300c-.3 2.500-2.400 4.200-4.900 4.200H15.500c-1.700 0-3.300-.8-4.300-2.200L3.900 23.700c-.9-1.300-.7-3 .5-4s2.900-.9 4 .2L10 21.500z" fill="#fff" stroke="#10201a" stroke-width="2" stroke-linejoin="round"/><path d="M17.2 16v5M21.5 17v4.5M25.8 18v4" stroke="#10201a" stroke-width="1.6" stroke-linecap="round"/></svg></i></div></div>
     <div class="demo-comandi"><button type="button" class="demo-pausa" aria-label="Metti in pausa"><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="ferma" d="M6 4.5h4v15H6zM14 4.5h4v15h-4z"/><path class="parti" d="M7 4.2v15.6a.8.8 0 0 0 1.2.7l12.2-7.8a.8.8 0 0 0 0-1.4L8.2 3.5A.8.8 0 0 0 7 4.2z"/></svg></button>
       <div class="demo-linea" role="slider" tabindex="0" aria-label="Avanti e indietro nella demo" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div class="demo-barra"><i></i></div><b class="demo-pomello"><i></i></b></div></div>
     <div class="demo-fine"><button type="button" class="btn secondario" id="demo-rivedi">↻ Rivedi</button><button type="button" class="btn" id="demo-casa">Vai alla home</button></div>`;
@@ -2539,7 +2539,7 @@ function mostraDemo(dopo) {
     animazioni.push(a); return a;
   };
   const scene = [...box.querySelectorAll('.demo-scena')], frasi = [...box.querySelectorAll('.demo-frasi p')];
-  const base = tel.getBoundingClientRect(), dito = [];
+  const base = tel.getBoundingClientRect(), dito = [], onda = [[0, { opacity: 0, transform: 'scale(.3)' }]]; // onda: il cerchio verde a ogni tocco
   // Il dito si muove come uno vero: resta fermo, parte piano, accelera, rallenta vicino al tasto, con un percorso un po' curvo e mai preciso al centro.
   let qui = [265, 590], numero = 0;
   const punto = ([x, y], premuto = 1, opacity = 1) => ({ transform: `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${premuto})`, opacity });
@@ -2551,7 +2551,7 @@ function mostraDemo(dopo) {
       const u = k / 12, s = u * u * u * (10 - 15 * u + 6 * u * u), arco = Math.sin(Math.PI * s) * curva;
       dito.push([parte + (arrivo - parte) * u, punto([qui[0] + dx * s - dy * arco, qui[1] + dy * s + dx * arco])]);
     }
-    dito.push([tocco, punto(verso, .72)], [tocco + 70, punto(verso, .72)], [tocco + 190, punto(verso)]);
+    dito.push([tocco, punto(verso, .82)], [tocco + 70, punto(verso, .82)], [tocco + 190, punto(verso)]);
     qui = verso;
   };
   const posti = scene.map(s => [...s.querySelectorAll('[data-tocca]')].map(b => b.getBoundingClientRect())); // prima che le scene comincino a spostarsi
@@ -2568,6 +2568,7 @@ function mostraDemo(dopo) {
       // un po' a destra e in basso rispetto al centro, ogni volta in modo diverso
       const storto = [[14, 9], [3, 4], [38, 5], [-26, 6], [24, 5], [30, 4], [22, 3], [-12, 12], [4, 2], [46, 4], [30, 5], [-18, 3]][numero % 12];
       muoviDito([(r.left + r.width / 2 - base.left) / scala - tel.clientLeft + storto[0], (r.top + r.height / 2 - base.top) / scala - tel.clientTop + storto[1]], tocco, da + 130);
+      onda.push([tocco, { opacity: 0, transform: 'scale(.3)' }], [tocco + 20, { opacity: 1, transform: 'scale(.5)' }], [tocco + 430, { opacity: 0, transform: 'scale(1.7)' }], [tocco + 431, { opacity: 0, transform: 'scale(.3)' }]);
       anima(b, [[tocco - 60, { filter: 'brightness(1)', scale: '1' }], [tocco, { filter: 'brightness(1.12)', scale: '.96' }], [tocco + 200, { filter: 'brightness(1)', scale: '1' }]]);
     });
     scene[i].querySelectorAll('[data-sparisce]').forEach(el => { const t = da + +el.dataset.sparisce; anima(el, [[t, { opacity: 1 }], [t + 60, { opacity: 0 }]]); });
@@ -2585,13 +2586,13 @@ function mostraDemo(dopo) {
     for (let k = 1; k <= 14; k++) {
       const u = k / 14, s = 1 - (1 - u) ** 3; // parte veloce e rallenta da sola, come su un telefono vero
       scorsa.push([via + 40 + 900 * u, { transform: `translateY(${(-fatto - quanto * s).toFixed(1)}px)` }]);
-      if (900 * u <= 330) dito.push([via + 40 + 900 * u, punto([x + 10 * u, y - quanto * s], .8)]);
+      if (900 * u <= 330) dito.push([via + 40 + 900 * u, punto([x + 10 * u, y - quanto * s], .9)]);
     }
     qui = [x + 4, y - quanto * .74]; dito.push([via + 480, punto(qui)]); fatto += quanto;
   });
   anima(scorre, scorsa);
   const ultimo = dito[dito.length - 1]; dito.push([ultimo[0] + 300, { ...ultimo[1], opacity: 0 }]);
-  anima(box.querySelector('.demo-dito'), dito);
+  anima(box.querySelector('.demo-dito'), dito); anima(box.querySelector('.demo-dito b'), onda);
   const barra = anima(box.querySelector('.demo-barra i'), [[0, { transform: 'scaleX(0)' }], [DURATA, { transform: 'scaleX(1)' }]]);
   anima(box.querySelector('.demo-pomello'), [[0, { transform: 'translateX(0)' }], [DURATA, { transform: 'translateX(100%)' }]]);
   barra.onfinish = () => box.classList.add('finita');
