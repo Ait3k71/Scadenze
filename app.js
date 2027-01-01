@@ -1456,7 +1456,7 @@ function collegaTrascina(modo) {
   });
 }
 
-const riga = (attributi, dentro) => `<li class="voce" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
+const riga = (attributi, dentro, classe = '') => `<li class="voce ${classe}" ${attributi}><div class="voce-contenuto">${dentro}</div><button type="button" class="swipe-elimina">Elimina</button></li>`;
 // Con `matita` la riga mostra che si può modificare (nelle schede aperte, non in home).
 function voceLista(s, matita) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
@@ -2107,11 +2107,19 @@ function schermataModuloScheda(id) {
   };
 }
 
+// Riquadro del colore che la scheda ha in home, con i giorni in grande. Sono tutti alti uguali, anche con nomi lunghi (voluto da Ale).
+function voceInArrivo(s) {
+  const g = giorniMancanti(s.data), a = trovaArea(s.areaId);
+  const icona = !a ? '📌' : a.colori ? svgAuto(coloreAutoDi(s), '', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona);
+  return riga(`data-id="${esc(s.id)}"`, `<span class="ico" aria-hidden="true">${icona}</span>
+    <span class="info"><div class="nome">${esc(titoloScadenza(s))}</div><div class="sotto">${dataBella(s.data)}${s.importo ? ' · € ' + esc(s.importo) : ''}</div></span>
+    <span class="quanti${g === 0 ? ' oggi' : ''}">${g === 0 ? 'Oggi' : `${g}<small>${g === 1 ? 'giorno' : 'giorni'}</small>`}</span>`, a ? tintaArea(a) : 'tinta-petrolio');
+}
 // Si apre dal riquadro rosso della home: le scadenze entro 30 giorni, dalla più vicina alla più lontana, in grande.
 function schermataInArrivo() {
   intestazione('Scadenze in arrivo', '#/');
   const lista = attive().filter(s => giorniMancanti(s.data) >= 0 && imminente(s)).sort(perData);
-  $('#contenuto').innerHTML = lista.length ? `<ul class="lista in-arrivo">${lista.map(voceLista).join('')}</ul>`
+  $('#contenuto').innerHTML = lista.length ? `<ul class="lista in-arrivo">${lista.map(voceInArrivo).join('')}</ul>`
     : '<div class="vuoto">Nessuna scadenza nei prossimi 30 giorni.</div>';
   collegaVoci();
 }

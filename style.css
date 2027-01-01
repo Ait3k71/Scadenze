@@ -364,13 +364,19 @@ body:not(.in-home) main > .lista .voce-contenuto { padding: 16px 14px; }
 body:not(.in-home) main > .lista .nome { font-size: 20px; line-height: 1.25; }
 body:not(.in-home) main > .lista .sotto { font-size: 16px; margin-top: 2px; }
 body:not(.in-home) main > .lista .etichetta { font-size: 16px; padding: 4px 11px; }
-/* Scadenze in arrivo: ancora più grandi */
-body:not(.in-home) main > .in-arrivo .voce-contenuto { padding: 20px 14px; gap: 6px; }
-body:not(.in-home) main > .in-arrivo .nome { font-size: 22px; }
-body:not(.in-home) main > .in-arrivo .sotto { font-size: 16px; }
-body:not(.in-home) main > .in-arrivo .etichetta { font-size: 16px; }
-.in-arrivo .pallino { display: none; } /* il colore è già nell'etichetta dei giorni */
-@media (max-width: 360px) { body:not(.in-home) main > .in-arrivo .nome { font-size: 20px; } body:not(.in-home) main > .in-arrivo .sotto { font-size: 15px; } body:not(.in-home) main > .in-arrivo .etichetta { font-size: 15px; padding: 4px 9px; } }
+/* Scadenze in arrivo: riquadri del colore della scheda, tutti alti uguali */
+.in-arrivo .voce { border: 0; border-radius: 20px; margin-bottom: 12px; background: var(--a); }
+.in-arrivo .swipe-elimina { background: #b93b3b; }
+body:not(.in-home) main > .in-arrivo .voce-contenuto { height: 112px; padding: 0 14px; gap: 13px; background: linear-gradient(var(--da), var(--a)); color: #fff; }
+body:not(.in-home) main > .in-arrivo .tinta-giallo .voce-contenuto { color: #1f2a26; }
+.in-arrivo .ico { flex: none; width: 54px; height: 54px; border-radius: 50%; background: var(--cerchio); display: flex; align-items: center; justify-content: center; font-size: 28px; }
+.in-arrivo .ico .svg-auto { width: 46px; height: 25px; } .in-arrivo .ico .svg-doc { width: 38px; height: 38px; }
+body:not(.in-home) main > .in-arrivo .nome { font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -.2px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+body:not(.in-home) main > .in-arrivo .sotto { color: inherit; opacity: .92; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.in-arrivo .quanti { flex: none; min-width: 46px; text-align: center; font-size: 30px; font-weight: 800; line-height: 1; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.in-arrivo .quanti small { display: block; margin-top: 3px; font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.in-arrivo .quanti.oggi { font-size: 21px; }
+@media (max-width: 360px) { body:not(.in-home) main > .in-arrivo .voce-contenuto { padding: 0 10px; gap: 9px; } .in-arrivo .ico { width: 46px; height: 46px; font-size: 24px; } .in-arrivo .ico .svg-auto { width: 40px; height: 22px; } .in-arrivo .ico .svg-doc { width: 32px; height: 32px; } body:not(.in-home) main > .in-arrivo .nome { font-size: 18px; } body:not(.in-home) main > .in-arrivo .sotto { font-size: 15px; } .in-arrivo .quanti { font-size: 26px; } }
 
 /* Simbolo della marca, vicino al nome */
 .nome.con-marca { display: flex; align-items: center; gap: 8px; }
