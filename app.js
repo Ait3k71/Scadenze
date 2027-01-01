@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.59';
+const VERSIONE = '1.60';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.60', cose: [
+    'Nei veicoli revisione, bollo, assicurazione e tagliando si scelgono toccando un riquadro colorato',
+  ] },
   { versione: '1.59', cose: [
     'Dentro le schede e i veicoli ogni scadenza è un riquadro colorato, con icona, data e giorni che mancano',
     'Bollo, assicurazione, revisione e tagliando hanno ognuno la sua icona e il suo colore',
