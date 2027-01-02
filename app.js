@@ -27,9 +27,15 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.65';
+const VERSIONE = '1.66';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.66', cose: [
+    'Se scegli una data di scadenza già passata, l\'app ti chiede se sei sicuro: puoi inserirla lo stesso o sceglierne un\'altra',
+    'Le scadenze passate restano nella loro scheda, in basso, sotto Scadute',
+    'In Impostazioni, Scadute mostra anche quelle che si ripetono e sono da rinnovare',
+    'Fatto / pagato su una scadenza vecchia passa subito alla prossima data futura',
+  ] },
   { versione: '1.65', cose: [
     'Le foto dei documenti si mettono da sole in orizzontale e, mentre le carichi, puoi girarle con il tasto Gira',
     'Nel riquadro la foto del documento si vede sempre intera, senza bordi tagliati',
