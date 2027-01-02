@@ -459,6 +459,8 @@ const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
 // Scadenze passate che non si ripetono: spariscono dall'app e finiscono nell'archivio "Scadute".
 const archiviata = s => !s.ripeti && giorniMancanti(s.data) < 0;
+// Tutte quelle passate: le archiviate e quelle che si ripetono, ancora da rinnovare.
+const passata = s => giorniMancanti(s.data) < 0;
 const attive = () => dati.scadenze.filter(s => !archiviata(s));
 // "Sta per scadere" = da oggi ai prossimi 30 giorni (le scadute non contano).
 const imminente = s => { const g = giorniMancanti(s.data); return g >= 0 && g <= 30; };
@@ -1534,7 +1536,7 @@ function schermataHome() {
       <ul class="lista calendario">${future.slice(0, 5).map(voceCalendario).join('')}</ul>` : ''}
     ${scadute.length ? `<h2 class="titolo-sezione">Scadute</h2>
       <ul class="lista calendario">${scadute.map(voceCalendario).join('')}</ul>` : ''}
-    ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le scadute (${archivio.length})</button>` : ''}
+    ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le scadute (${dati.scadenze.filter(passata).length})</button>` : ''}
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#orbite').onclick = apriOrbita;
@@ -1799,8 +1801,11 @@ function collegaVoci() {
 function segnaFatta(s, poi) {
   const ripete = !!s.ripeti;
   if (ripete) {
-    const dopo = dataDopo(s, s.ripeti);
-    if (s.meseBollo) s.meseBollo = aggiungiMesi(s.meseBollo + '-01', s.ripeti).slice(0, 7);
+    // Una data vecchia di anni salta subito alla prima volta non ancora passata.
+    let volte = 1;
+    while (giorniMancanti(dataDopo(s, volte * s.ripeti)) < 0) volte++;
+    const dopo = dataDopo(s, volte * s.ripeti);
+    if (s.meseBollo) s.meseBollo = aggiungiMesi(s.meseBollo + '-01', volte * s.ripeti).slice(0, 7);
     s.data = dopo;
     salva(); toast('Rinnovata: prossima scadenza ' + dataBella(s.data));
   } else {
@@ -2573,18 +2578,23 @@ function schermataInArrivo() {
 }
 function schermataScadute(da) {
   intestazione('🗂️ Scadute', da === 'home' ? '#/' : '#/impostazioni');
-  const lista = dati.scadenze.filter(archiviata).sort((x, y) => y.data.localeCompare(x.data));
-  $('#contenuto').innerHTML = lista.length ? `
-    <p class="nota">Scadenze già passate che non si ripetono. Tocca per aprirla (se cambi la data torna tra le scadenze), scorri a sinistra per eliminarla.</p>
+  const tutte = dati.scadenze.filter(passata).sort((x, y) => y.data.localeCompare(x.data));
+  const lista = tutte.filter(archiviata), daRinnovare = tutte.filter(s => s.ripeti);
+  $('#contenuto').innerHTML = tutte.length ? `
+    ${daRinnovare.length ? `<h2 class="titolo-sezione">Da rinnovare</h2>
+    <p class="nota">Si ripetono. Tocca per aprirla: con <b>Fatto / pagato</b> passa alla prossima data.</p>
+    <ul class="lista">${daRinnovare.map(voceLista).join('')}</ul>` : ''}
+    ${lista.length ? `<h2 class="titolo-sezione">Archiviate</h2>
+    <p class="nota">Non si ripetono. Tocca per aprirla (se cambi la data torna tra le scadenze), scorri a sinistra per eliminarla.</p>
     <ul class="lista">${lista.map(voceLista).join('')}</ul>
-    <button class="btn pericolo" id="svuota-scadute">Elimina tutte le scadute</button>`
+    <button class="btn pericolo" id="svuota-scadute">Elimina tutte le archiviate</button>` : ''}`
     : '<div class="vuoto">Nessuna scadenza scaduta.</div>';
   collegaVoci();
   if ($('#svuota-scadute')) $('#svuota-scadute').onclick = () => {
-    if (!confirm(`Eliminare per sempre ${lista.length} ${lista.length === 1 ? 'scadenza scaduta' : 'scadenze scadute'} (foto comprese)?`)) return;
+    if (!confirm(`Eliminare per sempre ${lista.length} ${lista.length === 1 ? 'scadenza archiviata' : 'scadenze archiviate'} (foto comprese)?`)) return;
     lista.forEach(x => cancellaFotoDi(x.id));
     dati.scadenze = dati.scadenze.filter(x => !archiviata(x));
-    salva(); toast('Scadute eliminate'); schermataScadute(da);
+    salva(); toast('Archiviate eliminate'); schermataScadute(da);
   };
 }
 
@@ -2618,7 +2628,7 @@ const FAQ = [
     <p>Se poi la cambi o la elimini, il calendario non si aggiorna da solo: togli da lì i vecchi avvisi e, se serve, aggiungili di nuovo.</p>`],
   ['✅', 'Ho pagato o rinnovato: cosa faccio?', `
     <p>Apri la scadenza e tocca <b>Fatto / pagato</b>, oppure in <b>Scadenze in arrivo</b> scorrila verso destra e tocca <b>Evasa</b>. Se si ripete, la data passa da sola alla volta successiva. Se non si ripete, puoi toglierla dall'elenco.</p>
-    <p>Quelle passate che non si ripetono restano nella loro scheda, in basso, sotto <b>Scadute</b>. Le trovi tutte in <b>Impostazioni</b>, alla voce <b>Scadute</b>.</p>`],
+    <p>Quelle passate che non si ripetono restano nella loro scheda, in basso, sotto <b>Scadute</b>. Tutte quelle passate, anche da rinnovare, sono in <b>Impostazioni</b>, alla voce <b>Scadute</b>.</p>`],
   ['📱', 'Dove sono salvati i miei dati?', `
     <p><b>Solo su questo telefono</b>, foto dei documenti comprese. Non c'è un account da creare e chi ha fatto l'app non può vederli.</p>
     <p>Per questo, se elimini l'app o cambi telefono senza un backup, i dati si perdono.</p>`],
@@ -2727,8 +2737,8 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="cal-tutte">📅 Aggiungi al Calendario</button>
     </div>`}
     <div class="scheda"><h2>🗂️ Scadute</h2>
-      <p class="nota">Le scadenze già passate che non si ripetono vengono archiviate qui. Si vedono anche nella loro scheda e, le più recenti, nella home.</p>
-      <button class="btn secondario" id="apri-scadute">Vedi le scadute (${dati.scadenze.filter(archiviata).length})</button>
+      <p class="nota">Qui trovi tutte le scadenze già passate: quelle da rinnovare e quelle archiviate.</p>
+      <button class="btn secondario" id="apri-scadute">Vedi le scadute (${dati.scadenze.filter(passata).length})</button>
     </div>
     <div class="scheda"><h2>Backup</h2>
       <p class="nota">Salva un file con tutte le scadenze e le foto (es. su iCloud o Google Drive). Ti serve se cambi telefono.</p>
