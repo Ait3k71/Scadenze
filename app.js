@@ -1559,7 +1559,7 @@ function schermataHome() {
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
   const riquadri = dati.aree.filter(schedaVisibile).sort((a, b) => dati.impostazioni.ordineMio ? 0 : piuVicina(a).localeCompare(piuVicina(b))).map(a =>
     `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0">${campanella(att.filter(s => s.areaId === a.id))}<span class="ico">${iconaArea(a)}</span>
-      <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${a.qr ? 'QR code' : contaScadenze(att.filter(s => s.areaId === a.id), 'vuota', dati.scadenze.filter(s => s.areaId === a.id && archiviata(s)).length)}</span></div>`).join('');
+      <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${a.qr ? esc(a.targa || 'QR code') : contaScadenze(att.filter(s => s.areaId === a.id), 'vuota', dati.scadenze.filter(s => s.areaId === a.id && archiviata(s)).length)}</span></div>`).join('');
 
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
@@ -2588,7 +2588,13 @@ function schermataModuloScheda(id, pronta) {
 }
 
 // ---------- Schede QR code ----------
-// Una scheda = una descrizione e un QR code, senza scadenze. La foto sta con quelle dei documenti, con chiave "<id scheda>-qr".
+// Una scheda = nome, numero della tessera e un QR code, senza scadenze. La foto sta con quelle dei documenti, con chiave "<id scheda>-qr".
+const TIPI_QR = { Palestra: ['🏋️', 'blu'], Lavoro: ['💼', 'petrolio'], Carburanti: ['⛽', 'arancio'] };
+// Campi di ogni tipo (voluti da Ale). Con i carburanti la scheda si chiama CARBURANTI, con la targa sotto: il nome non serve.
+const CAMPI_TESSERA = [['nome', 'Nome'], ['numTessera', 'Num. tessera']];
+const CAMPI_CARBURANTI = [['targa', 'Targa'], ['numTessera', 'Num. tessera'], ['carburante', 'Carburante'], ['motore', 'Tipo motore'], ['classe', 'Classe ecologica'], ['attivazione', 'Data di attivazione']];
+const campiQr = tipo => tipo === 'Carburanti' ? CAMPI_CARBURANTI : CAMPI_TESSERA;
+const ESEMPI_QR = { Palestra: 'es. Palestra FitClub', Lavoro: 'es. Badge ufficio', targa: 'es. AB123CD', numTessera: 'es. 1234567', carburante: 'es. Gasolio', motore: 'es. Tradizionale', classe: 'es. Euro 6' };
 function preparaLettoreQr() {
   if (window.jsQR) return Promise.resolve();
   return new Promise((ok, ko) => {
@@ -2603,10 +2609,11 @@ function cercaQr(img, lato) {
   const q = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
   if (!q) return null;
   const l = q.location, angoli = [l.topLeftCorner, l.topRightCorner, l.bottomRightCorner, l.bottomLeftCorner].map(p => [p.x / c.width, p.y / c.height]);
-  return { angoli, moduli: 17 + 4 * q.version, contenuto: q.binaryData.join() };
+  return { angoli, moduli: 17 + 4 * q.version, contenuto: q.binaryData.join(), testo: q.data,
+    gradi: Math.atan2(l.topRightCorner.y - l.topLeftCorner.y, l.topRightCorner.x - l.topLeftCorner.x) };
 }
 // Trova il QR code nella foto e lo ridisegna pulito, in bianco e nero, controllando che contenga le stesse cose.
-// Restituisce l'immagine da salvare, oppure null se nella foto non si trova nessun QR code.
+// Restituisce { src, q }: l'immagine da salvare e dove sta il QR code. Oppure null se nella foto non si trova nessun QR code.
 async function leggiQr(file) {
   const img = await apriImmagine(file); let q = null;
   for (const lato of [900, 1500, 500, 2200]) if (q = cercaQr(img, lato)) break;
@@ -2628,17 +2635,69 @@ async function leggiQr(file) {
   c.width = c.height = L; x.fillStyle = '#fff'; x.fillRect(0, 0, L, L); x.fillStyle = '#000';
   scuro.forEach((s, i) => { if (s !== negativo) x.fillRect((i % n + 4) * Q, ((i / n | 0) + 4) * Q, Q, Q); });
   const prova = cercaQr(c, 1000);
-  if (prova && prova.contenuto === q.contenuto) return c.toDataURL('image/png');
+  if (prova && prova.contenuto === q.contenuto) return { q, src: c.toDataURL('image/png') };
   // Non viene uguale (foto storta o rovinata): si tiene il pezzo di foto, con il bordo bianco.
   c.width = c.height = 1000; x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1000); x.drawImage(dritto, 100, 100, 800, 800);
-  return c.toDataURL('image/jpeg', .9);
+  return { q, src: c.toDataURL('image/jpeg', .9) };
+}
+// Numero della tessera nel testo letto: vale di più vicino a parole come "tessera" o "badge". Date, telefoni e partite IVA non contano.
+const PAROLE_TESSERA = /TESSERA|CARD|BADGE|MATRICOLA|CODICE|CLIENTE|SOCIO|ISCRI|NUMERO|\bNUM|\bNR?[.°º:]|\bID\b/;
+function trovaNumTessera(testo) {
+  let migliore = '', punti = 0, prima = '';
+  testo.toUpperCase().split('\n').map(z => z.trim()).filter(Boolean).forEach(riga => {
+    const pulita = riga.replace(/\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}/g, ' ');
+    const vicina = PAROLE_TESSERA.test(pulita) || (PAROLE_TESSERA.test(prima) && !/\d{4}/.test(prima)); prima = pulita;
+    if (/\bTEL|CELL|\bFAX|P\.? ?IVA|WWW|HTTP|@|€/.test(pulita)) return;
+    (pulita.match(/\b[A-Z]{0,3}\d[\dA-Z]*(?:[ -]\d+)*\b/g) || []).forEach(z => {
+      const v = z.replace(/[ -]/g, ''), cifre = v.replace(/\D/g, '').length;
+      if (cifre < (vicina ? 4 : 6) || v.length > 20) return;
+      const p = (vicina ? 100 : 0) + cifre; if (p > punti) { punti = p; migliore = v; }
+    });
+  });
+  return migliore;
+}
+// Tutti i dati di una tessera (quelli dei carburanti seguono la Carta dei servizi del Friuli Venezia Giulia).
+function datiTessera(testo) {
+  const T = testo.toUpperCase(), uno = re => (T.match(re) || [''])[0].replace(/\s+/g, ' ').trim(), bello = v => v && v[0] + v.slice(1).toLowerCase();
+  let targa = '', cambi = 2; // una lettera confusa con una cifra si corregge, di più no
+  T.split(/\s+/).map(z => z.replace(/[^A-Z0-9]/g, '')).forEach(z => { const a = adattaForma(z, 'LLNNNLL'); if (a && a.cambi < cambi) { cambi = a.cambi; targa = a.valore; } });
+  const g = T.match(/\b(\d{2})[\/.-](\d{2})[\/.-](\d{4})\b/), data = g && dataValida(+g[1], +g[2], +g[3]);
+  return { numTessera: trovaNumTessera(testo), targa, carburante: bello(uno(/\b(GASOLIO|DIESEL|BENZINA|GPL|METANO)\b/)), motore: bello(uno(/\b(TRADIZIONALE|IBRID[OA]|ELETTRIC[OA])\b/)),
+    classe: bello(uno(/\bEURO ?\d\b/).replace(/O(\d)/, 'O $1')), attivazione: data ? `${g[3]}-${g[2]}-${g[1]}` : '' };
+}
+// Legge i dati scritti sulla tessera. La foto si raddrizza secondo il QR code, che viene coperto perché confonde la lettura.
+async function leggiTessera(file, q, campi) {
+  const img = await apriImmagine(file), k = Math.min(1, 2000 / Math.max(img.width, img.height)), w = img.width * k, h = img.height * k, g = q ? -q.gradi : 0;
+  const c = document.createElement('canvas'), x = c.getContext('2d');
+  c.width = Math.round(Math.abs(w * Math.cos(g)) + Math.abs(h * Math.sin(g))); c.height = Math.round(Math.abs(w * Math.sin(g)) + Math.abs(h * Math.cos(g)));
+  x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.translate(c.width / 2, c.height / 2); x.rotate(g); x.translate(-w / 2, -h / 2); x.drawImage(img, 0, 0, w, h);
+  if (q) { x.beginPath(); q.angoli.forEach(([a, b]) => x.lineTo(a * w, b * h)); x.fill(); }
+  const lettura = await preparaLettore(), inizio = Date.now(), visti = {}, out = {};
+  for (const [lato, contrasto] of PREPARAZIONI) {
+    if (campi.every(k => out[k]) || Date.now() - inizio > 20000) break;
+    const r = await Promise.race([lettura.recognize(preparaFoto(c, lato, 0, contrasto)), new Promise(ok => setTimeout(ok, 30000))]);
+    if (!r) break;
+    const d = datiTessera(r.data.text);
+    campi.forEach(k => {
+      const v = d[k]; if (!v || out[k]) return;
+      const quale = k + ' ' + v; visti[quale] = (visti[quale] || 0) + 1;
+      // vale se è letto uguale due volte, oppure se è scritto anche dentro al QR code
+      if (visti[quale] > 1 || (q && v.length > 3 && q.testo.includes(v))) out[k] = v;
+    });
+  }
+  // Molte tessere hanno nel QR code solo il loro numero.
+  const dentro = q ? q.testo.trim() : '';
+  if (!out.numTessera && /^[A-Z]{0,3}\d{4,20}$/i.test(dentro)) out.numTessera = dentro;
+  return out;
 }
 // Scheda aperta: il QR code si vede subito, grande.
 async function schermataQr(a) {
   intestazione('QR code', '#/'); // il nome, che può essere lungo, sta sotto al codice
   $('#titolo').insertAdjacentHTML('beforeend', `<button type="button" class="matita matita-titolo" id="modifica-area" aria-label="Modifica scheda">${SVG_MATITA}</button>`);
   $('#modifica-area').onclick = () => vai('#/modifica-scheda/' + a.id);
-  $('#contenuto').innerHTML = `<div class="qr-grande"><img alt="QR code: ${esc(a.nome)}" hidden></div><p class="qr-nome">${esc(a.nome)}</p>`;
+  $('#contenuto').innerHTML = `<div class="qr-grande"><img alt="QR code: ${esc(a.nome)}" hidden></div><p class="qr-nome">${esc(a.targa || a.nome)}</p>
+    <dl class="qr-dati">${campiQr(a.tipoQr).filter(([k]) => k !== 'nome' && k !== 'targa' && a[k]).map(([k, n]) => `<div><dt>${n}</dt><dd>${esc(k === 'attivazione' ? dataBella(a[k]) : a[k])}${k === 'numTessera' ? ` <button type="button" class="btn-copia" id="copia-tessera" aria-label="Copia numero tessera">${SVG_COPIA}</button>` : ''}</dd></div>`).join('')}</dl>`;
+  if (a.numTessera) $('#copia-tessera').onclick = () => copia(a.numTessera);
   const img = $('#contenuto img'), src = await fotoLeggi(a.id + '-qr').catch(() => null);
   if (!img.isConnected) return;
   if (src) { img.src = src; img.hidden = false; }
@@ -2647,28 +2706,47 @@ async function schermataQr(a) {
 // QR code nuovo, oppure modifica di uno già salvato.
 function schermataModuloQr(a) {
   intestazione(a ? 'Modifica QR code' : 'Nuovo QR code', a ? '#/area/' + a.id : '#/nuova-area');
-  let nuovo = null; // la foto scelta adesso
+  let nuovo = null, tipo = a && TIPI_QR[a.tipoQr] ? a.tipoQr : 'Palestra'; // nuovo: la foto scelta adesso
+  let lettura = 0, ultima = null; // ultima: la foto da cui leggere i dati
+  const valori = { ...a, ...(tipo === 'Carburanti' ? { nome: '' } : {}) }, letti = {}; // letti: quello che ha scritto l'app; se l'utente lo cambia non si tocca più
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
-      <label for="nome">Descrizione</label>
-      <input id="nome" required maxlength="40" value="${esc(a ? a.nome : '')}" placeholder="es. Tessera palestra">
+      <label id="titolo-tipo">Che QR code è?</label>
+      <div class="tipi-riquadri" role="radiogroup" aria-labelledby="titolo-tipo">${Object.keys(TIPI_QR).map(t => riquadroTipo(TIPI_QR, t, t === tipo, `data-scegli="${t}"`)).join('')}</div>
       <label>QR code</label>
       <div class="qr-grande qr-anteprima" id="qr-box"><p class="nota">Il QR code comparirà qui</p></div>
       <label class="btn secondario qr-tasto">📷 Scatta una foto<input type="file" accept="image/*" capture="environment" hidden></label>
       <label class="btn secondario qr-tasto">🖼️ Scegli una foto salvata<input type="file" accept="image/*" hidden></label>
+      <p class="nota" id="qr-stato" role="status">Fotografa tutta la tessera, o scegli uno screenshot: i dati si compilano da soli.</p>
+      <div id="qr-campi"></div>
       <button class="btn" type="submit">💾 Salva</button>
     </form>
     ${a ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
-  const modulo = $('#modulo'), box = $('#qr-box');
+  const modulo = $('#modulo'), box = $('#qr-box'), dici = m => { $('#qr-stato').textContent = m; }, campo = k => modulo.querySelector(`[data-campo="${k}"]`);
+  const leggi = async () => {
+    if (!ultima) return;
+    const mia = ++lettura, campi = campiQr(tipo).map(([k]) => k).filter(k => k !== 'nome'); dici('Leggo i dati della tessera… ci vuole qualche secondo');
+    let d = {}; try { d = await usaLettore(() => leggiTessera(ultima.f, ultima.q, campi)); } catch { /* si scrive a mano */ }
+    if (mia !== lettura || !modulo.isConnected) return;
+    campi.forEach(k => { const c = campo(k); if (c.value && c.value !== letti[k]) return; c.value = valori[k] = letti[k] = d[k] || ''; });
+    const mancano = campi.filter(k => !campo(k).value).length;
+    dici(mancano === campi.length ? 'Non riesco a leggere i dati: scrivili tu qui sotto.' : mancano ? '✅ Dati compilati, ma non tutti: completa quelli vuoti e controlla gli altri.' : '✅ Dati compilati. Controlla che siano giusti.');
+  };
+  const scegli = t => {
+    tipo = t; modulo.querySelectorAll('[data-scegli]').forEach(b => b.setAttribute('aria-checked', b.dataset.scegli === t));
+    $('#qr-campi').innerHTML = campiQr(t).map(([k, n]) => `<label for="qr-${k}">${n}</label><input id="qr-${k}" data-campo="${k}" ${k === 'attivazione' ? 'type="date"' : 'maxlength="40"'} ${k === 'targa' ? 'autocapitalize="characters" class="maiuscolo"' : ''} placeholder="${ESEMPI_QR[k === 'nome' ? t : k] || ''}" value="${esc(valori[k] || '')}">`).join('');
+    $('#qr-campi').querySelectorAll('input').forEach(c => c.oninput = () => { valori[c.dataset.campo] = c.value; });
+  };
+  scegli(tipo); modulo.querySelectorAll('[data-scegli]').forEach(b => b.onclick = () => { if (b.dataset.scegli !== tipo) { scegli(b.dataset.scegli); leggi(); } });
   const vedi = src => { box.innerHTML = '<img alt="QR code scelto">'; box.firstChild.src = src; };
   if (a) fotoLeggi(a.id + '-qr').then(src => { if (src && !nuovo && box.isConnected) vedi(src); }, () => {});
   modulo.querySelectorAll('input[type=file]').forEach(i => i.onchange = async () => {
     const f = i.files[0]; i.value = ''; if (!f) return;
     toast('Cerco il QR code…');
-    let src = null, programma = true;
+    let src = null, q = null, programma = true;
     try { await preparaLettoreQr(); } catch { programma = false; }
     try {
-      if (programma) src = await leggiQr(f);
+      if (programma) ({ src, q } = await leggiQr(f) || {});
       if (!modulo.isConnected) return;
       if (!src) {
         const usa = await foglio(programma ? 'Non trovo il QR code' : 'Controllo non riuscito', `<p class="nota">${programma ? 'Prova con una foto più vicina, dritta e con una buona luce.' : 'La prima volta serve internet per controllare il QR code.'}</p>
@@ -2678,17 +2756,21 @@ function schermataModuloQr(a) {
         if (!usa || !modulo.isConnected) return;
         src = await comprimiFoto(f);
       } else toast('✅ QR code trovato');
-      nuovo = src; vedi(src);
+      nuovo = src; vedi(src); ultima = { f, q }; leggi();
     } catch { toast('Non riesco ad aprire questa foto'); }
   });
   modulo.onsubmit = async e => {
     e.preventDefault();
-    const nome = $('#nome').value.trim().toUpperCase();
-    if (!nome) return toast('Scrivi una descrizione');
+    const scritti = {}; campiQr(tipo).forEach(([k]) => { const v = campo(k).value.trim(); scritti[k] = /nome|targa|numTessera/.test(k) ? v.toUpperCase() : v; });
+    if (tipo === 'Carburanti') { scritti.nome = 'CARBURANTI'; scritti.targa = scritti.targa.replace(/\s/g, ''); }
+    if (!scritti.nome) return toast('Scrivi il nome');
+    if (tipo === 'Carburanti' && !scritti.targa) return toast('Scrivi la targa');
     if (!nuovo && !box.querySelector('img')) return toast('Inserisci la foto del QR code');
     const tasto = modulo.querySelector('[type=submit]'), id = a ? a.id : nuovoId(); tasto.disabled = true;
     try { if (nuovo) await fotoScrivi(id + '-qr', nuovo); } catch { tasto.disabled = false; return toast('Non riesco a salvare la foto'); }
-    if (a) a.nome = nome; else dati.aree.push({ id, nome, icona: 'QR', qr: true, tinta: 'blu', importo: false, tipi: [] });
+    if (a) CAMPI_CARBURANTI.forEach(([k]) => delete a[k]); // se il tipo è cambiato, i vecchi dati non restano
+    const campi = { ...scritti, tipoQr: tipo, tinta: TIPI_QR[tipo][1] };
+    if (a) Object.assign(a, campi); else dati.aree.push({ id, icona: 'QR', qr: true, importo: false, tipi: [], ...campi });
     salva(); toast(a ? 'Scheda aggiornata' : 'QR code salvato'); vai('#/area/' + id);
   };
   if (a) $('#elimina-area').onclick = () => { if (eliminaScheda(a)) vai('#/'); };
