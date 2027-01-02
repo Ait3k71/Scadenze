@@ -32,6 +32,7 @@ const VERSIONE = '1.65';
 const NOVITA = [
   { versione: '1.65', cose: [
     'Le foto dei documenti si mettono da sole in orizzontale e, se serve, le giri con il tasto Gira',
+    'Nel riquadro la foto del documento si vede sempre intera, senza bordi tagliati',
     'La data di scadenza dei documenti viene letta con più attenzione',
   ] },
   { versione: '1.64', cose: [
