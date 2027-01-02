@@ -915,13 +915,13 @@ function leggiRigheMacchina(testo) {
 // Dal testo letto ricava numero, emissione e scadenza. Quello di cui non è sicuro lo lascia vuoto.
 function datiDalTesto(testo, tipo) {
   const mrz = leggiRigheMacchina(testo), oggi = aTesto(new Date()), date = trovaDate(testo);
-  const out = { numDoc: mrz.numDoc || trovaNumero(testo, tipo), emissione: '', scadenza: mrz.scadenza || '' };
+  const out = { numDoc: mrz.numDoc || trovaNumero(testo, tipo), emissione: '', scadenza: mrz.scadenza || '', nascita: '' };
   // 1) Scritte vicine alla data: sulla patente 4a e 4b, altrove "emissione" o "scadenza" subito prima.
   const conScritta = re => (date.find(d => re.test(d.prima)) || {}).data || '';
   const em4 = conScritta(/4\s?A[.,:]?\s*$/), sc4 = conScritta(/4\s?B[.,:]?\s*$/);
   const unaSola = parola => (date.find(d => { const p = d.prima.split('\n').filter(z => z.trim()).slice(-2).join(' ');
     return parola.test(p) && [SCRITTE.nascita, SCRITTE.emissione, SCRITTE.scadenza].filter(z => z.test(p)).length === 1; }) || {}).data || '';
-  const nascita = mrz.nascita || unaSola(SCRITTE.nascita);
+  const nascita = out.nascita = mrz.nascita || unaSola(SCRITTE.nascita);
   out.scadenza = out.scadenza || sc4;
   // 2) L'ordine delle date: nascita, emissione, scadenza.
   const tutte = [...new Set(date.map(d => d.data))].filter(d => d !== nascita).sort();
@@ -939,6 +939,15 @@ function datiDalTesto(testo, tipo) {
   return out;
 }
 const SCRITTE = { nascita: /NASCITA|BIRTH/, emissione: /EMISS|ISSU|RILASC/, scadenza: /SCADEN|EXPIR/ };
+// La carta d'identità scade il primo compleanno dopo 10 anni dall'emissione (5 se fatta da 3 a 17 anni, 3 se prima).
+// Dai 70 anni in su le regole sono cambiate: lì si controlla solo il giorno.
+function scadenzaPlausibile(nascita, emissione, scadenza) {
+  if (nascita.slice(5) === '02-29') return true;
+  if (scadenza.slice(5) !== nascita.slice(5)) return false;
+  if (!emissione || aggiungiMesi(nascita, 70 * 12) <= emissione) return true;
+  const anni = aggiungiMesi(nascita, 18 * 12) <= emissione ? 10 : aggiungiMesi(nascita, 3 * 12) <= emissione ? 5 : 3;
+  return scadenza >= aggiungiMesi(emissione, anni * 12) && scadenza <= aggiungiMesi(emissione, (anni + 1) * 12);
+}
 // Legge la foto più volte, preparata in modi un po' diversi: un dato vale solo se esce uguale almeno due volte, altrimenti resta vuoto.
 const PREPARAZIONI = [[900, 1.6], [1100, 1.6], [900, 1.2], [800, 1.6], [1000, 1.4], [1300, 1.6]]; // lato corto in punti, contrasto
 // `riempie`: la foto è ritagliata sul documento, quindi bastano meno punti (di più rallentano e confondono la lettura).
@@ -974,6 +983,8 @@ async function leggiDocumento(file, tipo, avanza, riempie) {
   CAMPI.forEach(c => { out[c] = deciso(c); });
   // Emissione e scadenza non possono essere lo stesso giorno: meglio un campo vuoto che una data inventata.
   if (out.emissione && out.scadenza && out.scadenza <= out.emissione) out.scadenza = '';
+  const nascita = deciso('nascita');
+  if (tipo === "Carta d'identità" && nascita && out.scadenza && !scadenzaPlausibile(nascita, out.emissione, out.scadenza)) out.scadenza = '';
   out.giri = CAMPI.some(c => out[c]) ? verso : null;
   return out;
 }
@@ -2340,10 +2351,11 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       const sostituisci = !diversi.length || confirm(`Nella foto leggo dati diversi:\n${diversi.map(([id, k, n]) => `${n}: ${id === 'numdoc' ? d[k] : dataBella(d[k])}`).join('\n')}\n\nVuoi sostituire quelli che ci sono?`);
       const messi = letti.filter(x => sostituisci || !diversi.includes(x));
       messi.forEach(([id, k]) => { imposta(id, d[k]); visibile(id).classList.add('da-controllare'); });
+      if (!$('#data').value) visibile('data').classList.add('da-controllare');
       const mancano = CAMPI.filter(([id]) => !$('#' + id).value && !(id === 'emissione' && tipo === 'Tessera sanitaria')).map(x => x[2]);
       if (!CAMPI.some(([, k]) => d[k])) return dici('Non sono riuscito a leggere i dati. Prova con un\'altra foto, più da vicino e con una buona luce, oppure scrivili a mano.', 'attento');
       dici((messi.length ? `Ho compilato ${elenco(messi.map(x => x[2]))}. Controlla prima di salvare.` : 'I dati scritti restano quelli di prima.')
-        + (mancano.length ? ` Non ho letto: ${elenco(mancano)}.` : ''), mancano.length ? 'attento' : 'fatto');
+        + (mancano.length ? ` Non ho letto: ${elenco(mancano)}.${$('#data').value ? '' : ' Inserisci tu la data di scadenza.'}` : ''), mancano.length ? 'attento' : 'fatto');
     };
     $('#carica-foto').onclick = async () => { const f = await scegliFoto(); if (f && modulo.isConnected) caricaFoto('fronte', f); };
     if (!esistente) spiegaFoto();
