@@ -31,7 +31,10 @@ const VERSIONE = '1.64';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
   { versione: '1.64', cose: [
+    'Bollo: scegli solo il mese e l\'anno, e l\'app calcola entro quando pagare. Per esempio agosto 2027 si paga entro il 30 settembre',
+    'Bollo auto: con regione, classe Euro e kW vedi circa quanto pagherai',
     'Nei documenti c\'è il tasto Importa: scegli una foto, uno screenshot o un PDF che hai già sul telefono e numero e date si compilano da soli',
+    'Nella scheda Veicoli il numero ora è il totale dei tuoi mezzi, e si vedono fino a tre tipi: per esempio auto, moto e camper',
   ] },
   { versione: '1.63', cose: [
     'In home le prossime scadenze hanno un foglietto di calendario con il giorno e il mese',
