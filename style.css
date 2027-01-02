@@ -492,14 +492,14 @@ body:not(.in-home) main > .in-arrivo .sotto { color: inherit; opacity: .92; whit
 .elenco-marche .marca img { width: 33px; height: 33px; }
 .marca.senza { color: #1f2a26; font-size: 15px; font-weight: 700; }
 
-/* Scheda veicoli con più di un veicolo: due disegni, uno sopra l'altro */
+/* Scheda veicoli: fino a tre disegni, uno per genere, e sotto il totale */
 .due-veicoli { display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .area .ico .due-veicoli .svg-auto { width: 42px; height: 21px; display: block; }
+.area .ico .due-veicoli.contati .svg-auto { width: 36px; height: 18px; }
+.due-veicoli .accanto { display: flex; gap: 2px; }
+.area .ico .due-veicoli .accanto .svg-auto:not(:only-child) { width: 27px; height: 13.5px; }
 .veicolo-contato { display: flex; flex-direction: column; align-items: center; }
-.veicolo-contato small { font-size: 14px; font-weight: 700; line-height: 14px; color: #1f2a26; }
-.due-veicoli .veicolo-contato { flex-direction: row; gap: 3px; }
-.due-veicoli .veicolo-contato small { font-size: 13px; line-height: 13px; }
-.area .ico .due-veicoli .veicolo-contato:has(small) .svg-auto { width: 36px; height: 18px; }
+.veicolo-contato small, .due-veicoli small { font-size: 14px; font-weight: 700; line-height: 14px; color: #1f2a26; }
 
 /* Campanella con le scadenze vicine */
 .campanella { width: 20px; height: 20px; vertical-align: -4px; }
