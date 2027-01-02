@@ -31,7 +31,7 @@ const VERSIONE = '1.65';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
   { versione: '1.65', cose: [
-    'Le foto dei documenti si mettono da sole in orizzontale e, se serve, le giri con il tasto Gira',
+    'Le foto dei documenti si mettono da sole in orizzontale e, mentre le carichi, puoi girarle con il tasto Gira',
     'Nel riquadro la foto del documento si vede sempre intera, senza bordi tagliati',
     'La data di scadenza dei documenti viene letta con più attenzione',
   ] },
@@ -797,11 +797,18 @@ function apriImmagine(file) {
   });
 }
 // Gira una foto di `giri` quarti in senso orario. Restituisce un canvas.
-async function giraFoto(foto, giri) {
-  const img = await apriImmagine(foto), c = document.createElement('canvas'), x = c.getContext('2d');
-  c.width = giri % 2 ? img.height : img.width; c.height = giri % 2 ? img.width : img.height;
-  x.translate(c.width / 2, c.height / 2); x.rotate(giri * Math.PI / 2); x.drawImage(img, -img.width / 2, -img.height / 2);
+const giraFoto = async (foto, giri) => giraImmagine(await apriImmagine(foto), giri);
+function giraImmagine(img, giri) {
+  const k = Math.min(1, 2600 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k); // i telefoni non aprono canvas enormi
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = giri % 2 ? h : w; c.height = giri % 2 ? w : h;
+  x.translate(c.width / 2, c.height / 2); x.rotate(giri * Math.PI / 2); x.drawImage(img, -w / 2, -h / 2, w, h);
   return c;
+}
+const inFile = c => new Promise((ok, ko) => c.toBlob(z => z ? ok(z) : ko(new Error('foto')), 'image/jpeg', .92));
+// Gli stessi quattro angoli dopo aver girato la foto di `giri` quarti.
+function giraAngoli(angoli, giri) {
+  let q = angoli; for (let i = 0; i < giri; i++) q = [q[3], q[0], q[1], q[2]].map(([a, b]) => [1 - b, a]);
+  return q;
 }
 const giraTesto = async (src, giri) => (await giraFoto(src, giri)).toDataURL('image/jpeg', .85);
 // Ha le proporzioni di una tessera o di un passaporto (le foto intere del telefono sono 1,33 o 1,78).
@@ -1229,28 +1236,38 @@ function copriPezzo(img, angoli) {
   x.fillRect(Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) - Math.min(...X) + 2 * m, Math.max(...Y) - Math.min(...Y) + 2 * m);
   return c;
 }
-// Schermata per ritagliare: angoli già sul documento se li trova, e si spostano col dito. Restituisce la foto da usare, o null se si annulla.
+// Schermata per ritagliare: angoli già sul documento se li trova, e si spostano col dito. Il tasto Gira la ruota di un quarto.
+// Restituisce { foto, ritagliata, girata }, o null se si annulla.
 // `titolo`: scritta in alto. `importata`: viene da Importa, quindi può essere un PDF o uno screenshot. `evita`: angoli del pezzo già usato. `ritagliata(angoli)`: chiamata quando si usa il ritaglio.
-async function ritagliaFoto(file, { titolo = 'Ritaglia la foto', evita = null, importata = false, ritagliata } = {}) {
-  const img = await apriImmagine(file);
+// `orizzontale`: se il documento trovato è in verticale, la foto si apre già girata.
+async function ritagliaFoto(file, { titolo = 'Ritaglia la foto', evita = null, importata = false, orizzontale = false, ritagliata } = {}) {
+  let img = await apriImmagine(file);
   let trovati = null; try { const dove = evita ? copriPezzo(img, evita) : img; trovati = (importata && trovaRiquadro(dove)) || trovaContorni(dove); } catch {}
-  const angoli = trovati || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]];
+  let angoli = trovati || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]], giri = 0, girata = false;
+  const originale = img;
+  const ruota = quarti => { giri = (giri + quarti) % 4; img = giri ? giraImmagine(originale, giri) : originale; angoli = giraAngoli(angoli, quarti); };
+  const lati = ([A, B, , D]) => [Math.hypot((B[0] - A[0]) * img.width, (B[1] - A[1]) * img.height), Math.hypot((D[0] - A[0]) * img.width, (D[1] - A[1]) * img.height)];
+  if (trovati && orizzontale) { const [w, h] = lati(angoli); if (h > w) ruota(1); }
   return new Promise(fine => {
     const box = document.createElement('div'); box.className = 'ritaglio';
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', titolo);
     box.innerHTML = `<div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>${esc(titolo)}</b><span class="ruota-vuoto"></span></div>
-      <p class="nota">${trovati ? 'Ho trovato i contorni. Se serve, sposta gli angoli.' : 'Sposta gli angoli sui bordi del documento.'}</p>
+      <p class="nota">${trovati ? 'Ho trovato i contorni. Se serve, gira la foto o sposta gli angoli.' : 'Gira la foto se serve e sposta gli angoli sui bordi del documento.'}</p>
       <div class="ritaglio-spazio"><div class="ritaglio-foto"><canvas></canvas>
         <svg aria-hidden="true"><path class="fuori" fill-rule="evenodd"/><path class="bordo"/></svg>
         ${['in alto a sinistra', 'in alto a destra', 'in basso a destra', 'in basso a sinistra'].map((n, i) => `<button type="button" class="angolo" data-i="${i}" aria-label="Angolo ${n}"></button>`).join('')}
         <canvas class="lente" width="220" height="220" hidden></canvas></div></div>
+      <div class="ritaglio-gira"><button type="button" class="mini" data-gira>🔄 Gira la foto</button></div>
       <div class="ritaglio-tasti"><button type="button" class="btn" data-uso="ritaglio">Usa la foto ritagliata</button>
         <button type="button" class="btn secondario" data-uso="intera">Usa la foto intera</button></div>`;
     document.body.appendChild(box);
     const spazio = box.querySelector('.ritaglio-spazio'), foto = box.querySelector('.ritaglio-foto'), tela = foto.querySelector('canvas'), lente = box.querySelector('.lente');
     // Copia della foto a misura di schermo: le foto del telefono sono troppo grandi per ridisegnarle a ogni movimento.
-    const k = Math.min(1, 1400 / Math.max(img.width, img.height)); tela.width = Math.round(img.width * k); tela.height = Math.round(img.height * k);
-    tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+    const copia = () => {
+      const k = Math.min(1, 1400 / Math.max(img.width, img.height)); tela.width = Math.round(img.width * k); tela.height = Math.round(img.height * k);
+      tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+    };
+    copia();
     let w = 0, h = 0;
     const disegna = () => {
       const p = angoli.map(([a, b]) => [a * w, b * h]), giro = 'M' + p.map(q => q.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
@@ -1287,10 +1304,13 @@ async function ritagliaFoto(file, { titolo = 'Ritaglia la foto', evita = null, i
     const annulla = () => chiudi(null);
     window.addEventListener('hashchange', annulla); window.addEventListener('resize', misura);
     box.querySelector('.ruota-annulla').onclick = annulla;
-    box.querySelector('[data-uso="intera"]').onclick = () => chiudi(file);
+    box.querySelector('[data-gira]').onclick = () => { ruota(1); girata = true; copia(); misura(); };
+    const intera = async () => ({ foto: giri ? await inFile(img) : file, ritagliata: false, girata });
+    box.querySelector('[data-uso="intera"]').onclick = async e => { e.target.disabled = true; const f = await intera().catch(() => ({ foto: file, ritagliata: false, girata: false })); if (box.isConnected) chiudi(f); };
     box.querySelector('[data-uso="ritaglio"]').onclick = async e => {
-      e.target.disabled = true; let f = file;
-      try { f = await raddrizza(img, angoli); if (ritagliata) ritagliata(angoli); } catch { toast('Non riesco a ritagliare: uso la foto intera'); }
+      e.target.disabled = true; let f;
+      try { f = { foto: await raddrizza(img, angoli), ritagliata: true, girata }; if (ritagliata) ritagliata(giraAngoli(angoli, (4 - giri) % 4)); }
+      catch { toast('Non riesco a ritagliare: uso la foto intera'); f = { foto: file, ritagliata: false, girata: false }; }
       if (box.isConnected) chiudi(f);
     };
     misura();
@@ -2157,7 +2177,6 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
         <div class="foto-pulsanti">
           <label class="mini">Scatta<input type="file" accept="image/*" capture="environment" hidden data-carica="${l}"></label>
           <label class="mini">Galleria<input type="file" accept="image/*" hidden data-carica="${l}"></label>
-          <button type="button" class="mini" data-gira="${l}" hidden>🔄 Gira</button>
           <button type="button" class="mini rosso-t" data-togli="${l}" hidden>Elimina</button>
         </div>
         <label class="spunta-foto" id="spunta-${l}" hidden><input type="checkbox" data-scegli="${l}"> Seleziona</label></div>`).join('')}</div>
@@ -2242,7 +2261,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     $('#foto-azioni').hidden = !Object.keys(fotoAttuali).length;
     box.innerHTML = src ? `<img src="${src}" alt="">` : `<span>📷<br>${lato === 'fronte' ? 'Fronte' : 'Retro'}</span>`;
     box.onclick = src ? () => mostraFotoGrande(src) : null;
-    $(`[data-togli="${lato}"]`).hidden = $(`[data-gira="${lato}"]`).hidden = !src;
+    $(`[data-togli="${lato}"]`).hidden = !src;
   };
   if (a.foto) {
     if (esistente) LATI.forEach(async ([l]) => { const f = await fotoLeggi(esistente.id + '-' + l); if (f) { mostraAnteprima(l, f); raddrizzaSalvata(l, f); } });
@@ -2262,28 +2281,19 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
         await fotoScrivi(esistente.id + '-' + lato, nuova); mostraAnteprima(lato, nuova);
       } catch {}
     };
-    // Mette la foto dritta, se nel frattempo non è stata cambiata o girata a mano.
+    // Mette la foto dritta, se nel frattempo non è stata cambiata.
     const mettiDritta = async (lato, src, giri) => {
       if (!giri) return; const nuova = await giraTesto(src, giri);
       if (modulo.isConnected && fotoAttuali[lato] === src) cambiaFoto(lato, nuova);
     };
-    document.querySelectorAll('[data-gira]').forEach(b => b.onclick = async () => {
-      const lato = b.dataset.gira, src = fotoAttuali[lato]; if (!src) return; b.disabled = true;
-      try {
-        const img = await apriImmagine(src);
-        // Una tessera già in orizzontale si capovolge, così non torna mai in verticale.
-        const nuova = await giraTesto(src, sempreOrizzontale() && img.width > img.height && formaDocumento(img) ? 2 : 1);
-        if (fotoAttuali[lato] === src) cambiaFoto(lato, nuova);
-      } catch { toast('Non riesco a girare questa foto'); } finally { b.disabled = false; }
-    });
     const caricaFoto = async (lato, scattata, opzioni) => {
-      let f; try { f = await ritagliaFoto(scattata, opzioni); } catch { return toast('Non riesco a leggere questa foto'); }
-      if (!f || !modulo.isConnected) return;
-      const ritagliata = f !== scattata; let src, versi = ritagliata ? [0, 2] : [0, 1, 3, 2];
+      let scelta; try { scelta = await ritagliaFoto(scattata, { orizzontale: sempreOrizzontale(), ...opzioni }); } catch { return toast('Non riesco a leggere questa foto'); }
+      if (!scelta || !modulo.isConnected) return;
+      const { ritagliata } = scelta; let f = scelta.foto, { girata } = scelta, src, versi = ritagliata ? [0, 2] : [0, 1, 3, 2];
       try {
         if (ritagliata) {
           const img = await apriImmagine(f);
-          if (img.height > img.width && sempreOrizzontale()) { const c = await giraFoto(f, 1); f = await new Promise((ok, ko) => c.toBlob(z => z ? ok(z) : ko(new Error('foto')), 'image/jpeg', .92)); }
+          if (img.height > img.width && sempreOrizzontale()) { f = await inFile(await giraFoto(f, 1)); girata = false; }
           else if (img.height > img.width) versi = [0, 1, 3, 2];
         }
         src = await comprimiFoto(f); cambiaFoto(lato, src);
@@ -2291,6 +2301,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       // Il verso giusto lo dicono le scritte: quelle dei dati sul fronte, altrimenti si prova a leggere nei versi possibili.
       usaLettore(async () => {
         const giri = lato === 'fronte' ? await compilaDaFoto(f, ritagliata) : null;
+        if (girata) return; // l'ha girata l'utente: resta come l'ha messa
         await mettiDritta(lato, src, giri === null || giri === undefined ? await trovaVerso(src, versi) : giri);
       }).catch(() => {});
       return true;
