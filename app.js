@@ -2589,12 +2589,12 @@ function schermataModuloScheda(id, pronta) {
 
 // ---------- Schede QR code ----------
 // Una scheda = nome, numero della tessera e un QR code, senza scadenze. La foto sta con quelle dei documenti, con chiave "<id scheda>-qr".
-const TIPI_QR = { Palestra: ['🏋️', 'blu'], Lavoro: ['💼', 'petrolio'], Carburanti: ['⛽', 'arancio'] };
+const TIPI_QR = { Palestra: ['🏋️', 'blu'], Lavoro: ['💼', 'petrolio'], Carburanti: ['⛽', 'arancio'], Altro: ['📌', 'viola'] };
 // Campi di ogni tipo (voluti da Ale). Con i carburanti la scheda si chiama CARBURANTI, con la targa sotto: il nome non serve.
 const CAMPI_TESSERA = [['nome', 'Nome'], ['numTessera', 'Num. tessera']];
 const CAMPI_CARBURANTI = [['targa', 'Targa'], ['numTessera', 'Num. tessera'], ['carburante', 'Carburante'], ['motore', 'Tipo motore'], ['classe', 'Classe ecologica'], ['attivazione', 'Data di attivazione']];
 const campiQr = tipo => tipo === 'Carburanti' ? CAMPI_CARBURANTI : CAMPI_TESSERA;
-const ESEMPI_QR = { Palestra: 'es. Palestra FitClub', Lavoro: 'es. Badge ufficio', targa: 'es. AB123CD', numTessera: 'es. 1234567', carburante: 'es. Gasolio', motore: 'es. Tradizionale', classe: 'es. Euro 6' };
+const ESEMPI_QR = { Palestra: 'es. Palestra FitClub', Lavoro: 'es. Badge ufficio', Altro: 'es. Biblioteca', targa: 'es. AB123CD', numTessera: 'es. 1234567', carburante: 'es. Gasolio', motore: 'es. Tradizionale', classe: 'es. Euro 6' };
 function preparaLettoreQr() {
   if (window.jsQR) return Promise.resolve();
   return new Promise((ok, ko) => {
@@ -2665,6 +2665,40 @@ function datiTessera(testo) {
   return { numTessera: trovaNumTessera(testo), targa, carburante: bello(uno(/\b(GASOLIO|DIESEL|BENZINA|GPL|METANO)\b/)), motore: bello(uno(/\b(TRADIZIONALE|IBRID[OA]|ELETTRIC[OA])\b/)),
     classe: bello(uno(/\bEURO ?\d\b/).replace(/O(\d)/, 'O $1')), attivazione: data ? `${g[3]}-${g[2]}-${g[1]}` : '' };
 }
+// Il QR code della Carta dei servizi FVG è fatto come quello del Green Pass (HC1): dentro ci sono la targa e il giorno in cui è stato creato, che è
+// quello di attivazione. Numero tessera, carburante, motore e classe NON ci sono: si leggono solo dalla foto.
+function leggiCbor(b) {
+  let i = 0;
+  const uno = () => {
+    const tipo = b[i] >> 5; let n = b[i++] & 31;
+    if (tipo === 7 || n > 27) throw new Error('cbor');
+    if (n > 23) { let k = 1 << (n - 24); n = 0; while (k--) n = n * 256 + b[i++]; }
+    if (tipo < 2) return tipo ? -1 - n : n;
+    if (i + (tipo < 6 ? n : 0) > b.length) throw new Error('cbor');
+    if (tipo < 4) { const v = b.slice(i, i += n); return tipo === 2 ? v : new TextDecoder().decode(v); }
+    if (tipo === 4) return Array.from({ length: n }, uno);
+    if (tipo === 5) { const o = {}; while (n--) { const k = uno(); o[k] = uno(); } return o; }
+    return uno(); // etichetta: conta quello che c'è dentro
+  };
+  return uno();
+}
+async function datiDentroQr(testo) {
+  try {
+    if (!testo.startsWith('HC1:')) return {};
+    const cifre = [...testo.slice(4)].map(c => '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:'.indexOf(c)), b = [];
+    for (let i = 0; i < cifre.length; i += 3) {
+      const [x, y, z] = cifre.slice(i, i + 3), n = x + y * 45 + (z || 0) * 2025;
+      if (z === undefined) b.push(n); else b.push(n >> 8, n & 255);
+    }
+    let dati = new Uint8Array(b);
+    if (dati[0] === 0x78) dati = new Uint8Array(await new Response(new Blob([dati]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    const dentro = leggiCbor(leggiCbor(dati)[2]), carta = (dentro[-260] || {})[1] || {}, out = {};
+    const targa = adattaForma(String(carta.p || '').toUpperCase(), 'LLNNNLL'); if (!targa || targa.cambi) return {};
+    out.targa = targa.valore;
+    if (dentro[6] > 1e12 && dentro[6] < 4e12) out.attivazione = aTesto(new Date(dentro[6]));
+    return out;
+  } catch { return {}; } // QR code di altro tipo, o telefono troppo vecchio: restano i dati della foto
+}
 // Legge i dati scritti sulla tessera. La foto si raddrizza secondo il QR code, che viene coperto perché confonde la lettura.
 async function leggiTessera(file, q, campi) {
   const img = await apriImmagine(file), k = Math.min(1, 2000 / Math.max(img.width, img.height)), w = img.width * k, h = img.height * k, g = q ? -q.gradi : 0;
@@ -2672,7 +2706,8 @@ async function leggiTessera(file, q, campi) {
   c.width = Math.round(Math.abs(w * Math.cos(g)) + Math.abs(h * Math.sin(g))); c.height = Math.round(Math.abs(w * Math.sin(g)) + Math.abs(h * Math.cos(g)));
   x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.translate(c.width / 2, c.height / 2); x.rotate(g); x.translate(-w / 2, -h / 2); x.drawImage(img, 0, 0, w, h);
   if (q) { x.beginPath(); q.angoli.forEach(([a, b]) => x.lineTo(a * w, b * h)); x.fill(); }
-  const lettura = await preparaLettore(), inizio = Date.now(), visti = {}, out = {};
+  const lettura = await preparaLettore(), inizio = Date.now(), visti = {}, out = {}, nelQr = q ? await datiDentroQr(q.testo) : {};
+  if (nelQr.targa && campi.includes('targa')) out.targa = nelQr.targa; // sicura: non passa dalla lettura della foto
   for (const [lato, contrasto] of PREPARAZIONI) {
     if (campi.every(k => out[k]) || Date.now() - inizio > 20000) break;
     const r = await Promise.race([lettura.recognize(preparaFoto(c, lato, 0, contrasto)), new Promise(ok => setTimeout(ok, 30000))]);
@@ -2685,6 +2720,7 @@ async function leggiTessera(file, q, campi) {
       if (visti[quale] > 1 || (q && v.length > 3 && q.testo.includes(v))) out[k] = v;
     });
   }
+  if (!out.attivazione && nelQr.attivazione && campi.includes('attivazione')) out.attivazione = nelQr.attivazione;
   // Molte tessere hanno nel QR code solo il loro numero.
   const dentro = q ? q.testo.trim() : '';
   if (!out.numTessera && /^[A-Z]{0,3}\d{4,20}$/i.test(dentro)) out.numTessera = dentro;
