@@ -257,7 +257,7 @@ const coloreAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && a
 const formaAutoDi = s => { const au = s && trovaAuto(s.autoId); return (au && au.forma) || 'berlina'; };
 const nomeAuto = au => au ? [au.marca && au.marca !== 'Altro' ? au.marca : '', au.targa].filter(Boolean).join(' · ') || 'Veicolo' : 'Veicolo';
 // Scheda dei veicoli: vuota si chiama VEICOLI. Se sono tutti dello stesso genere prende il loro nome (tre auto = AUTO),
-// se sono mescolati torna VEICOLI con due disegni. Un nome scelto a mano vince sempre.
+// se sono mescolati torna VEICOLI con i disegni, al massimo tre. Un nome scelto a mano vince sempre.
 const GENERI_VEICOLO = { moto: ['MOTO'], scooter: ['SCOOTER'], camper: ['CAMPER'], furgone: ['FURGONE', 'FURGONI'] };
 const genereVeicolo = v => GENERI_VEICOLO[v.forma] ? v.forma : 'auto';
 const generiDiversi = lista => [...new Set(lista.map(genereVeicolo))];
@@ -322,12 +322,14 @@ function iconaArea(a) {
     return n > 1 ? `<span class="icona-contata">${iconaHtml(a.icona)}<small>${n}</small></span>` : iconaHtml(a.icona);
   }
   const veicoli = veicoliDi(a.id), generi = generiDiversi(veicoli);
-  // Il primo veicolo di ogni genere, al massimo due; con la scheda vuota un'auto e una moto di esempio.
-  // Se di un genere ce n'è più di uno, vicino al disegno c'è quanti sono.
-  const disegno = (v, n = 1) => `<span class="veicolo-contato">${svgAuto(v.colore || ROSSO_AUTO, '', v.forma)}${n > 1 ? `<small>${n}</small>` : ''}</span>`;
+  // Il primo veicolo di ogni genere, al massimo tre; con la scheda vuota un'auto e una moto di esempio.
+  // Sotto i disegni c'è quanti veicoli sono in tutto, se più di uno.
+  const disegno = v => svgAuto(v.colore || ROSSO_AUTO, '', v.forma);
   if (!generi.length) return `<span class="due-veicoli">${disegno({ colore: '#0a55f0', forma: 'berlina' })}${disegno({ forma: 'moto' })}</span>`;
-  const disegni = generi.slice(0, 2).map(g => { const suoi = veicoli.filter(v => genereVeicolo(v) === g); return disegno(suoi[0], suoi.length); }).join('');
-  return generi.length > 1 ? `<span class="due-veicoli">${disegni}</span>` : disegni;
+  const [primo, ...altri] = generi.slice(0, 3).map(g => disegno(veicoli.find(v => genereVeicolo(v) === g)));
+  const totale = veicoli.length > 1 ? `<small>${veicoli.length}</small>` : '';
+  if (!altri.length) return `<span class="veicolo-contato">${primo}${totale}</span>`;
+  return `<span class="due-veicoli contati">${primo}<span class="accanto">${altri.join('')}</span>${totale}</span>`;
 }
 async function copia(testo) {
   try { await navigator.clipboard.writeText(testo); }
