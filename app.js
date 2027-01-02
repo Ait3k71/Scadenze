@@ -27,9 +27,12 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.63';
+const VERSIONE = '1.64';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.64', cose: [
+    'Nei documenti c\'è il tasto Importa: scegli una foto, uno screenshot o un PDF che hai già sul telefono e numero e date si compilano da soli',
+  ] },
   { versione: '1.63', cose: [
     'In home le prossime scadenze hanno un foglietto di calendario con il giorno e il mese',
     'Se apri una scadenza dalla home, la freccia indietro ti riporta subito alla home',
@@ -887,15 +890,13 @@ async function leggiDocumento(file, tipo, avanza, riempie) {
   CAMPI.forEach(c => { out[c] = deciso(c); });
   return out;
 }
-// Al tocco di "Carica foto": macchina fotografica o galleria.
-function scegliFoto() {
+// Foglio che sale dal basso. `collega(box, chiudi)` aggancia i tasti; la risposta è quella passata a `chiudi`, o null se si annulla.
+function foglio(titolo, corpo, collega) {
   return new Promise(fine => {
     const box = document.createElement('div'); box.className = 'ruota-sfondo';
-    box.innerHTML = `<div class="ruota-box" role="dialog" aria-modal="true" aria-label="Carica foto">
-      <div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>Foto del fronte</b><span class="ruota-vuoto"></span></div>
-      <div class="scelta-foto"><p class="nota">Inquadra bene il documento, da vicino e con una buona luce.</p>
-        <label class="btn">Scatta<input type="file" accept="image/*" capture="environment" hidden></label>
-        <label class="btn secondario">Galleria<input type="file" accept="image/*" hidden></label></div></div>`;
+    box.innerHTML = `<div class="ruota-box" role="dialog" aria-modal="true" aria-label="${esc(titolo)}">
+      <div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>${esc(titolo)}</b><span class="ruota-vuoto"></span></div>
+      <div class="scelta-foto">${corpo}</div></div>`;
     document.body.appendChild(box);
     const chiudi = f => { window.removeEventListener('hashchange', annulla); box.remove(); fine(f); };
     const annulla = () => chiudi(null);
@@ -903,7 +904,69 @@ function scegliFoto() {
     box.querySelector('.ruota-annulla').onclick = annulla;
     box.onclick = e => { if (e.target === box) annulla(); };
     box.querySelectorAll('input').forEach(i => i.onchange = () => { if (i.files[0]) chiudi(i.files[0]); });
+    if (collega) collega(box, chiudi);
   });
+}
+// Al tocco di "Carica foto": macchina fotografica o galleria.
+const scegliFoto = () => foglio('Foto del fronte', `<p class="nota">Inquadra bene il documento, da vicino e con una buona luce.</p>
+  <label class="btn">Scatta<input type="file" accept="image/*" capture="environment" hidden></label>
+  <label class="btn secondario">Galleria<input type="file" accept="image/*" hidden></label>`);
+// ---------- Importa: una foto, uno screenshot o un PDF già sul telefono ----------
+const scegliImporta = () => foglio('Importa documento', `<p class="nota">Scegli un file che hai già sul telefono.</p>
+  <label class="btn">🖼️ Foto o screenshot<input type="file" accept="image/*" hidden></label>
+  <label class="btn secondario">📄 PDF<input type="file" accept="application/pdf,.pdf" hidden></label>
+  <p class="nota">Il file resta sul tuo telefono.</p>`);
+// Dopo il fronte: 'stesso' (il retro è nello stesso file), un altro file, oppure null.
+const chiediRetro = () => foglio('Hai anche il retro?', `<button type="button" class="btn" data-stesso>È nello stesso file</button>
+  <label class="btn secondario">È in un altro file<input type="file" accept="image/*,application/pdf,.pdf" hidden></label>
+  <button type="button" class="btn secondario" data-no>No, basta il fronte</button>`, (box, chiudi) => {
+  box.querySelector('[data-stesso]').onclick = () => chiudi('stesso'); box.querySelector('[data-no]').onclick = () => chiudi(null);
+});
+// Come per la lettura delle foto, il programma che apre i PDF (PDF.js) si carica solo quando serve e lavora sul telefono.
+async function apriPdf(file) {
+  const base = new URL('lettura/', location.href.split('#')[0]).href;
+  let pdfjs; try { pdfjs = await import(base + 'pdf.min.js'); } catch { throw new Error('programma'); }
+  pdfjs.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.js';
+  return pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()), isEvalSupported: false, enableXfa: false }).promise;
+}
+// Disegna una pagina del PDF con il lato lungo di `lato` punti.
+async function disegnaPagina(pdf, numero, lato) {
+  const pagina = await pdf.getPage(numero), v1 = pagina.getViewport({ scale: 1 });
+  const vista = pagina.getViewport({ scale: lato / Math.max(v1.width, v1.height) });
+  const c = document.createElement('canvas'); c.width = Math.round(vista.width); c.height = Math.round(vista.height);
+  await pagina.render({ canvasContext: c.getContext('2d'), viewport: vista }).promise;
+  return c;
+}
+const PAGINE_MAX = 12; // un documento ne ha una o due: oltre è un altro tipo di file
+async function scegliPagina(pdf, titolo) {
+  const n = Math.min(pdf.numPages, PAGINE_MAX); if (n === 1) return 1;
+  return foglio(titolo, `<p class="nota">Tocca la pagina giusta.</p><div class="pagine-pdf">${Array.from({ length: n }, (_, i) =>
+    `<button type="button" data-pagina="${i + 1}"><span></span>Pagina ${i + 1}</button>`).join('')}</div>`, async (box, chiudi) => {
+    const tasti = [...box.querySelectorAll('[data-pagina]')];
+    tasti.forEach(b => b.onclick = () => chiudi(Number(b.dataset.pagina)));
+    for (const b of tasti) {
+      if (!box.isConnected) return;
+      try { b.querySelector('span').appendChild(await disegnaPagina(pdf, Number(b.dataset.pagina), 320)); } catch {}
+    }
+  });
+}
+// Apre il file importato. `immagine(titolo)` dà la pagina scelta come foto, o null se si annulla.
+async function apriImportato(file) {
+  const inizio = new Uint8Array(await file.slice(0, 1024).arrayBuffer());
+  if (!String.fromCharCode(...inizio).includes('%PDF-')) return { immagine: async () => ({ foto: file, pagina: 1 }), chiudi() {} };
+  const pdf = await apriPdf(file);
+  return {
+    immagine: async titolo => {
+      const pagina = await scegliPagina(pdf, titolo); if (!pagina) return null;
+      const c = await disegnaPagina(pdf, pagina, 2600);
+      return { pagina, foto: await new Promise((ok, ko) => c.toBlob(z => z ? ok(z) : ko(new Error('foto')), 'image/jpeg', .92)) };
+    },
+    chiudi() { pdf.loadingTask.destroy(); },
+  };
+}
+function erroreImporta(e) {
+  toast(e && e.name === 'PasswordException' ? 'Questo PDF ha una password: non posso aprirlo. Prova con uno screenshot'
+    : e && e.message === 'programma' ? 'Per aprire il primo PDF serve internet. Riprova quando sei collegato' : 'Non riesco ad aprire questo file');
 }
 // ---------- Ritaglio della foto ----------
 // Cerca il documento nella foto: quattro bordi dritti e continui che formano un rettangolo grande, anche visto un po' di lato.
@@ -1019,15 +1082,64 @@ function raddrizza(img, angoli) {
   y.putImageData(im, 0, 0);
   return new Promise((ok, ko) => out.toBlob(z => z ? ok(z) : ko(new Error('foto')), 'image/jpeg', .92));
 }
+// Per PDF e screenshot, che hanno uno sfondo di un solo colore: cerca i riquadri con la forma di un documento e dà il primo dall'alto.
+// Restituisce gli angoli come trovaContorni, oppure null (per esempio se è una foto vera).
+function trovaRiquadro(img) {
+  const k = 500 / Math.max(img.width, img.height), W = Math.round(img.width * k), H = Math.round(img.height * k), N = W * H;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(img, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data, conta = {}; let margine = 0, sfondo = null;
+  for (let i = 0; i < N; i++) {
+    const X = i % W, Y = (i - X) / W; if (X > 2 && X < W - 3 && Y > 2 && Y < H - 3) continue;
+    const t = [d[i * 4] >> 3, d[i * 4 + 1] >> 3, d[i * 4 + 2] >> 3].join(); margine++;
+    const v = conta[t] = conta[t] || { n: 0, i }; v.n++; if (!sfondo || v.n > sfondo.n) sfondo = v;
+  }
+  if (sfondo.n < margine * .7) return null;
+  const pieno = new Uint8Array(N), b = sfondo.i * 4;
+  for (let i = 0; i < N; i++) pieno[i] = Math.max(...[0, 1, 2].map(j => Math.abs(d[i * 4 + j] - d[b + j]))) > 12 ? 1 : 0;
+  const riquadri = [];
+  for (let s = 0; s < N; s++) {
+    if (pieno[s] !== 1) continue;
+    let x0 = W, x1 = 0, y0 = H, y1 = 0; const pila = [s]; pieno[s] = 2;
+    while (pila.length) {
+      const i = pila.pop(), X = i % W, Y = (i - X) / W;
+      x0 = Math.min(x0, X); x1 = Math.max(x1, X); y0 = Math.min(y0, Y); y1 = Math.max(y1, Y);
+      for (let v = Math.max(0, Y - 1); v <= Math.min(H - 1, Y + 1); v++) for (let u = Math.max(0, X - 1); u <= Math.min(W - 1, X + 1); u++) {
+        const q = v * W + u; if (pieno[q] === 1) { pieno[q] = 2; pila.push(q); }
+      }
+    }
+    const w = x1 - x0 + 1, h = y1 - y0 + 1, forma = Math.max(w / h, h / w);
+    if (Math.max(w, h) < Math.min(W, H) * .25 || forma < 1.3 || forma > 1.75) continue;
+    // I quattro lati devono essere pieni (gli angoli possono essere arrotondati): così non si scambia un testo per un documento.
+    const lato = (n, dove) => { let si = 0; for (let j = 0; j < n; j++) if ([0, 1, 2].some(o => pieno[dove(j, o)])) si++; return si / n; };
+    if (Math.min(lato(w, (j, o) => (y0 + o) * W + x0 + j), lato(w, (j, o) => (y1 - o) * W + x0 + j),
+      lato(h, (j, o) => (y0 + j) * W + x0 + o), lato(h, (j, o) => (y0 + j) * W + x1 - o)) < .8) continue;
+    riquadri.push([x0, y0, x1 + 1, y1 + 1]);
+  }
+  if (!riquadri.length) return null;
+  const [x0, y0, x1, y1] = riquadri.sort((p, q) => Math.abs(p[1] - q[1]) > H * .04 ? p[1] - q[1] : p[0] - q[0])[0];
+  return [[x0 / W, y0 / H], [x1 / W, y0 / H], [x1 / W, y1 / H], [x0 / W, y1 / H]];
+}
+// Copia piccola della foto con un pezzo coperto: serve a cercare il retro senza ritrovare il fronte.
+function copriPezzo(img, angoli) {
+  const k = Math.min(1, 1000 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d'); x.drawImage(img, 0, 0, c.width, c.height);
+  const [r, g, b] = x.getImageData(2, 2, 1, 1).data, X = angoli.map(p => p[0] * c.width), Y = angoli.map(p => p[1] * c.height), m = 8;
+  x.fillStyle = `rgb(${r},${g},${b})`;
+  x.fillRect(Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) - Math.min(...X) + 2 * m, Math.max(...Y) - Math.min(...Y) + 2 * m);
+  return c;
+}
 // Schermata per ritagliare: angoli già sul documento se li trova, e si spostano col dito. Restituisce la foto da usare, o null se si annulla.
-async function ritagliaFoto(file) {
+// `titolo`: scritta in alto. `importata`: viene da Importa, quindi può essere un PDF o uno screenshot. `evita`: angoli del pezzo già usato. `ritagliata(angoli)`: chiamata quando si usa il ritaglio.
+async function ritagliaFoto(file, { titolo = 'Ritaglia la foto', evita = null, importata = false, ritagliata } = {}) {
   const img = await apriImmagine(file);
-  let trovati = null; try { trovati = trovaContorni(img); } catch {}
+  let trovati = null; try { const dove = evita ? copriPezzo(img, evita) : img; trovati = (importata && trovaRiquadro(dove)) || trovaContorni(dove); } catch {}
   const angoli = trovati || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]];
   return new Promise(fine => {
     const box = document.createElement('div'); box.className = 'ritaglio';
-    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', 'Ritaglia la foto');
-    box.innerHTML = `<div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>Ritaglia la foto</b><span class="ruota-vuoto"></span></div>
+    box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', titolo);
+    box.innerHTML = `<div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>${esc(titolo)}</b><span class="ruota-vuoto"></span></div>
       <p class="nota">${trovati ? 'Ho trovato i contorni. Se serve, sposta gli angoli.' : 'Sposta gli angoli sui bordi del documento.'}</p>
       <div class="ritaglio-spazio"><div class="ritaglio-foto"><canvas></canvas>
         <svg aria-hidden="true"><path class="fuori" fill-rule="evenodd"/><path class="bordo"/></svg>
@@ -1079,7 +1191,7 @@ async function ritagliaFoto(file) {
     box.querySelector('[data-uso="intera"]').onclick = () => chiudi(file);
     box.querySelector('[data-uso="ritaglio"]').onclick = async e => {
       e.target.disabled = true; let f = file;
-      try { f = await raddrizza(img, angoli); } catch { toast('Non riesco a ritagliare: uso la foto intera'); }
+      try { f = await raddrizza(img, angoli); if (ritagliata) ritagliata(angoli); } catch { toast('Non riesco a ritagliare: uso la foto intera'); }
       if (box.isConnected) chiudi(f);
     };
     misura();
@@ -1099,6 +1211,7 @@ function spiegaFoto() {
   box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="spiega-titolo">
     <h2 id="spiega-titolo">📷 Compila con una foto</h2>
     <p>Tocca <b>Carica foto</b> e fotografa il fronte del documento: numero, data di emissione e data di scadenza si compilano da soli.</p>
+    <p>Hai già una foto o un PDF sul telefono? Tocca <b>Importa</b>.</p>
     <p>Inquadra bene il documento, con una buona luce. Prima di salvare, <b>dai sempre un'occhiata ai dati</b>.</p>
     <p class="nota">La foto resta sul tuo telefono.</p>
     <button type="button" class="btn" id="spiega-ok">Ho capito</button></div>`;
@@ -1895,8 +2008,9 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       <div class="tipi-riquadri" role="radiogroup" aria-labelledby="titolo-tipo">${tipi.map(t => riquadroTipo(riquadri, t, t === (tipoAttuale || tipi[0]), `data-scegli="${esc(t)}"`)).join('')}</div>`
       : tipi ? `<label for="tipo">Tipo</label><select id="tipo">
         ${tipi.map(t => `<option ${t === tipoAttuale ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>` : ''}
-      ${a.foto ? `<button type="button" class="btn carica-foto" id="carica-foto">📷 Carica foto</button>
-      <p class="esito-foto" id="esito-foto" role="status">Fotografa il fronte: numero e date si compilano da soli.</p>` : ''}
+      ${a.foto ? `<div class="tasti-foto"><button type="button" class="btn" id="carica-foto">📷 Carica foto</button>
+        <button type="button" class="btn secondario" id="importa">📥 Importa</button></div>
+      <p class="esito-foto" id="esito-foto" role="status">Fotografa il fronte o importa un file: numero e date si compilano da soli.</p>` : ''}
       <div ${auto ? 'hidden' : ''}>
       ${tipi || auto ? `<label for="nome">Descrizione <span class="nota">(facoltativa)</span></label>
       <input id="nome" value="${esc(s.nome)}" placeholder="es. note brevi">` : `<div class="banner-nome ${tintaArea(a)}"><span class="ico" aria-hidden="true">${iconaHtml(a.icona)}</span>
@@ -1992,12 +2106,32 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       const f = inp.files[0]; inp.value = ''; if (!f) return;
       caricaFoto(inp.dataset.carica, f);
     });
-    const caricaFoto = async (lato, scattata) => {
-      let f; try { f = await ritagliaFoto(scattata); } catch { return toast('Non riesco a leggere questa foto'); }
+    const caricaFoto = async (lato, scattata, opzioni) => {
+      let f; try { f = await ritagliaFoto(scattata, opzioni); } catch { return toast('Non riesco a leggere questa foto'); }
       if (!f || !modulo.isConnected) return;
       try { const src = await comprimiFoto(f); fotoNuove[lato] = src; mostraAnteprima(lato, src); }
       catch { return toast('Non riesco a leggere questa foto'); }
       if (lato === 'fronte') compilaDaFoto(f, f !== scattata);
+      return true;
+    };
+    // Importa: il fronte, che si legge subito, e poi il retro se c'è.
+    let importando = null;
+    const importa = async file => {
+      let aperto = null;
+      try {
+        aperto = await apriImportato(file);
+        const fronte = await aperto.immagine('Qual è il fronte?'); if (!fronte || !modulo.isConnected) return;
+        let usato = null;
+        if (!await caricaFoto('fronte', fronte.foto, { titolo: 'Ritaglia il fronte', importata: true, ritagliata: q => { usato = q; } })) return;
+        if (tipi && $('#tipo').value === 'Passaporto') return;
+        const altro = await chiediRetro(); if (!altro || !modulo.isConnected) return;
+        if (altro !== 'stesso') { aperto.chiudi(); aperto = null; aperto = await apriImportato(altro); }
+        const retro = await aperto.immagine('Qual è il retro?'); if (!retro || !modulo.isConnected) return;
+        await caricaFoto('retro', retro.foto, { titolo: 'Ritaglia il retro', importata: true, evita: altro === 'stesso' && retro.pagina === fronte.pagina ? usato : null });
+      } catch (e) { erroreImporta(e); } finally { if (aperto) aperto.chiudi(); }
+    };
+    $('#importa').onclick = async () => {
+      const f = await scegliImporta(); if (f && modulo.isConnected) { importando = importa(f); await importando; importando = null; }
     };
     const modulo = $('#modulo'), esito = $('#esito-foto');
     const CAMPI = [['numdoc', 'numDoc', 'numero'], ['emissione', 'emissione', 'data di emissione'], ['data', 'scadenza', 'data di scadenza']];
@@ -2025,6 +2159,8 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       try { d = await leggiDocumento(f, tipo, () => { if (mia === lettura) dici('Ricontrollo i dati…', 'legge'); }, riempie); }
       catch { if (mia === lettura) dici('La foto è caricata, ma non riesco a leggerla. Scrivi i dati a mano.', 'attento'); return; }
       finally { if (mia === lettura) spegniLettore(); }
+      if (mia !== lettura || !modulo.isConnected) return;
+      await importando; // se si sta ancora scegliendo il retro, prima si finisce
       if (mia !== lettura || !modulo.isConnected) return;
       // Quello che è stato scritto a mano durante la lettura non si tocca.
       const letti = CAMPI.filter(([id, k]) => d[k] && $('#' + id).value === prima[id]);
@@ -2544,10 +2680,10 @@ function mostraDemo(dopo) {
     [1700, [1320], 'Auto fatta! Ora un <b>documento</b>', `${testa('Le mie Scadenze', true)}${orbite([assicurazione])}${rosso()}<div class="griglia">${scheda('verde', auto(), 'AUTO', '1 scadenza')}${altre('vuota', 'data-tocca')}</div>`],
     [950, [690], 'Tocca il <b>+</b>', `${testa('📄 DOCUMENTI')}${nuovo('Nuovo Documento')}`],
     [1300, [960], 'Scegli <b>che documento è</b>', `${testa('Nuovo Documento')}<h2>Che documento è?</h2>${tipoDoc("Carta d'identità", 'data-tocca')}${tipoDoc('Patente')}${tipoDoc('Passaporto')}${tipoDoc('Tessera sanitaria')}`],
-    [1150, [820], 'Tocca <b>Carica foto</b>', `${testa("Carta d'identità")}<div class="demo-modulo"><div class="btn" data-tocca>📷 Carica foto</div><p class="esito-foto">Fotografa il fronte del documento.</p>
+    [1150, [820], 'Tocca <b>Carica foto</b>', `${testa("Carta d'identità")}<div class="demo-modulo"><div class="tasti-foto"><div class="btn" data-tocca>📷 Carica foto</div><div class="btn secondario">📥 Importa</div></div><p class="esito-foto">Fotografa il fronte del documento.</p>
       ${['Num. Documento', 'Data di emissione', 'Data di scadenza'].map(n => `<label>${n}</label><div class="demo-campo"></div>`).join('')}<div class="btn">💾 Salva</div></div>`],
     [2650, [2300], 'L\'app trova i bordi e <b>ritaglia</b>', `<div class="ruota-testa demo-ritaglia"><span class="ruota-annulla">Annulla</span><b>Ritaglia la foto</b><span class="ruota-vuoto"></span></div>${ritaglio}<div class="btn" data-tocca>Usa la foto ritagliata</div><div class="btn secondario">Usa la foto intera</div>`],
-    [3700, [3350], 'I dati <b>si compilano da soli</b>', `${testa("Carta d'identità")}<div class="demo-modulo"><div class="btn">📷 Carica foto</div><div class="demo-esito"><p class="esito-foto legge" data-sparisce="1150">Leggo la foto…</p><p class="esito-foto fatto" data-appare="2050">✓ Dati letti dalla foto: controllali.</p></div>
+    [3700, [3350], 'I dati <b>si compilano da soli</b>', `${testa("Carta d'identità")}<div class="demo-modulo"><div class="tasti-foto"><div class="btn">📷 Carica foto</div><div class="btn secondario">📥 Importa</div></div><div class="demo-esito"><p class="esito-foto legge" data-sparisce="1150">Leggo la foto…</p><p class="esito-foto fatto" data-appare="2050">✓ Dati letti dalla foto: controllali.</p></div>
       <label>Num. Documento</label><div class="demo-campo"><span data-appare="1200">CA12345AB</span></div><label>Data di emissione</label><div class="demo-campo"><span data-appare="1560">📅 ${dataBella(emessa)}</span></div><label>Data di scadenza</label><div class="demo-campo"><span data-appare="1900">📅 ${dataBella(carta.data)}</span></div>
       <div class="demo-mini"><svg viewBox="0 0 250 158" aria-hidden="true">${tessera}</svg><span>Foto del documento</span></div><div class="btn" data-tocca>💾 Salva</div></div>`],
     [6500, [], 'Ecco <b>tutte le tue scadenze</b>', `${testa('Le mie Scadenze', true)}<div class="demo-scorre">${orbite([affitto, assicurazione, bollo, tari])}${rosso(4)}<div class="griglia">${[
