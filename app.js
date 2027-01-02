@@ -294,6 +294,7 @@ function eliminaScheda(a) {
   const veicoli = a.colori ? veicoliDi(a.id) : [], sue = dati.scadenze.filter(s => s.areaId === a.id);
   if (!confirm(domandaElimina(a))) return false;
   sue.forEach(s => cancellaFotoDi(s.id));
+  if (a.qr) fotoCancella(a.id + '-qr');
   const via = veicoli.map(v => v.id);
   dati.scadenze = dati.scadenze.filter(s => s.areaId !== a.id);
   dati.auto = (dati.auto || []).filter(v => !via.includes(v.id));
@@ -380,7 +381,8 @@ const GRUPPI_ICONE = [
 ];
 const ICONE = GRUPPI_ICONE.flatMap(g => g[1]);
 const SVG_WEBCAM = '<svg class="svg-webcam" viewBox="0 0 48 48" role="img" aria-label="Webcam"><path d="M24 33v7M13 43q0-4 11-4t11 4Z" fill="#5b6675" stroke="#5b6675" stroke-width="3" stroke-linejoin="round"/><circle cx="24" cy="20" r="16" fill="#e9edf2" stroke="#8894a5" stroke-width="2"/><circle cx="24" cy="20" r="9.5" fill="#1f2937"/><circle cx="24" cy="20" r="5" fill="#2f6fb5"/><circle cx="21.5" cy="17.5" r="1.8" fill="#fff"/><circle cx="35" cy="20" r="1.5" fill="#e23b3b"/></svg>';
-const iconaHtml = i => i === '📹' ? SVG_WEBCAM : esc(i);
+const SVG_QR = '<svg class="svg-doc" viewBox="0 0 48 48" role="img" aria-label="QR code"><rect x="3" y="3" width="42" height="42" rx="5" fill="#fff"/><g fill="none" stroke="#15181d" stroke-width="3"><path d="M9.5 9.5h10v10h-10ZM28.5 9.5h10v10h-10ZM9.5 28.5h10v10h-10Z"/></g><path d="M13 13h3v3h-3ZM32 13h3v3h-3ZM13 32h3v3h-3ZM23 8h3v6h-3ZM23 17h3v3h-3ZM8 23h6v3H8ZM17 23h6v3h-6ZM26 23h5v3h-5ZM35 23h5v3h-5ZM23 29h4v4h-4ZM30 29h4v4h-4ZM37 29h3v6h-3ZM26 36h5v4h-5ZM34 37h6v3h-6Z" fill="#15181d"/></svg>';
+const iconaHtml = i => i === '📹' ? SVG_WEBCAM : i === 'QR' ? SVG_QR : esc(i);
 
 // Disegno e colore della scheda di ogni documento: si scelgono da soli in base al tipo.
 const svgDoc = dentro => `<svg class="svg-doc" viewBox="0 0 48 48" aria-hidden="true">${dentro}</svg>`;
@@ -1557,7 +1559,7 @@ function schermataHome() {
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
   const riquadri = dati.aree.filter(schedaVisibile).sort((a, b) => dati.impostazioni.ordineMio ? 0 : piuVicina(a).localeCompare(piuVicina(b))).map(a =>
     `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0">${campanella(att.filter(s => s.areaId === a.id))}<span class="ico">${iconaArea(a)}</span>
-      <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota', dati.scadenze.filter(s => s.areaId === a.id && archiviata(s)).length)}</span></div>`).join('');
+      <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${a.qr ? 'QR code' : contaScadenze(att.filter(s => s.areaId === a.id), 'vuota', dati.scadenze.filter(s => s.areaId === a.id && archiviata(s)).length)}</span></div>`).join('');
 
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
@@ -1899,6 +1901,7 @@ function attivaScorrimento(v) {
 
 function schermataArea(id) {
   const a = trovaArea(id); if (!a) return vai('#/');
+  if (a.qr) return schermataQr(a);
   intestazione(a.colori ? nomeArea(a) : a.icona + ' ' + a.nome, '#/');
   if (!a.colori) $('#titolo').innerHTML = iconaHtml(a.icona) + ' ' + esc(a.nome);
   const sue = attive().filter(s => s.areaId === id).sort((x, y) => x.data.localeCompare(y.data));
@@ -2513,6 +2516,7 @@ function schermataNuovaScheda() {
     <h2 class="domanda-tipo">Che scheda vuoi creare?</h2>
     <div class="griglia schede-pronte">${eliminate.map(x => riquadro(`data-rimetti="${esc(x.id)}"`, TINTE_BASE[x.id], iconaHtml(x.icona), x.nome, 'Rimetti la scheda')).join('')}
       ${SCHEDE_PRONTE.map(([nome, ico, tinta], i) => dati.aree.some(x => x.nome === nome) ? '' : riquadro(`data-pronta="${i}"`, tinta, ico, nome)).join('')}
+      ${riquadro('data-pronta="qr"', 'blu', SVG_QR, 'QR CODE')}
       <button type="button" class="area nuova" data-pronta="mia"><span class="ico">+</span><span class="nome">La decido io</span></button></div>`;
   document.querySelectorAll('[data-rimetti]').forEach(b => b.onclick = () => {
     delete trovaArea(b.dataset.rimetti).nascosta; salva(); toast('Scheda rimessa'); vai('#/');
@@ -2524,6 +2528,7 @@ function schermataNuovaScheda() {
 function schermataModuloScheda(id, pronta) {
   const a = id ? trovaArea(id) : null;
   if (id && !a) return vai('#/');
+  if (a ? a.qr : pronta === 'qr') return schermataModuloQr(a);
   intestazione(a ? 'Modifica scheda' : 'Nuova scheda', a ? '#/area/' + id : '#/nuova-area');
   const [nomePronto, iconaPronta, tintaPronta, tipiPronti] = (!a && SCHEDE_PRONTE[pronta]) || ['', ICONE[0], '', []];
   let icona = a ? a.icona : iconaPronta;
@@ -2580,6 +2585,113 @@ function schermataModuloScheda(id, pronta) {
     dati.scadenze = dati.scadenze.filter(s => s.areaId !== id);
     salva(); toast('Scheda eliminata'); vai('#/');
   };
+}
+
+// ---------- Schede QR code ----------
+// Una scheda = una descrizione e un QR code, senza scadenze. La foto sta con quelle dei documenti, con chiave "<id scheda>-qr".
+function preparaLettoreQr() {
+  if (window.jsQR) return Promise.resolve();
+  return new Promise((ok, ko) => {
+    const t = document.createElement('script'); t.src = 'lettura/jsqr.min.js';
+    t.onload = ok; t.onerror = () => { t.remove(); ko(new Error('programma')); }; document.head.appendChild(t);
+  });
+}
+function cercaQr(img, lato) {
+  const k = Math.min(1, lato / Math.max(img.width, img.height)), c = document.createElement('canvas');
+  c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+  const x = c.getContext('2d', { willReadFrequently: true }); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+  const q = jsQR(x.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  if (!q) return null;
+  const l = q.location, angoli = [l.topLeftCorner, l.topRightCorner, l.bottomRightCorner, l.bottomLeftCorner].map(p => [p.x / c.width, p.y / c.height]);
+  return { angoli, moduli: 17 + 4 * q.version, contenuto: q.binaryData.join() };
+}
+// Trova il QR code nella foto e lo ridisegna pulito, in bianco e nero, controllando che contenga le stesse cose.
+// Restituisce l'immagine da salvare, oppure null se nella foto non si trova nessun QR code.
+async function leggiQr(file) {
+  const img = await apriImmagine(file); let q = null;
+  for (const lato of [900, 1500, 500, 2200]) if (q = cercaQr(img, lato)) break;
+  if (!q) return null;
+  const n = q.moduli, P = 8, dritto = await apriImmagine(await raddrizza(img, q.angoli));
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true }); c.width = c.height = n * P; x.drawImage(dritto, 0, 0, n * P, n * P);
+  const d = x.getImageData(0, 0, n * P, n * P).data;
+  const luce = Array.from({ length: n * n }, (_, i) => { // il centro di ogni quadratino
+    let s = 0; for (let a = 3; a < 5; a++) for (let b = 3; b < 5; b++) { const o = (((i / n | 0) * P + a) * n * P + (i % n) * P + b) * 4; s += d[o] + d[o + 1] + d[o + 2]; }
+    return s;
+  });
+  // Chiaro o scuro si decide rispetto ai vicini: così un'ombra sulla foto non conta.
+  const scuro = luce.map((v, i) => {
+    const r = i / n | 0, k = i % n; let min = Infinity, max = 0;
+    for (let a = Math.max(0, r - 4); a <= Math.min(n - 1, r + 4); a++) for (let b = Math.max(0, k - 4); b <= Math.min(n - 1, k + 4); b++) { const w = luce[a * n + b]; if (w < min) min = w; if (w > max) max = w; }
+    return v < (min + max) / 2;
+  });
+  const negativo = !scuro[0], Q = 12, L = (n + 8) * Q; // 4 quadratini di bordo bianco: servono ai lettori
+  c.width = c.height = L; x.fillStyle = '#fff'; x.fillRect(0, 0, L, L); x.fillStyle = '#000';
+  scuro.forEach((s, i) => { if (s !== negativo) x.fillRect((i % n + 4) * Q, ((i / n | 0) + 4) * Q, Q, Q); });
+  const prova = cercaQr(c, 1000);
+  if (prova && prova.contenuto === q.contenuto) return c.toDataURL('image/png');
+  // Non viene uguale (foto storta o rovinata): si tiene il pezzo di foto, con il bordo bianco.
+  c.width = c.height = 1000; x.fillStyle = '#fff'; x.fillRect(0, 0, 1000, 1000); x.drawImage(dritto, 100, 100, 800, 800);
+  return c.toDataURL('image/jpeg', .9);
+}
+// Scheda aperta: il QR code si vede subito, grande.
+async function schermataQr(a) {
+  intestazione('QR code', '#/'); // il nome, che può essere lungo, sta sotto al codice
+  $('#titolo').insertAdjacentHTML('beforeend', `<button type="button" class="matita matita-titolo" id="modifica-area" aria-label="Modifica scheda">${SVG_MATITA}</button>`);
+  $('#modifica-area').onclick = () => vai('#/modifica-scheda/' + a.id);
+  $('#contenuto').innerHTML = `<div class="qr-grande"><img alt="QR code: ${esc(a.nome)}" hidden></div><p class="qr-nome">${esc(a.nome)}</p>`;
+  const img = $('#contenuto img'), src = await fotoLeggi(a.id + '-qr').catch(() => null);
+  if (!img.isConnected) return;
+  if (src) { img.src = src; img.hidden = false; }
+  else img.parentNode.outerHTML = '<p class="nota">Il QR code non c\'è più. Tocca la matita per inserirlo di nuovo.</p>';
+}
+// QR code nuovo, oppure modifica di uno già salvato.
+function schermataModuloQr(a) {
+  intestazione(a ? 'Modifica QR code' : 'Nuovo QR code', a ? '#/area/' + a.id : '#/nuova-area');
+  let nuovo = null; // la foto scelta adesso
+  $('#contenuto').innerHTML = `
+    <form id="modulo" autocomplete="off">
+      <label for="nome">Descrizione</label>
+      <input id="nome" required maxlength="40" value="${esc(a ? a.nome : '')}" placeholder="es. Tessera palestra">
+      <label>QR code</label>
+      <div class="qr-grande qr-anteprima" id="qr-box"><p class="nota">Il QR code comparirà qui</p></div>
+      <label class="btn secondario qr-tasto">📷 Scatta una foto<input type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="btn secondario qr-tasto">🖼️ Scegli una foto salvata<input type="file" accept="image/*" hidden></label>
+      <button class="btn" type="submit">💾 Salva</button>
+    </form>
+    ${a ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
+  const modulo = $('#modulo'), box = $('#qr-box');
+  const vedi = src => { box.innerHTML = '<img alt="QR code scelto">'; box.firstChild.src = src; };
+  if (a) fotoLeggi(a.id + '-qr').then(src => { if (src && !nuovo && box.isConnected) vedi(src); }, () => {});
+  modulo.querySelectorAll('input[type=file]').forEach(i => i.onchange = async () => {
+    const f = i.files[0]; i.value = ''; if (!f) return;
+    toast('Cerco il QR code…');
+    let src = null, programma = true;
+    try { await preparaLettoreQr(); } catch { programma = false; }
+    try {
+      if (programma) src = await leggiQr(f);
+      if (!modulo.isConnected) return;
+      if (!src) {
+        const usa = await foglio(programma ? 'Non trovo il QR code' : 'Controllo non riuscito', `<p class="nota">${programma ? 'Prova con una foto più vicina, dritta e con una buona luce.' : 'La prima volta serve internet per controllare il QR code.'}</p>
+          <button type="button" class="btn" data-no>Scelgo un'altra foto</button><button type="button" class="btn secondario" data-usa>Usa la foto così com'è</button>`, (b, chiudi) => {
+          b.querySelector('[data-no]').onclick = () => chiudi(null); b.querySelector('[data-usa]').onclick = () => chiudi('usa');
+        });
+        if (!usa || !modulo.isConnected) return;
+        src = await comprimiFoto(f);
+      } else toast('✅ QR code trovato');
+      nuovo = src; vedi(src);
+    } catch { toast('Non riesco ad aprire questa foto'); }
+  });
+  modulo.onsubmit = async e => {
+    e.preventDefault();
+    const nome = $('#nome').value.trim().toUpperCase();
+    if (!nome) return toast('Scrivi una descrizione');
+    if (!nuovo && !box.querySelector('img')) return toast('Inserisci la foto del QR code');
+    const tasto = modulo.querySelector('[type=submit]'), id = a ? a.id : nuovoId(); tasto.disabled = true;
+    try { if (nuovo) await fotoScrivi(id + '-qr', nuovo); } catch { tasto.disabled = false; return toast('Non riesco a salvare la foto'); }
+    if (a) a.nome = nome; else dati.aree.push({ id, nome, icona: 'QR', qr: true, tinta: 'blu', importo: false, tipi: [] });
+    salva(); toast(a ? 'Scheda aggiornata' : 'QR code salvato'); vai('#/area/' + id);
+  };
+  if (a) $('#elimina-area').onclick = () => { if (eliminaScheda(a)) vai('#/'); };
 }
 
 // Riquadro del colore che la scheda ha in home, con i giorni in grande. Sono tutti alti uguali, anche con nomi lunghi (voluto da Ale).
@@ -2654,7 +2766,7 @@ const FAQ = [
   ['📝', 'Come aggiungo una scadenza?', `
     <p>Nella schermata iniziale tocca una scheda, per esempio <b>Documenti</b>, poi il pulsante con il <b>+</b>. Scegli la data e tocca <b>Salva</b>.</p>
     <p>Per la scheda <b>Veicoli</b> crea prima il tuo veicolo (auto, moto, camper…): bollo, revisione e assicurazione si aggiungono lì dentro. La scheda prende da sola il nome di quello che hai, per esempio Auto o Camper.</p>
-    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b> e scegli un riquadro, per esempio Affitto o Bollette, oppure <b>La decido io</b>. Nome, icona e tipi si possono sempre cambiare. Se hai più veicoli, apri <b>Modifica veicolo</b> per dare a uno una scheda tutta sua. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
+    <p>Ti serve un'altra categoria? Tocca <b>Nuova scheda</b> e scegli un riquadro, per esempio Affitto o Bollette, oppure <b>La decido io</b>. Con <b>QR code</b> tieni a portata di mano un codice, per esempio della palestra. Nome, icona e tipi si possono sempre cambiare. Se hai più veicoli, apri <b>Modifica veicolo</b> per dare a uno una scheda tutta sua. Per cambiare nome o icona, apri la scheda e tocca la matita accanto al titolo. Per spostarla, nella schermata iniziale tienila premuta e trascinala; per eliminarla trascinala sul cestino in basso.</p>`],
   ['🪐', 'Cosa sono i pianeti in alto?', `
     <p>Sono le tue prossime scadenze, al massimo 4, che girano intorno a <b>Oggi</b>. Il numero dice quanti giorni mancano: la più vicina sta sul cerchio interno e, se mancano 10 giorni o meno, si illumina.</p>
     <p>Tocca un pianeta per aprire quella scadenza. Se non hai scadenze in arrivo i pianeti sono grigi.</p>

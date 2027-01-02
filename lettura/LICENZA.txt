@@ -1,5 +1,6 @@
 Lettura del testo nelle foto: Tesseract.js 7.0.0 e tesseract.js-core 7.0.0 (Naptha), dati per l'italiano di Tesseract OCR (tessdata_best). Licenza Apache 2.0:
 Lettura dei PDF: PDF.js 4.10.38 (Mozilla), versione "legacy", file pdf.min.js e pdf.worker.min.js. Licenza Apache 2.0, stesso testo:
+Ricerca dei QR code nelle foto: jsQR 1.4.0 (Cosmo Wolfe), file jsqr.min.js. Licenza Apache 2.0, stesso testo:
 
                                  Apache License
                            Version 2.0, January 2004
