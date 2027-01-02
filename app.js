@@ -27,9 +27,14 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.64';
+const VERSIONE = '1.65';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.65', cose: [
+    'Le foto dei documenti si mettono da sole in orizzontale e, mentre le carichi, puoi girarle con il tasto Gira',
+    'Nel riquadro la foto del documento si vede sempre intera, senza bordi tagliati',
+    'La data di scadenza dei documenti viene letta con più attenzione',
+  ] },
   { versione: '1.64', cose: [
     'Bollo: scegli solo il mese e l\'anno, e l\'app calcola entro quando pagare. Per esempio agosto 2027 si paga entro il 30 settembre',
     'Bollo auto: con regione, classe Euro e kW vedi circa quanto pagherai',
@@ -775,15 +780,48 @@ function preparaLettore() {
   }
   return lettore;
 }
+// Fronte e retro possono usare il lettore insieme: si spegne quando ha finito l'ultimo.
+let usiLettore = 0;
+async function usaLettore(fai) {
+  usiLettore++;
+  try { return await fai(); } finally { if (!--usiLettore) spegniLettore(); }
+}
 function spegniLettore() { const l = lettore; lettore = null; if (l) l.then(w => w.terminate(), () => {}); }
 
 function apriImmagine(file) {
   return new Promise((ok, ko) => {
-    const url = URL.createObjectURL(file); const img = new Image();
+    const url = typeof file === 'string' ? file : URL.createObjectURL(file); const img = new Image();
     img.onload = () => { URL.revokeObjectURL(url); ok(img); };
     img.onerror = () => { URL.revokeObjectURL(url); ko(new Error('foto')); };
     img.src = url;
   });
+}
+// Gira una foto di `giri` quarti in senso orario. Restituisce un canvas.
+const giraFoto = async (foto, giri) => giraImmagine(await apriImmagine(foto), giri);
+function giraImmagine(img, giri) {
+  const k = Math.min(1, 2600 / Math.max(img.width, img.height)), w = Math.round(img.width * k), h = Math.round(img.height * k); // i telefoni non aprono canvas enormi
+  const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = giri % 2 ? h : w; c.height = giri % 2 ? w : h;
+  x.translate(c.width / 2, c.height / 2); x.rotate(giri * Math.PI / 2); x.drawImage(img, -w / 2, -h / 2, w, h);
+  return c;
+}
+const inFile = c => new Promise((ok, ko) => c.toBlob(z => z ? ok(z) : ko(new Error('foto')), 'image/jpeg', .92));
+// Gli stessi quattro angoli dopo aver girato la foto di `giri` quarti.
+function giraAngoli(angoli, giri) {
+  let q = angoli; for (let i = 0; i < giri; i++) q = [q[3], q[0], q[1], q[2]].map(([a, b]) => [1 - b, a]);
+  return q;
+}
+const giraTesto = async (src, giri) => (await giraFoto(src, giri)).toDataURL('image/jpeg', .85);
+// Ha le proporzioni di una tessera o di un passaporto (le foto intere del telefono sono 1,33 o 1,78).
+const formaDocumento = img => { const f = Math.max(img.width / img.height, img.height / img.width); return f > 1.37 && f < 1.75; };
+// Di quanti quarti va girata la foto perché le scritte siano dritte. Prova solo i versi indicati; se non è sicuro risponde 0.
+async function trovaVerso(foto, versi) {
+  const img = await apriImmagine(foto), w = await preparaLettore(), punti = [];
+  for (const g of versi) {
+    const { data } = await Promise.race([w.recognize(preparaFoto(img, 620, g, 1.6)), new Promise((ok, ko) => setTimeout(() => ko(new Error('tempo')), 30000))]);
+    punti.push({ g, n: (data.text.match(/[A-Z0-9]{3,}/gi) || []).join('').length * data.confidence });
+  }
+  punti.sort((a, b) => b.n - a.n);
+  return punti[0].n > punti[1].n * 1.3 ? punti[0].g : 0;
 }
 // Foto in grigio, girata di `giri` quarti; lo sfondo (disegni, ombre) viene schiarito confrontando ogni punto con quelli intorno.
 function preparaFoto(img, lato, giri, contrasto) {
@@ -885,19 +923,20 @@ function leggiRigheMacchina(testo) {
 // Dal testo letto ricava numero, emissione e scadenza. Quello di cui non è sicuro lo lascia vuoto.
 function datiDalTesto(testo, tipo) {
   const mrz = leggiRigheMacchina(testo), oggi = aTesto(new Date()), date = trovaDate(testo);
-  const out = { numDoc: mrz.numDoc || trovaNumero(testo, tipo), emissione: '', scadenza: mrz.scadenza || '' };
+  const out = { numDoc: mrz.numDoc || trovaNumero(testo, tipo), emissione: '', scadenza: mrz.scadenza || '', nascita: '' };
   // 1) Scritte vicine alla data: sulla patente 4a e 4b, altrove "emissione" o "scadenza" subito prima.
   const conScritta = re => (date.find(d => re.test(d.prima)) || {}).data || '';
   const em4 = conScritta(/4\s?A[.,:]?\s*$/), sc4 = conScritta(/4\s?B[.,:]?\s*$/);
   const unaSola = parola => (date.find(d => { const p = d.prima.split('\n').filter(z => z.trim()).slice(-2).join(' ');
     return parola.test(p) && [SCRITTE.nascita, SCRITTE.emissione, SCRITTE.scadenza].filter(z => z.test(p)).length === 1; }) || {}).data || '';
-  const nascita = mrz.nascita || unaSola(SCRITTE.nascita);
+  const nascita = out.nascita = mrz.nascita || unaSola(SCRITTE.nascita);
   out.scadenza = out.scadenza || sc4;
   // 2) L'ordine delle date: nascita, emissione, scadenza.
   const tutte = [...new Set(date.map(d => d.data))].filter(d => d !== nascita).sort();
   const ultima = tutte[tutte.length - 1];
-  if (!out.scadenza) out.scadenza = unaSola(SCRITTE.scadenza) || (ultima > oggi ? ultima : '');
-  // Documento già scaduto: servono tutte e tre le date, altrimenti l'ultima potrebbe essere l'emissione.
+  // La scadenza è sempre l'ultima data. Se è già passata servono tutte e tre le date, altrimenti potrebbe essere l'emissione
+  // (sulla carta d'identità sono vicine). La tessera sanitaria ha solo nascita e scadenza.
+  if (!out.scadenza && (ultima > oggi || (tipo === 'Tessera sanitaria' && ultima === unaSola(SCRITTE.scadenza)))) out.scadenza = ultima || '';
   if (!out.scadenza && ultima && tutte.length + (nascita ? 1 : 0) > 2) out.scadenza = ultima;
   const passata = d => d && d <= oggi && (!out.scadenza || d < out.scadenza) ? d : '';
   if (!out.scadenza) return { ...out, emissione: passata(em4) || passata(unaSola(SCRITTE.emissione)) };
@@ -908,9 +947,19 @@ function datiDalTesto(testo, tipo) {
   return out;
 }
 const SCRITTE = { nascita: /NASCITA|BIRTH/, emissione: /EMISS|ISSU|RILASC/, scadenza: /SCADEN|EXPIR/ };
+// La carta d'identità scade il primo compleanno dopo 10 anni dall'emissione (5 se fatta da 3 a 17 anni, 3 se prima).
+// Dai 70 anni in su le regole sono cambiate: lì si controlla solo il giorno.
+function scadenzaPlausibile(nascita, emissione, scadenza) {
+  if (nascita.slice(5) === '02-29') return true;
+  if (scadenza.slice(5) !== nascita.slice(5)) return false;
+  if (!emissione || aggiungiMesi(nascita, 70 * 12) <= emissione) return true;
+  const anni = aggiungiMesi(nascita, 18 * 12) <= emissione ? 10 : aggiungiMesi(nascita, 3 * 12) <= emissione ? 5 : 3;
+  return scadenza >= aggiungiMesi(emissione, anni * 12) && scadenza <= aggiungiMesi(emissione, (anni + 1) * 12);
+}
 // Legge la foto più volte, preparata in modi un po' diversi: un dato vale solo se esce uguale almeno due volte, altrimenti resta vuoto.
 const PREPARAZIONI = [[900, 1.6], [1100, 1.6], [900, 1.2], [800, 1.6], [1000, 1.4], [1300, 1.6]]; // lato corto in punti, contrasto
 // `riempie`: la foto è ritagliata sul documento, quindi bastano meno punti (di più rallentano e confondono la lettura).
+// `giri` nella risposta: di quanto va girata la foto per averla dritta, oppure null se non si sa.
 async function leggiDocumento(file, tipo, avanza, riempie) {
   const img = await apriImmagine(file), w = await preparaLettore(), inizio = Date.now(), letture = [];
   const CAMPI = tipo === 'Tessera sanitaria' ? ['numDoc', 'scadenza'] : ['numDoc', 'emissione', 'scadenza'];
@@ -926,10 +975,12 @@ async function leggiDocumento(file, tipo, avanza, riempie) {
     const [primo, secondo] = Object.entries(v).sort((a, b) => b[1] - a[1]);
     return primo && primo[1] > 1 && (!secondo || primo[1] > secondo[1]) ? primo[0] : '';
   };
+  let verso = null;
   try {
     // Prima si cerca il verso giusto (dritta, di lato, capovolta), poi si ricontrolla.
     let giri = 0;
-    for (const g of [0, 1, 3, 2]) if (await leggi(PREPARAZIONI[0], g)) { giri = g; break; }
+    for (const g of riempie && img.width > img.height ? [0, 2, 1, 3] : [0, 1, 3, 2]) if (await leggi(PREPARAZIONI[0], g)) { giri = g; break; }
+    verso = giri;
     avanza();
     for (const p of PREPARAZIONI.slice(1)) {
       if (CAMPI.every(deciso) || Date.now() - inizio > 20000) break;
@@ -938,6 +989,11 @@ async function leggiDocumento(file, tipo, avanza, riempie) {
   } catch (e) { if (e.message !== 'tempo') throw e; }
   const out = { numDoc: '', emissione: '', scadenza: '' };
   CAMPI.forEach(c => { out[c] = deciso(c); });
+  // Emissione e scadenza non possono essere lo stesso giorno: meglio un campo vuoto che una data inventata.
+  if (out.emissione && out.scadenza && out.scadenza <= out.emissione) out.scadenza = '';
+  const nascita = deciso('nascita');
+  if (tipo === "Carta d'identità" && nascita && out.scadenza && !scadenzaPlausibile(nascita, out.emissione, out.scadenza)) out.scadenza = '';
+  out.giri = CAMPI.some(c => out[c]) ? verso : null;
   return out;
 }
 // Foglio che sale dal basso. `collega(box, chiudi)` aggancia i tasti; la risposta è quella passata a `chiudi`, o null se si annulla.
@@ -1180,28 +1236,38 @@ function copriPezzo(img, angoli) {
   x.fillRect(Math.min(...X) - m, Math.min(...Y) - m, Math.max(...X) - Math.min(...X) + 2 * m, Math.max(...Y) - Math.min(...Y) + 2 * m);
   return c;
 }
-// Schermata per ritagliare: angoli già sul documento se li trova, e si spostano col dito. Restituisce la foto da usare, o null se si annulla.
+// Schermata per ritagliare: angoli già sul documento se li trova, e si spostano col dito. Il tasto Gira la ruota di un quarto.
+// Restituisce { foto, ritagliata, girata }, o null se si annulla.
 // `titolo`: scritta in alto. `importata`: viene da Importa, quindi può essere un PDF o uno screenshot. `evita`: angoli del pezzo già usato. `ritagliata(angoli)`: chiamata quando si usa il ritaglio.
-async function ritagliaFoto(file, { titolo = 'Ritaglia la foto', evita = null, importata = false, ritagliata } = {}) {
-  const img = await apriImmagine(file);
+// `orizzontale`: se il documento trovato è in verticale, la foto si apre già girata.
+async function ritagliaFoto(file, { titolo = 'Ritaglia la foto', evita = null, importata = false, orizzontale = false, ritagliata } = {}) {
+  let img = await apriImmagine(file);
   let trovati = null; try { const dove = evita ? copriPezzo(img, evita) : img; trovati = (importata && trovaRiquadro(dove)) || trovaContorni(dove); } catch {}
-  const angoli = trovati || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]];
+  let angoli = trovati || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]], giri = 0, girata = false;
+  const originale = img;
+  const ruota = quarti => { giri = (giri + quarti) % 4; img = giri ? giraImmagine(originale, giri) : originale; angoli = giraAngoli(angoli, quarti); };
+  const lati = ([A, B, , D]) => [Math.hypot((B[0] - A[0]) * img.width, (B[1] - A[1]) * img.height), Math.hypot((D[0] - A[0]) * img.width, (D[1] - A[1]) * img.height)];
+  if (trovati && orizzontale) { const [w, h] = lati(angoli); if (h > w) ruota(1); }
   return new Promise(fine => {
     const box = document.createElement('div'); box.className = 'ritaglio';
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', titolo);
     box.innerHTML = `<div class="ruota-testa"><button type="button" class="ruota-annulla">Annulla</button><b>${esc(titolo)}</b><span class="ruota-vuoto"></span></div>
-      <p class="nota">${trovati ? 'Ho trovato i contorni. Se serve, sposta gli angoli.' : 'Sposta gli angoli sui bordi del documento.'}</p>
+      <p class="nota">${trovati ? 'Ho trovato i contorni. Se serve, gira la foto o sposta gli angoli.' : 'Gira la foto se serve e sposta gli angoli sui bordi del documento.'}</p>
       <div class="ritaglio-spazio"><div class="ritaglio-foto"><canvas></canvas>
         <svg aria-hidden="true"><path class="fuori" fill-rule="evenodd"/><path class="bordo"/></svg>
         ${['in alto a sinistra', 'in alto a destra', 'in basso a destra', 'in basso a sinistra'].map((n, i) => `<button type="button" class="angolo" data-i="${i}" aria-label="Angolo ${n}"></button>`).join('')}
         <canvas class="lente" width="220" height="220" hidden></canvas></div></div>
+      <div class="ritaglio-gira"><button type="button" class="mini" data-gira>🔄 Gira la foto</button></div>
       <div class="ritaglio-tasti"><button type="button" class="btn" data-uso="ritaglio">Usa la foto ritagliata</button>
         <button type="button" class="btn secondario" data-uso="intera">Usa la foto intera</button></div>`;
     document.body.appendChild(box);
     const spazio = box.querySelector('.ritaglio-spazio'), foto = box.querySelector('.ritaglio-foto'), tela = foto.querySelector('canvas'), lente = box.querySelector('.lente');
     // Copia della foto a misura di schermo: le foto del telefono sono troppo grandi per ridisegnarle a ogni movimento.
-    const k = Math.min(1, 1400 / Math.max(img.width, img.height)); tela.width = Math.round(img.width * k); tela.height = Math.round(img.height * k);
-    tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+    const copia = () => {
+      const k = Math.min(1, 1400 / Math.max(img.width, img.height)); tela.width = Math.round(img.width * k); tela.height = Math.round(img.height * k);
+      tela.getContext('2d').drawImage(img, 0, 0, tela.width, tela.height);
+    };
+    copia();
     let w = 0, h = 0;
     const disegna = () => {
       const p = angoli.map(([a, b]) => [a * w, b * h]), giro = 'M' + p.map(q => q.map(n => n.toFixed(1)).join(' ')).join('L') + 'Z';
@@ -1238,10 +1304,13 @@ async function ritagliaFoto(file, { titolo = 'Ritaglia la foto', evita = null, i
     const annulla = () => chiudi(null);
     window.addEventListener('hashchange', annulla); window.addEventListener('resize', misura);
     box.querySelector('.ruota-annulla').onclick = annulla;
-    box.querySelector('[data-uso="intera"]').onclick = () => chiudi(file);
+    box.querySelector('[data-gira]').onclick = () => { ruota(1); girata = true; copia(); misura(); };
+    const intera = async () => ({ foto: giri ? await inFile(img) : file, ritagliata: false, girata });
+    box.querySelector('[data-uso="intera"]').onclick = async e => { e.target.disabled = true; const f = await intera().catch(() => ({ foto: file, ritagliata: false, girata: false })); if (box.isConnected) chiudi(f); };
     box.querySelector('[data-uso="ritaglio"]').onclick = async e => {
-      e.target.disabled = true; let f = file;
-      try { f = await raddrizza(img, angoli); if (ritagliata) ritagliata(angoli); } catch { toast('Non riesco a ritagliare: uso la foto intera'); }
+      e.target.disabled = true; let f;
+      try { f = { foto: await raddrizza(img, angoli), ritagliata: true, girata }; if (ritagliata) ritagliata(giraAngoli(angoli, (4 - giri) % 4)); }
+      catch { toast('Non riesco a ritagliare: uso la foto intera'); f = { foto: file, ritagliata: false, girata: false }; }
       if (box.isConnected) chiudi(f);
     };
     misura();
@@ -2195,17 +2264,46 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     $(`[data-togli="${lato}"]`).hidden = !src;
   };
   if (a.foto) {
-    if (esistente) LATI.forEach(async ([l]) => { const f = await fotoLeggi(esistente.id + '-' + l); if (f) mostraAnteprima(l, f); });
+    if (esistente) LATI.forEach(async ([l]) => { const f = await fotoLeggi(esistente.id + '-' + l); if (f) { mostraAnteprima(l, f); raddrizzaSalvata(l, f); } });
     document.querySelectorAll('[data-carica]').forEach(inp => inp.onchange = async () => {
       const f = inp.files[0]; inp.value = ''; if (!f) return;
       caricaFoto(inp.dataset.carica, f);
     });
+    // Una tessera sta sempre in orizzontale; un documento di tipo "Altro" può essere un foglio in verticale.
+    const sempreOrizzontale = () => !tipi || $('#tipo').value !== 'Altro';
+    const cambiaFoto = (lato, src) => { fotoNuove[lato] = src; mostraAnteprima(lato, src); };
+    // Foto salvate in verticale con le versioni precedenti: si girano e restano girate.
+    const raddrizzaSalvata = async (lato, src) => {
+      try {
+        const img = await apriImmagine(src); if (img.width >= img.height || !formaDocumento(img) || !sempreOrizzontale()) return;
+        const g = await usaLettore(() => trovaVerso(src, [1, 3])).catch(() => 0), nuova = await giraTesto(src, g || 1);
+        if (!modulo.isConnected || fotoAttuali[lato] !== src) return;
+        await fotoScrivi(esistente.id + '-' + lato, nuova); mostraAnteprima(lato, nuova);
+      } catch {}
+    };
+    // Mette la foto dritta, se nel frattempo non è stata cambiata.
+    const mettiDritta = async (lato, src, giri) => {
+      if (!giri) return; const nuova = await giraTesto(src, giri);
+      if (modulo.isConnected && fotoAttuali[lato] === src) cambiaFoto(lato, nuova);
+    };
     const caricaFoto = async (lato, scattata, opzioni) => {
-      let f; try { f = await ritagliaFoto(scattata, opzioni); } catch { return toast('Non riesco a leggere questa foto'); }
-      if (!f || !modulo.isConnected) return;
-      try { const src = await comprimiFoto(f); fotoNuove[lato] = src; mostraAnteprima(lato, src); }
-      catch { return toast('Non riesco a leggere questa foto'); }
-      if (lato === 'fronte') compilaDaFoto(f, f !== scattata);
+      let scelta; try { scelta = await ritagliaFoto(scattata, { orizzontale: sempreOrizzontale(), ...opzioni }); } catch { return toast('Non riesco a leggere questa foto'); }
+      if (!scelta || !modulo.isConnected) return;
+      const { ritagliata } = scelta; let f = scelta.foto, { girata } = scelta, src, versi = ritagliata ? [0, 2] : [0, 1, 3, 2];
+      try {
+        if (ritagliata) {
+          const img = await apriImmagine(f);
+          if (img.height > img.width && sempreOrizzontale()) { f = await inFile(await giraFoto(f, 1)); girata = false; }
+          else if (img.height > img.width) versi = [0, 1, 3, 2];
+        }
+        src = await comprimiFoto(f); cambiaFoto(lato, src);
+      } catch { return toast('Non riesco a leggere questa foto'); }
+      // Il verso giusto lo dicono le scritte: quelle dei dati sul fronte, altrimenti si prova a leggere nei versi possibili.
+      usaLettore(async () => {
+        const giri = lato === 'fronte' ? await compilaDaFoto(f, ritagliata) : null;
+        if (girata) return; // l'ha girata l'utente: resta come l'ha messa
+        await mettiDritta(lato, src, giri === null || giri === undefined ? await trovaVerso(src, versi) : giri);
+      }).catch(() => {});
       return true;
     };
     // Importa: il fronte, che si legge subito, e poi il retro se c'è.
@@ -2251,8 +2349,11 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       dici('Leggo la foto… ci vuole qualche secondo', 'legge');
       let d;
       try { d = await leggiDocumento(f, tipo, () => { if (mia === lettura) dici('Ricontrollo i dati…', 'legge'); }, riempie); }
-      catch { if (mia === lettura) dici('La foto è caricata, ma non riesco a leggerla. Scrivi i dati a mano.', 'attento'); return; }
-      finally { if (mia === lettura) spegniLettore(); }
+      catch { if (mia === lettura) dici('La foto è caricata, ma non riesco a leggerla. Scrivi i dati a mano.', 'attento'); return null; }
+      riempi(d, mia, prima, tipo, dici); // senza aspettare: la foto intanto si gira
+      return d.giri;
+    };
+    const riempi = async (d, mia, prima, tipo, dici) => {
       if (mia !== lettura || !modulo.isConnected) return;
       await importando; // se si sta ancora scegliendo il retro, prima si finisce
       if (mia !== lettura || !modulo.isConnected) return;
@@ -2262,10 +2363,11 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       const sostituisci = !diversi.length || confirm(`Nella foto leggo dati diversi:\n${diversi.map(([id, k, n]) => `${n}: ${id === 'numdoc' ? d[k] : dataBella(d[k])}`).join('\n')}\n\nVuoi sostituire quelli che ci sono?`);
       const messi = letti.filter(x => sostituisci || !diversi.includes(x));
       messi.forEach(([id, k]) => { imposta(id, d[k]); visibile(id).classList.add('da-controllare'); });
+      if (!$('#data').value) visibile('data').classList.add('da-controllare');
       const mancano = CAMPI.filter(([id]) => !$('#' + id).value && !(id === 'emissione' && tipo === 'Tessera sanitaria')).map(x => x[2]);
       if (!CAMPI.some(([, k]) => d[k])) return dici('Non sono riuscito a leggere i dati. Prova con un\'altra foto, più da vicino e con una buona luce, oppure scrivili a mano.', 'attento');
       dici((messi.length ? `Ho compilato ${elenco(messi.map(x => x[2]))}. Controlla prima di salvare.` : 'I dati scritti restano quelli di prima.')
-        + (mancano.length ? ` Non ho letto: ${elenco(mancano)}.` : ''), mancano.length ? 'attento' : 'fatto');
+        + (mancano.length ? ` Non ho letto: ${elenco(mancano)}.${$('#data').value ? '' : ' Inserisci tu la data di scadenza.'}` : ''), mancano.length ? 'attento' : 'fatto');
     };
     $('#carica-foto').onclick = async () => { const f = await scegliFoto(); if (f && modulo.isConnected) caricaFoto('fronte', f); };
     if (!esistente) spiegaFoto();
