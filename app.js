@@ -475,6 +475,37 @@ function aggiungiMesi(t, mesi) {
   d.setDate(Math.min(giorno, ultimo));
   return aTesto(d);
 }
+// Bollo: si sceglie solo il mese in cui scade ("2027-08"); si paga entro l'ultimo giorno del mese dopo.
+function pagaBolloEntro(mese) { const [a, m] = mese.split('-').map(Number); return aTesto(new Date(a, m + 1, 0)); }
+function meseBello(mese) { const [a, m] = mese.split('-'); return MESI[m - 1] + ' ' + a; }
+// Tariffe del bollo per le auto, in € per kW: [Euro 0, 1, 2, 3, 4, 5, 6] per i primi 100 kW, poi per ogni kW in più.
+// Dai tariffari 2026 di ACI e Regioni (Piemonte 2025; Calabria, Liguria, Marche, Molise e Veneto: ultima tabella pubblicata). Da ricontrollare ogni anno.
+const ANNO_TARIFFE = 2026;
+const T_BASE = [[3, 2.9, 2.8, 2.7, 2.58, 2.58, 2.58], [4.5, 4.35, 4.2, 4.05, 3.87, 3.87, 3.87]];
+const T_PIU_10 = [[3.3, 3.19, 3.08, 2.97, 2.84, 2.84, 2.84], [4.95, 4.79, 4.62, 4.46, 4.26, 4.26, 4.26]];
+const T_PIU_21 = [[3.63, 3.51, 3.39, 3.27, 3.12, 3.12, 3.12], [5.45, 5.27, 5.08, 4.91, 4.69, 4.69, 4.69]];
+const T_MARCHE = [[3.24, 3.13, 3.02, 2.92, 2.79, 2.79, 2.79], [4.86, 4.7, 4.54, 4.37, 4.18, 4.18, 4.18]];
+// In Piemonte la tariffa dipende dalla potenza dell'auto: fino a 53, 100, 130 kW e oltre.
+const tariffaPiemonte = kw => kw <= 53 ? T_BASE : kw <= 100 ? [[3.18, 3.07, 2.97, 2.86, 2.73, 2.73, 2.73], T_BASE[1]] : kw <= 130 ? T_MARCHE : T_PIU_10;
+const TARIFFE_BOLLO = {
+  Abruzzo: T_PIU_21, Basilicata: T_BASE, Calabria: T_PIU_10, Campania: T_PIU_21,
+  'Emilia-Romagna': [[3.3, 3.19, 3.07, 2.97, 2.84, 2.84, 2.84], [4.9, 4.78, 4.62, 4.45, 4.26, 4.26, 4.26]],
+  'Friuli-Venezia Giulia': T_BASE, Lazio: T_PIU_10, Liguria: T_PIU_10, Lombardia: T_BASE, Marche: T_MARCHE,
+  Molise: [[3.53, 3.38, 3.24, 3.09, 2.76, 2.76, 2.76], [5.3, 5.07, 4.85, 4.63, 4.14, 4.14, 4.14]],
+  Piemonte: tariffaPiemonte,
+  'Provincia di Bolzano': [[2.7, 2.61, 2.52, 2.43, 2.32, 2.09, 1.96], [4.05, 3.92, 3.78, 3.65, 3.48, 3.13, 2.94]],
+  'Provincia di Trento': [[3, 2.9, 2.8, 2.7, 2.58, 2.06, 1.96], [4.5, 4.35, 4.2, 4.05, 3.87, 3.1, 2.95]],
+  Puglia: T_BASE, Sardegna: T_BASE, Sicilia: T_BASE,
+  Toscana: [[3.47, 3.35, 3.23, 3.12, 2.71, 2.71, 2.71], [5.45, 5.37, 5.08, 4.91, 4.26, 4.26, 4.26]],
+  Umbria: T_BASE, "Valle d'Aosta": T_BASE, Veneto: T_PIU_10,
+};
+function stimaBollo(regione, euro, kw) {
+  const t = TARIFFE_BOLLO[regione], [fino, oltre] = typeof t === 'function' ? t(kw) : t;
+  return Math.round((Math.min(kw, 100) * fino[euro] + Math.max(0, kw - 100) * oltre[euro]) * 100) / 100;
+}
+const numeroKw = v => { const n = parseFloat(String(v).replace(',', '.')); return n > 0 && n < 2000 ? n : 0; };
+// La volta dopo di una scadenza. Per il bollo si sposta il mese, così il termine resta sempre a fine mese.
+function dataDopo(s, mesi) { return s.meseBollo ? pagaBolloEntro(aggiungiMesi(s.meseBollo + '-01', mesi).slice(0, 7)) : aggiungiMesi(s.data, mesi); }
 function colore(giorni) { return giorni <= 7 ? 'rosso' : giorni <= 30 ? 'giallo' : 'verde'; }
 function testoGiorni(g) {
   if (g < 0) return g === -1 ? 'scaduta ieri' : `scaduta da ${-g} giorni`;
@@ -545,8 +576,22 @@ const MESI = ['gennaio', 'febbraio', 'marzo', 'aprile', 'maggio', 'giugno', 'lug
 // Campo data: un tasto che apre le ruote giorno / mese / anno. Il valore sta in un campo nascosto con lo stesso id.
 const campoData = (id, valore) => `<input type="hidden" id="${id}" value="${esc(valore || '')}">
   <button type="button" class="campo-data" data-per="${id}">${valore ? dataBella(valore) : 'Scegli la data'}</button>`;
+// Campo del bollo: solo mese e anno. Il valore è "2027-08".
+const campoMese = (id, valore) => `<input type="hidden" id="${id}" value="${esc(valore || '')}">
+  <button type="button" class="campo-data" data-mese-per="${id}">${valore ? meseBello(valore) : 'Scegli il mese'}</button>`;
 document.addEventListener('click', async e => {
-  const b = e.target.closest('.campo-data'); if (!b) return;
+  const b = e.target.closest('[data-mese-per]'); if (!b) return;
+  const inp = document.getElementById(b.dataset.mesePer);
+  const d = inp.value ? daTesto(inp.value + '-01') : new Date(), anni = [];
+  for (let y = Math.min(new Date().getFullYear() - 5, d.getFullYear()); y <= new Date().getFullYear() + 10; y++) anni.push(String(y));
+  const r = await apriRuota('Mese del bollo', [{ voci: MESI, indice: d.getMonth() }, { voci: anni, indice: anni.indexOf(String(d.getFullYear())) }]);
+  if (!r) return;
+  inp.value = anni[r[1]] + '-' + String(r[0] + 1).padStart(2, '0');
+  b.textContent = meseBello(inp.value);
+  inp.dispatchEvent(new Event('change'));
+});
+document.addEventListener('click', async e => {
+  const b = e.target.closest('.campo-data[data-per]'); if (!b) return;
   const inp = document.getElementById(b.dataset.per);
   const d = inp.value ? daTesto(inp.value) : new Date();
   const primoAnno = Math.min(2000, d.getFullYear()); const anni = [];
@@ -602,7 +647,7 @@ function eventiScadenza(s) {
   const titolo = titoloScadenza(s);
   const ripeti = s.ripeti ? `RRULE:FREQ=MONTHLY;INTERVAL=${s.ripeti}\r\n` : '';
   const timbro = new Date().toISOString().replace(/[-:]/g, '').split('.')[0] + 'Z';
-  const dettagli = [area ? nomeArea(area) : '', 'Scadenza: ' + dataBella(s.data),
+  const dettagli = [area ? nomeArea(area) : '', s.meseBollo ? `Bollo di ${meseBello(s.meseBollo)}: paga entro il ${dataBella(s.data)}` : 'Scadenza: ' + dataBella(s.data),
     s.importo ? 'Importo: € ' + s.importo : '', testoPezzi(s) ? 'Da cambiare: ' + testoPezzi(s) : '', s.note || ''].filter(Boolean).join('\n');
   return (s.avvisi || []).map(g => {
     const d = daTesto(s.data); d.setDate(d.getDate() - g); const giorno = aTesto(d);
@@ -1167,7 +1212,7 @@ async function programmaNotifiche() {
     for (const s of dati.scadenze) {
       for (let k = 0; k < 400; k++) {
         if (k > 0 && !s.ripeti) break;
-        const data = k ? aggiungiMesi(s.data, k * s.ripeti) : s.data;
+        const data = k ? dataDopo(s, k * s.ripeti) : s.data;
         if (daTesto(data).getTime() > limite) break;
         for (const g of (s.avvisi || [])) {
           const quando = daTesto(data); quando.setDate(quando.getDate() - g); quando.setHours(hh, mm, 0, 0);
@@ -1520,9 +1565,9 @@ function riquadroScadenza(x) {
   const riga = [x.importo && '€ ' + x.importo, testoPezzi(x) || x.rif || (x.nome && !x.nome.toLowerCase().includes(tipo.toLowerCase()) && tipo)].filter(Boolean).join(' · ');
   return `<div class="area riquadro-doc riquadro-scadenza ${tinta}" data-doc="${esc(x.id)}" role="button" tabindex="0">
         ${campanella([x])}<span class="matita">${SVG_MATITA}</span><span class="ico">${ico}</span>
-        <span class="nome">${esc(x.nome || tipo || 'Scadenza')}</span>
+        <span class="nome">${esc(x.meseBollo ? 'Bollo ' + meseBello(x.meseBollo) : x.nome || tipo || 'Scadenza')}</span>
         ${riga ? `<span class="conta">${esc(riga)}</span>` : ''}
-        <span class="conta">${dataBella(x.data)}${x.ripeti ? ' 🔁' : ''}</span>
+        <span class="conta">${x.meseBollo ? 'Paga entro ' + daTesto(x.data).toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' }) : dataBella(x.data)}${x.ripeti ? ' 🔁' : ''}</span>
         <span class="conta"><span class="etichetta et-${colore(g)}">${testoGiorni(g)}</span></span></div>`;
 }
 const grigliaScadenze = (lista, nuova) => `<div class="griglia griglia-larga">${lista.map(riquadroScadenza).join('')}
@@ -1546,7 +1591,7 @@ function dentroCalendario({ data, nome, sotto, icona, tinta, numero = '' }) {
 }
 function voceCalendario(s) {
   const a = trovaArea(s.areaId), au = s.autoId && trovaAuto(s.autoId), nome = s.nome || s.tipo || 'Scadenza';
-  return riga(`data-id="${esc(s.id)}"`, dentroCalendario({ data: s.data, nome: au && au.marca && au.marca !== 'Altro' ? nome + ' ' + au.marca : nome,
+  return riga(`data-id="${esc(s.id)}"`, dentroCalendario({ data: s.data, nome: s.meseBollo ? 'Bollo ' + meseBello(s.meseBollo) : au && au.marca && au.marca !== 'Altro' ? nome + ' ' + au.marca : nome,
     sotto: [s.importo && '€ ' + s.importo, au ? au.targa : s.rif].filter(Boolean).join(' · '), tinta: a ? tintaArea(a) : 'tinta-petrolio',
     icona: !a ? '📌' : a.colori ? svgAuto(coloreAutoDi(s), '', formaAutoDi(s)) : a.aRiquadri ? iconaDocumento(s) : iconaHtml(a.icona),
     numero: s.numDoc ? `<div class="sotto">N. ${esc(s.numDoc)} <button type="button" class="btn-copia" data-copia="${esc(s.numDoc)}" aria-label="Copia numero documento">${SVG_COPIA}</button></div>` : '' }));
@@ -1561,7 +1606,9 @@ function collegaVoci() {
 function segnaFatta(s, poi) {
   const ripete = !!s.ripeti;
   if (ripete) {
-    s.data = aggiungiMesi(s.data, s.ripeti);
+    const dopo = dataDopo(s, s.ripeti);
+    if (s.meseBollo) s.meseBollo = aggiungiMesi(s.meseBollo + '-01', s.ripeti).slice(0, 7);
+    s.data = dopo;
     salva(); toast('Rinnovata: prossima scadenza ' + dataBella(s.data));
   } else {
     if (!confirm('Fatto! Vuoi togliere questa scadenza dall\'elenco?')) return;
@@ -1886,6 +1933,9 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
   if (!esistente && a.rifObbligatorio && mioNome()) s.rif = mioNome();
   // Un documento già salvato si può spostare in un'altra scheda di documenti.
   const schedeDoc = esistente && a.aRiquadri ? dati.aree.filter(x => x.aRiquadri && schedaVisibile(x)) : [];
+  // Il calcolo del bollo vale per le auto: moto, scooter, camper e furgoni hanno altre tariffe.
+  const calcolaBollo = !!auto && genereVeicolo(auto) === 'auto';
+  const regioneBollo = calcolaBollo ? auto.regione || (dati.auto.find(x => x.regione) || {}).regione || '' : '';
   const fotoNuove = {}; // lato -> nuova foto (testo) oppure null = da eliminare
 
   $('#contenuto').innerHTML = `
@@ -1916,8 +1966,19 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
       ${a.foto ? `<label for="emissione">Data di emissione <span class="nota">(facoltativa)</span></label>
       ${campoData('emissione', s.emissione)}
       <button type="button" class="link-piccolo" id="togli-emissione" ${s.emissione ? '' : 'hidden'}>Togli la data di emissione</button>` : ''}
-      <label for="data">Data di scadenza</label>
-      ${campoData('data', s.data)}
+      <div id="blocco-data"><label for="data">Data di scadenza</label>
+      ${campoData('data', s.data)}</div>
+      ${auto ? `<div id="blocco-bollo" hidden><label for="mese-bollo">Mese di scadenza del bollo</label>
+      ${campoMese('mese-bollo', s.meseBollo)}
+      <p class="paga-entro" id="paga-entro" role="status"></p>
+      ${calcolaBollo ? `<label for="bollo-regione">Regione di residenza</label>
+      <select id="bollo-regione"><option value="">— scegli —</option>${Object.keys(TARIFFE_BOLLO).map(x => `<option ${x === regioneBollo ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select>
+      <div class="due-campi"><div><label for="bollo-euro">Classe Euro</label>
+      <select id="bollo-euro"><option value="">— scegli —</option>${[0, 1, 2, 3, 4, 5, 6].map(x => `<option value="${x}" ${String(x) === String(auto.euro ?? '') ? 'selected' : ''}>Euro ${x}</option>`).join('')}</select></div>
+      <div><label for="bollo-kw">Potenza in kW</label>
+      <input id="bollo-kw" inputmode="decimal" value="${esc(auto.kw || '')}" placeholder="es. 51"></div></div>
+      <p class="nota">Li trovi sul libretto: i kW alla voce P.2, la classe Euro alla voce V.9.</p>
+      <div id="quanto-paghi" role="status"></div>` : ''}</div>` : ''}
       <label for="ripeti">Si ripete</label>
       <select id="ripeti">${[...RIPETIZIONI, ...(Number(s.ripeti) === 120 ? [[120, 'Ogni 10 anni']] : [])].map(([m, t]) => `<option value="${m}" ${m === Number(s.ripeti) ? 'selected' : ''}>${t}</option>`).join('')}</select>
       ${a.importo ? `<label for="importo">Importo € <span class="nota">(facoltativo)</span></label>
@@ -1971,8 +2032,36 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     return $('#rif').value.trim();
   };
   const aggiornaBanner = () => { $('#banner').innerHTML = bannerScadenza(a, { tipo: $('#tipo').value, nome: $('#nome').value.trim(), rif: leggiRif(), data: $('#data').value }); };
+  const eBollo = () => !!auto && $('#tipo').value === 'Bollo';
+  const aggiornaBollo = () => {
+    if (!auto) return;
+    const m = $('#mese-bollo').value;
+    $('#blocco-data').hidden = eBollo(); $('#blocco-bollo').hidden = !eBollo();
+    $('#paga-entro').innerHTML = m ? `<span aria-hidden="true">💶</span><span>Hai tempo per pagare fino al<b>${dataBella(pagaBolloEntro(m))}</b></span>`
+      : '<span aria-hidden="true">💶</span><span>Scegli il mese: calcolo io entro quando pagare.</span>';
+  };
+  const datiBollo = () => ({ regione: $('#bollo-regione').value, euro: $('#bollo-euro').value, kw: numeroKw($('#bollo-kw').value) });
+  // L'importo calcolato va in "Importo €", ma quello scritto a mano non si tocca.
+  let calcolato = '';
+  const aggiornaImporto = (toccato) => {
+    const { regione, euro, kw } = datiBollo(), v = regione && euro !== '' && kw ? stimaBollo(regione, +euro, kw) : 0;
+    const testo = v ? v.toFixed(2).replace('.', ',') : '', campo = $('#importo'), m = $('#mese-bollo').value, anno = m ? +pagaBolloEntro(m).slice(0, 4) : 0;
+    if (toccato && (!campo.value.trim() || campo.value.trim() === calcolato)) campo.value = testo;
+    if (toccato || campo.value.trim() === testo) calcolato = testo;
+    const soglia = anno === 2027 ? 200 : 185;
+    $('#quanto-paghi').innerHTML = !v ? '' : `<p class="paga-entro"><span aria-hidden="true">🧮</span><span>Pagherai circa<b>€ ${testo}</b></span></p>
+      ${anno === 2027 && kw <= 80 ? '<p class="nota">🎁 Nel 2027 potresti non pagare: un\'auto a benzina o diesel fino a 80 kW è esente, una sola a persona e se assicurata. Controlla sul sito della tua regione.</p>' : ''}
+      ${kw > soglia ? `<p class="nota">Oltre ${soglia} kW c'è anche il superbollo, che si paga a parte e qui non è contato.</p>` : ''}
+      <p class="nota">È una stima con le tariffe ${ANNO_TARIFFE}. Auto elettriche, ibride, a GPL o metano possono pagare meno.</p>`;
+  };
+  if (calcolaBollo) {
+    ['#bollo-regione', '#bollo-euro', '#bollo-kw'].forEach(x => $(x).addEventListener('input', () => aggiornaImporto(true)));
+    $('#mese-bollo').addEventListener('change', () => aggiornaImporto(false));
+    aggiornaImporto(false);
+  }
+  if (auto) { aggiornaBollo(); $('#mese-bollo').addEventListener('change', aggiornaBollo); }
   document.querySelectorAll('[data-scegli]').forEach(b => b.onclick = () => {
-    $('#tipo').value = b.dataset.scegli; if ($('#banner')) aggiornaBanner();
+    $('#tipo').value = b.dataset.scegli; aggiornaBollo(); if ($('#banner')) aggiornaBanner();
     document.querySelectorAll('[data-scegli]').forEach(x => x.setAttribute('aria-checked', x === b));
   });
   if ($('#banner')) { aggiornaBanner(); ['input', 'change'].forEach(ev => $('#modulo').addEventListener(ev, aggiornaBanner, true)); }
@@ -2057,11 +2146,12 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     const n = {
       id: esistente ? esistente.id : nuovoId(), areaId: $('#scheda') ? $('#scheda').value : a.id, autoId: auto ? auto.id : undefined,
       tipo: tipi ? $('#tipo').value : '', nome: $('#nome').value.trim(),
-      rif: auto ? '' : leggiRif(), data: $('#data').value, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
+      rif: auto ? '' : leggiRif(), data: eBollo() && $('#mese-bollo').value ? pagaBolloEntro($('#mese-bollo').value) : $('#data').value, meseBollo: eBollo() ? $('#mese-bollo').value : undefined, numDoc: a.numDoc ? $('#numdoc').value.trim() : '',
       emissione: a.foto ? $('#emissione').value : undefined,
       ripeti: Number($('#ripeti').value), importo: a.importo ? $('#importo').value.trim() : '', note: $('#note').value.trim(),
       avvisi: leggiAvvisi(),
     };
+    if (eBollo() && !n.meseBollo) return toast('Scegli il mese del bollo');
     if (!n.data) return toast('Inserisci la data di scadenza');
     if (n.emissione && n.emissione > n.data) return toast('La data di emissione è dopo quella di scadenza: controllale');
     if (a.rifObbligatorio && !n.rif) return toast('Inserisci il ' + a.rif.toLowerCase());
@@ -2070,6 +2160,7 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
         if (src) await fotoScrivi(n.id + '-' + lato, src); else await fotoCancella(n.id + '-' + lato);
       }
     } catch { toast('Spazio pieno: non riesco a salvare la foto'); }
+    if (calcolaBollo && eBollo()) { const b = datiBollo(); Object.assign(auto, { regione: b.regione, euro: b.euro, kw: b.kw || '' }); }
     if (esistente) Object.assign(esistente, n); else dati.scadenze.push(n);
     salva();
     if (!esistente) {

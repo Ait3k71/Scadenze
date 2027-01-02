@@ -558,3 +558,11 @@ html.trascina, html.trascina * { -webkit-user-select: none !important; user-sele
 .banner-nome textarea { display: block; min-height: 0; padding: 2px 0 4px; border: 0; border-bottom: 2px solid currentColor; border-radius: 0; background: none; color: inherit; font-size: 28px; line-height: 1.2; font-weight: 800; resize: none; overflow: hidden; }
 .banner-nome textarea:focus { outline: 0; }
 .banner-nome textarea::placeholder { color: inherit; opacity: .75; }
+
+/* Bollo: entro quando si paga, calcolato dal mese scelto */
+.paga-entro { display: flex; align-items: center; gap: 12px; margin: 10px 0 0; padding: 12px 14px; border-radius: 14px; background: var(--accento); color: #10240f; font-size: 15px; }
+.paga-entro b { display: block; font-size: 20px; }
+.paga-entro > span:first-child { font-size: 26px; }
+.due-campi { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.due-campi > * { min-width: 0; }
+#quanto-paghi .nota { margin: 8px 0 0; }
