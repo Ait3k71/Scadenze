@@ -594,6 +594,31 @@ const campoData = (id, valore) => `<input type="hidden" id="${id}" value="${esc(
 // Campo del bollo: solo mese e anno. Il valore è "2027-08".
 const campoMese = (id, valore) => `<input type="hidden" id="${id}" value="${esc(valore || '')}">
   <button type="button" class="campo-data" data-mese-per="${id}">${valore ? meseBello(valore) : 'Scegli il mese'}</button>`;
+// Data di scadenza già passata: si chiede conferma (voluto da Ale). true = inseriscila, false = ne scelgo un'altra, null = tornato indietro.
+function confermaPassata(data) {
+  return new Promise(fine => {
+    const box = document.createElement('div'); box.className = 'novita';
+    box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="passata-titolo">
+      <h2 id="passata-titolo">⚠️ Data già passata</h2>
+      <p>Il <b>${dataBella(data)}</b> è già passato (${testoGiorni(giorniMancanti(data))}). Sei sicuro di volerla inserire?</p>
+      <button type="button" class="btn" id="passata-si">Sì, inseriscila</button>
+      <button type="button" class="btn secondario" id="passata-no">No, scelgo un'altra data</button></div>`;
+    document.body.appendChild(box);
+    const chiudi = v => { window.removeEventListener('hashchange', indietro); box.remove(); fine(v); };
+    const indietro = () => chiudi(null);
+    window.addEventListener('hashchange', indietro);
+    box.querySelector('#passata-si').onclick = () => chiudi(true);
+    box.querySelector('#passata-no').onclick = () => chiudi(false);
+  });
+}
+// Dopo la ruota: vero se la data va bene. Con "No" riapre la ruota.
+async function dataAccettata(b, inp, data) {
+  if (giorniMancanti(data) >= 0 || inp.dataset.confermata === data) return true;
+  const si = await confermaPassata(data);
+  if (si) inp.dataset.confermata = data;
+  else if (si === false) b.click();
+  return !!si;
+}
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-mese-per]'); if (!b) return;
   const inp = document.getElementById(b.dataset.mesePer);
@@ -601,7 +626,9 @@ document.addEventListener('click', async e => {
   for (let y = Math.min(new Date().getFullYear() - 5, d.getFullYear()); y <= new Date().getFullYear() + 10; y++) anni.push(String(y));
   const r = await apriRuota('Mese del bollo', [{ voci: MESI, indice: d.getMonth() }, { voci: anni, indice: anni.indexOf(String(d.getFullYear())) }]);
   if (!r) return;
-  inp.value = anni[r[1]] + '-' + String(r[0] + 1).padStart(2, '0');
+  const scelto = anni[r[1]] + '-' + String(r[0] + 1).padStart(2, '0');
+  if (!await dataAccettata(b, inp, pagaBolloEntro(scelto))) return;
+  inp.value = scelto;
   b.textContent = meseBello(inp.value);
   inp.dispatchEvent(new Event('change'));
 });
@@ -617,7 +644,10 @@ document.addEventListener('click', async e => {
   if (!r) return;
   const anno = Number(anni[r[2]]); const mese = r[1];
   const giorno = Math.min(r[0] + 1, new Date(anno, mese + 1, 0).getDate());
-  inp.value = aTesto(new Date(anno, mese, giorno));
+  const scelta = aTesto(new Date(anno, mese, giorno));
+  // Solo la data di scadenza: emissione e tagliandi sono per forza nel passato.
+  if (inp.id === 'data' && !await dataAccettata(b, inp, scelta)) return;
+  inp.value = scelta;
   b.textContent = dataBella(inp.value);
   inp.dispatchEvent(new Event('change'));
 });
@@ -2411,6 +2441,9 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     if (!n.data) return toast('Inserisci la data di scadenza');
     if (n.emissione && n.emissione > n.data) return toast('La data di emissione è dopo quella di scadenza: controllale');
     if (a.rifObbligatorio && !n.rif) return toast('Inserisci il ' + a.rif.toLowerCase());
+    // Data passata non ancora confermata (per esempio letta dalla foto): si chiede adesso.
+    const campo = eBollo() ? 'mese-bollo' : 'data';
+    if (!(esistente && esistente.data === n.data) && !await dataAccettata($(eBollo() ? '[data-mese-per="mese-bollo"]' : '[data-per="data"]'), $('#' + campo), n.data)) return;
     try {
       for (const [lato, src] of Object.entries(fotoNuove)) {
         if (src) await fotoScrivi(n.id + '-' + lato, src); else await fotoCancella(n.id + '-' + lato);
