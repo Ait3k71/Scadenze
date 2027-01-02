@@ -2708,9 +2708,16 @@ async function leggiTessera(file, q, campi) {
   if (q) { x.beginPath(); q.angoli.forEach(([a, b]) => x.lineTo(a * w, b * h)); x.fill(); }
   const lettura = await preparaLettore(), inizio = Date.now(), visti = {}, out = {}, nelQr = q ? await datiDentroQr(q.testo) : {};
   if (nelQr.targa && campi.includes('targa')) out.targa = nelQr.targa; // sicura: non passa dalla lettura della foto
-  for (const [lato, contrasto] of PREPARAZIONI) {
+  // Senza QR code non si sa com'è girata la foto: si prova nei quattro versi finché si legge qualcosa.
+  let giri = 0;
+  if (!q) for (const g of [0, 1, 3, 2]) {
+    const r = await Promise.race([lettura.recognize(preparaFoto(c, PREPARAZIONI[0][0], g, PREPARAZIONI[0][1])), new Promise(ok => setTimeout(ok, 30000))]);
+    if (!r) return out;
+    const d = datiTessera(r.data.text); if (campi.some(k => d[k])) { giri = g; campi.forEach(k => { if (d[k]) visti[k + ' ' + d[k]] = 1; }); break; }
+  }
+  for (const [lato, contrasto] of PREPARAZIONI.slice(q ? 0 : 1)) {
     if (campi.every(k => out[k]) || Date.now() - inizio > 20000) break;
-    const r = await Promise.race([lettura.recognize(preparaFoto(c, lato, 0, contrasto)), new Promise(ok => setTimeout(ok, 30000))]);
+    const r = await Promise.race([lettura.recognize(preparaFoto(c, lato, giri, contrasto)), new Promise(ok => setTimeout(ok, 30000))]);
     if (!r) break;
     const d = datiTessera(r.data.text);
     campi.forEach(k => {
@@ -2743,30 +2750,40 @@ async function schermataQr(a) {
 function schermataModuloQr(a) {
   intestazione(a ? 'Modifica QR code' : 'Nuovo QR code', a ? '#/area/' + a.id : '#/nuova-area');
   let nuovo = null, tipo = a && TIPI_QR[a.tipoQr] ? a.tipoQr : 'Palestra'; // nuovo: la foto scelta adesso
-  let lettura = 0, ultima = null; // ultima: la foto da cui leggere i dati
+  let lettura = 0, ultima = null, aiuto = null; // le foto da cui leggere i dati: quella del QR code e quella di aiuto
   const valori = { ...a, ...(tipo === 'Carburanti' ? { nome: '' } : {}) }, letti = {}; // letti: quello che ha scritto l'app; se l'utente lo cambia non si tocca più
   $('#contenuto').innerHTML = `
     <form id="modulo" autocomplete="off">
       <label id="titolo-tipo">Che QR code è?</label>
       <div class="tipi-riquadri" role="radiogroup" aria-labelledby="titolo-tipo">${Object.keys(TIPI_QR).map(t => riquadroTipo(TIPI_QR, t, t === tipo, `data-scegli="${t}"`)).join('')}</div>
-      <label>QR code</label>
+      <label>1. Foto del QR code</label>
+      <p class="nota">Gira la tessera dal lato del QR code e fotografalo. Va bene anche uno screenshot.</p>
       <div class="qr-grande qr-anteprima" id="qr-box"><p class="nota">Il QR code comparirà qui</p></div>
       <label class="btn secondario qr-tasto">📷 Scatta una foto<input type="file" accept="image/*" capture="environment" hidden></label>
       <label class="btn secondario qr-tasto">🖼️ Scegli una foto salvata<input type="file" accept="image/*" hidden></label>
-      <p class="nota" id="qr-stato" role="status">Fotografa tutta la tessera, o scegli uno screenshot: i dati si compilano da soli.</p>
+      <label>2. Foto di aiuto <span class="nota">(facoltativa)</span></label>
+      <p class="nota">Manca qualche dato? Carica un'altra foto dove si legge, per esempio l'altro lato della tessera. Serve solo per compilare i campi: non viene salvata.</p>
+      <button type="button" class="btn secondario" id="qr-aiuto">➕ Aggiungi foto di aiuto</button>
+      <p class="nota qr-stato" id="qr-stato" role="status">I dati si compilano da soli, oppure li scrivi tu.</p>
       <div id="qr-campi"></div>
       <button class="btn" type="submit">💾 Salva</button>
     </form>
     ${a ? '<button class="btn pericolo" id="elimina-area">Elimina questa scheda</button>' : ''}`;
   const modulo = $('#modulo'), box = $('#qr-box'), dici = m => { $('#qr-stato').textContent = m; }, campo = k => modulo.querySelector(`[data-campo="${k}"]`);
   const leggi = async () => {
-    if (!ultima) return;
+    const foto = [ultima, aiuto].filter(Boolean), chi = tipo; if (!foto.length) return;
     const mia = ++lettura, campi = campiQr(tipo).map(([k]) => k).filter(k => k !== 'nome'); dici('Leggo i dati della tessera… ci vuole qualche secondo');
-    let d = {}; try { d = await usaLettore(() => leggiTessera(ultima.f, ultima.q, campi)); } catch { /* si scrive a mano */ }
+    const d = {};
+    for (const x of foto) { // quello che manca nella prima si cerca nella seconda; le letture già fatte non si rifanno
+      if (campi.every(k => d[k] || (campo(k).value && campo(k).value !== letti[k]))) break;
+      try { x[chi] = x[chi] || await usaLettore(() => leggiTessera(x.f, x.q, campi)); } catch { /* si scrive a mano */ }
+      if (mia !== lettura || !modulo.isConnected) return;
+      campi.forEach(k => { d[k] = d[k] || (x[chi] || {})[k]; });
+    }
     if (mia !== lettura || !modulo.isConnected) return;
     campi.forEach(k => { const c = campo(k); if (c.value && c.value !== letti[k]) return; c.value = valori[k] = letti[k] = d[k] || ''; });
     const mancano = campi.filter(k => !campo(k).value).length;
-    dici(mancano === campi.length ? 'Non riesco a leggere i dati: scrivili tu qui sotto.' : mancano ? '✅ Dati compilati, ma non tutti: completa quelli vuoti e controlla gli altri.' : '✅ Dati compilati. Controlla che siano giusti.');
+    dici(mancano === campi.length ? 'Non riesco a leggere i dati: ' + (aiuto ? 'scrivili tu qui sotto.' : 'aggiungi una foto di aiuto o scrivili tu.') : mancano ? `✅ Dati compilati, ma ${mancano === 1 ? 'ne manca uno' : 'ne mancano ' + mancano}: ${aiuto ? 'completa' : 'aggiungi una foto di aiuto o completa'} tu. Controlla gli altri.` : '✅ Dati compilati. Controlla che siano giusti.');
   };
   const scegli = t => {
     tipo = t; modulo.querySelectorAll('[data-scegli]').forEach(b => b.setAttribute('aria-checked', b.dataset.scegli === t));
@@ -2795,6 +2812,19 @@ function schermataModuloQr(a) {
       nuovo = src; vedi(src); ultima = { f, q }; leggi();
     } catch { toast('Non riesco ad aprire questa foto'); }
   });
+  $('#qr-aiuto').onclick = async () => {
+    const f = await foglio('Foto di aiuto', `<p class="nota">Inquadra bene le scritte, da vicino e con una buona luce.</p>
+      <label class="btn">Scatta<input type="file" accept="image/*" capture="environment" hidden></label>
+      <label class="btn secondario">Galleria<input type="file" accept="image/*" hidden></label>`);
+    if (!f || !modulo.isConnected) return;
+    let q = null;
+    try {
+      const img = await apriImmagine(f);
+      try { await preparaLettoreQr(); q = cercaQr(img, 900) || cercaQr(img, 1500); } catch { /* senza QR code si legge lo stesso */ }
+    } catch { return toast('Non riesco ad aprire questa foto'); }
+    if (!modulo.isConnected) return;
+    aiuto = { f, q }; $('#qr-aiuto').textContent = '🔄 Cambia foto di aiuto'; leggi();
+  };
   modulo.onsubmit = async e => {
     e.preventDefault();
     const scritti = {}; campiQr(tipo).forEach(([k]) => { const v = campo(k).value.trim(); scritti[k] = /nome|targa|numTessera/.test(k) ? v.toUpperCase() : v; });
