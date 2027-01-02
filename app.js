@@ -27,9 +27,15 @@ const MARCHE_MOTO = ['Aprilia', 'Benelli', 'Beta', 'BMW', 'Ducati', 'Gilera', 'H
 const FORME_MOTO = ['moto', 'scooter'];
 const marchePer = forma => FORME_MOTO.includes(forma) ? MARCHE_MOTO : MARCHE_AUTO;
 // Numero di versione: si aggiorna a ogni nuova versione (anche nell'APK)
-const VERSIONE = '1.65';
+const VERSIONE = '1.66';
 // Novità mostrate nel pop-up, dalla versione più recente. A ogni nuova versione va aggiunta una riga in cima.
 const NOVITA = [
+  { versione: '1.66', cose: [
+    'Se scegli una data di scadenza già passata, l\'app ti chiede se sei sicuro: puoi inserirla lo stesso o sceglierne un\'altra',
+    'Le scadenze passate restano nella loro scheda, in basso, sotto Scadute',
+    'In Impostazioni, Scadute mostra anche quelle che si ripetono e sono da rinnovare',
+    'Fatto / pagato su una scadenza vecchia passa subito alla prossima data futura',
+  ] },
   { versione: '1.65', cose: [
     'Le foto dei documenti si mettono da sole in orizzontale e, mentre le carichi, puoi girarle con il tasto Gira',
     'Nel riquadro la foto del documento si vede sempre intera, senza bordi tagliati',
@@ -459,6 +465,8 @@ const trovaArea = id => dati.aree.find(a => a.id === id);
 const trovaScadenza = id => dati.scadenze.find(s => s.id === id);
 // Scadenze passate che non si ripetono: spariscono dall'app e finiscono nell'archivio "Scadute".
 const archiviata = s => !s.ripeti && giorniMancanti(s.data) < 0;
+// Tutte quelle passate: le archiviate e quelle che si ripetono, ancora da rinnovare.
+const passata = s => giorniMancanti(s.data) < 0;
 const attive = () => dati.scadenze.filter(s => !archiviata(s));
 // "Sta per scadere" = da oggi ai prossimi 30 giorni (le scadute non contano).
 const imminente = s => { const g = giorniMancanti(s.data); return g >= 0 && g <= 30; };
@@ -469,7 +477,7 @@ function campanella(lista) {
   const n = lista.filter(imminente).length;
   return n ? `<span class="avviso-vicine" role="img" aria-label="${n} entro 30 giorni">${SVG_CAMPANELLA}<b>${n}</b></span>` : '';
 }
-const contaScadenze = (lista, vuoto) => lista.length ? `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}` : vuoto;
+const contaScadenze = (lista, vuoto, passate = 0) => lista.length ? `${lista.length} ${lista.length === 1 ? 'scadenza' : 'scadenze'}` : passate ? `${passate} ${passate === 1 ? 'scaduta' : 'scadute'}` : vuoto;
 
 // ---------- Date ----------
 function oggi() { const d = new Date(); d.setHours(0, 0, 0, 0); return d; }
@@ -592,6 +600,31 @@ const campoData = (id, valore) => `<input type="hidden" id="${id}" value="${esc(
 // Campo del bollo: solo mese e anno. Il valore è "2027-08".
 const campoMese = (id, valore) => `<input type="hidden" id="${id}" value="${esc(valore || '')}">
   <button type="button" class="campo-data" data-mese-per="${id}">${valore ? meseBello(valore) : 'Scegli il mese'}</button>`;
+// Data di scadenza già passata: si chiede conferma (voluto da Ale). true = inseriscila, false = ne scelgo un'altra, null = tornato indietro.
+function confermaPassata(data) {
+  return new Promise(fine => {
+    const box = document.createElement('div'); box.className = 'novita';
+    box.innerHTML = `<div class="novita-box" role="dialog" aria-modal="true" aria-labelledby="passata-titolo">
+      <h2 id="passata-titolo">⚠️ Data già passata</h2>
+      <p>Il <b>${dataBella(data)}</b> è già passato (${testoGiorni(giorniMancanti(data))}). Sei sicuro di volerla inserire?</p>
+      <button type="button" class="btn" id="passata-si">Sì, inseriscila</button>
+      <button type="button" class="btn secondario" id="passata-no">No, scelgo un'altra data</button></div>`;
+    document.body.appendChild(box);
+    const chiudi = v => { window.removeEventListener('hashchange', indietro); box.remove(); fine(v); };
+    const indietro = () => chiudi(null);
+    window.addEventListener('hashchange', indietro);
+    box.querySelector('#passata-si').onclick = () => chiudi(true);
+    box.querySelector('#passata-no').onclick = () => chiudi(false);
+  });
+}
+// Dopo la ruota: vero se la data va bene. Con "No" riapre la ruota.
+async function dataAccettata(b, inp, data) {
+  if (giorniMancanti(data) >= 0 || inp.dataset.confermata === data) return true;
+  const si = await confermaPassata(data);
+  if (si) inp.dataset.confermata = data;
+  else if (si === false) b.click();
+  return !!si;
+}
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-mese-per]'); if (!b) return;
   const inp = document.getElementById(b.dataset.mesePer);
@@ -599,7 +632,9 @@ document.addEventListener('click', async e => {
   for (let y = Math.min(new Date().getFullYear() - 5, d.getFullYear()); y <= new Date().getFullYear() + 10; y++) anni.push(String(y));
   const r = await apriRuota('Mese del bollo', [{ voci: MESI, indice: d.getMonth() }, { voci: anni, indice: anni.indexOf(String(d.getFullYear())) }]);
   if (!r) return;
-  inp.value = anni[r[1]] + '-' + String(r[0] + 1).padStart(2, '0');
+  const scelto = anni[r[1]] + '-' + String(r[0] + 1).padStart(2, '0');
+  if (!await dataAccettata(b, inp, pagaBolloEntro(scelto))) return;
+  inp.value = scelto;
   b.textContent = meseBello(inp.value);
   inp.dispatchEvent(new Event('change'));
 });
@@ -615,7 +650,10 @@ document.addEventListener('click', async e => {
   if (!r) return;
   const anno = Number(anni[r[2]]); const mese = r[1];
   const giorno = Math.min(r[0] + 1, new Date(anno, mese + 1, 0).getDate());
-  inp.value = aTesto(new Date(anno, mese, giorno));
+  const scelta = aTesto(new Date(anno, mese, giorno));
+  // Solo la data di scadenza: emissione e tagliandi sono per forza nel passato.
+  if (inp.id === 'data' && !await dataAccettata(b, inp, scelta)) return;
+  inp.value = scelta;
   b.textContent = dataBella(inp.value);
   inp.dispatchEvent(new Event('change'));
 });
@@ -1519,7 +1557,7 @@ function schermataHome() {
   const piuVicina = a => { const s = future.find(x => x.areaId === a.id); return s ? s.data : '9999'; };
   const riquadri = dati.aree.filter(schedaVisibile).sort((a, b) => dati.impostazioni.ordineMio ? 0 : piuVicina(a).localeCompare(piuVicina(b))).map(a =>
     `<div class="area ${tintaArea(a)}" data-area="${esc(a.id)}" role="button" tabindex="0">${campanella(att.filter(s => s.areaId === a.id))}<span class="ico">${iconaArea(a)}</span>
-      <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota')}</span></div>`).join('');
+      <span class="nome">${esc(nomeArea(a))}</span><span class="conta">${contaScadenze(att.filter(s => s.areaId === a.id), 'vuota', dati.scadenze.filter(s => s.areaId === a.id && archiviata(s)).length)}</span></div>`).join('');
 
   // Scadute: quelle che si ripetono (da rinnovare) ci sono sempre tutte, delle archiviate solo le più recenti.
   const archivio = dati.scadenze.filter(archiviata).sort(perData).reverse();
@@ -1534,7 +1572,7 @@ function schermataHome() {
       <ul class="lista calendario">${future.slice(0, 5).map(voceCalendario).join('')}</ul>` : ''}
     ${scadute.length ? `<h2 class="titolo-sezione">Scadute</h2>
       <ul class="lista calendario">${scadute.map(voceCalendario).join('')}</ul>` : ''}
-    ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le archiviate (${archivio.length})</button>` : ''}
+    ${archivio.length > MAX_SCADUTE_HOME ? `<button class="btn secondario" id="tutte-scadute">Vedi tutte le scadute (${dati.scadenze.filter(passata).length})</button>` : ''}
     <p class="versione-home">ver ${VERSIONE} by Ale</p>`;
   $('#nuova-area').onclick = () => vai('#/nuova-area');
   if (future.length) $('#orbite').onclick = apriOrbita;
@@ -1759,6 +1797,12 @@ function riquadroScadenza(x) {
 }
 const grigliaScadenze = (lista, nuova) => `<div class="griglia griglia-larga">${lista.map(riquadroScadenza).join('')}
       <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">${nuova}</span></button></div>`;
+// Dentro la scheda, sotto quelle attive: le scadenze già passate che non si ripetono, dalla più recente.
+function sezioneScadute(quali) {
+  const lista = dati.scadenze.filter(s => archiviata(s) && quali(s)).sort(perData).reverse();
+  return lista.length ? `<h2 class="titolo-sezione">Scadute</h2>
+    <ul class="lista calendario">${lista.map(voceCalendario).join('')}</ul>` : '';
+}
 function voceLista(s) {
   const g = giorniMancanti(s.data); const a = trovaArea(s.areaId);
   return riga(`data-id="${esc(s.id)}"`, `<span class="pallino ${colore(g)}"></span>
@@ -1793,8 +1837,11 @@ function collegaVoci() {
 function segnaFatta(s, poi) {
   const ripete = !!s.ripeti;
   if (ripete) {
-    const dopo = dataDopo(s, s.ripeti);
-    if (s.meseBollo) s.meseBollo = aggiungiMesi(s.meseBollo + '-01', s.ripeti).slice(0, 7);
+    // Una data vecchia di anni salta subito alla prima volta non ancora passata.
+    let volte = 1;
+    while (giorniMancanti(dataDopo(s, volte * s.ripeti)) < 0) volte++;
+    const dopo = dataDopo(s, volte * s.ripeti);
+    if (s.meseBollo) s.meseBollo = aggiungiMesi(s.meseBollo + '-01', volte * s.ripeti).slice(0, 7);
     s.data = dopo;
     salva(); toast('Rinnovata: prossima scadenza ' + dataBella(s.data));
   } else {
@@ -1865,7 +1912,7 @@ function schermataArea(id) {
         <span class="nome con-marca">${simboloMarca(au.marca)}<span>${esc(au.marca && au.marca !== 'Altro' ? au.marca : 'Veicolo')}</span></span>
         <span class="nome targa">${esc(au.targa || '')}</span>
         ${au.titolare ? `<span class="conta">${esc(au.titolare)}</span>` : ''}
-        <span class="conta">${contaScadenze(sueAu, 'nessuna scadenza')}</span></div>`;
+        <span class="conta">${contaScadenze(sueAu, 'nessuna scadenza', dati.scadenze.filter(s => s.autoId === au.id && archiviata(s)).length)}</span></div>`;
     }).join('')}
       <button class="area nuova" id="aggiungi"><span class="ico">+</span><span class="nome">Nuovo veicolo</span></button></div>`;
   } else if (a.aRiquadri) {
@@ -1884,7 +1931,8 @@ function schermataArea(id) {
     : sue.length && (a.aRiquadri ? 'Tieni premuto un documento per eliminarlo' : 'Tieni premuta una scadenza per eliminarla');
   $('#contenuto').innerHTML = `
     ${elenco}
-    ${aiuto ? `<p class="nota" style="text-align:center;margin:12px 0 0">${aiuto}</p>` : ''}`;
+    ${aiuto ? `<p class="nota" style="text-align:center;margin:12px 0 0">${aiuto}</p>` : ''}
+    ${a.colori ? '' : sezioneScadute(s => s.areaId === id)}`;
   $('#titolo').insertAdjacentHTML('beforeend', `<button type="button" class="matita matita-titolo" id="modifica-area" aria-label="Modifica scheda">${SVG_MATITA}</button>`);
   $('#modifica-area').onclick = () => vai('#/modifica-scheda/' + id);
   collegaVoci();
@@ -1915,6 +1963,7 @@ function schermataAuto(autoId) {
   $('#contenuto').innerHTML = `
     ${bannerAuto(au)}
     ${grigliaScadenze(sue, 'Nuova scadenza')}
+    ${sezioneScadute(s => s.autoId === autoId)}
     <div class="scheda" style="margin-top:18px"><h2>🔧 Tagliandi</h2>
       ${tagliandiDi(autoId).length ? `<ul class="lista">${tagliandiDi(autoId).map(t => riga(`data-tagliando="${esc(t.id)}"`, `
         <span class="info"><div class="nome">${dataBella(t.data)}${t.km ? ' · ' + esc(kmBelli(t.km)) + ' km' : ''}</div>
@@ -2398,6 +2447,9 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     if (!n.data) return toast('Inserisci la data di scadenza');
     if (n.emissione && n.emissione > n.data) return toast('La data di emissione è dopo quella di scadenza: controllale');
     if (a.rifObbligatorio && !n.rif) return toast('Inserisci il ' + a.rif.toLowerCase());
+    // Data passata non ancora confermata (per esempio letta dalla foto): si chiede adesso.
+    const campo = eBollo() ? 'mese-bollo' : 'data';
+    if (!(esistente && esistente.data === n.data) && !await dataAccettata($(eBollo() ? '[data-mese-per="mese-bollo"]' : '[data-per="data"]'), $('#' + campo), n.data)) return;
     try {
       for (const [lato, src] of Object.entries(fotoNuove)) {
         if (src) await fotoScrivi(n.id + '-' + lato, src); else await fotoCancella(n.id + '-' + lato);
@@ -2406,7 +2458,10 @@ function schermataModulo(areaId, scadenzaId, autoId, tipoScelto) {
     if (calcolaBollo && eBollo()) { const b = datiBollo(); Object.assign(auto, { regione: b.regione, euro: b.euro, kw: b.kw || '' }); }
     if (esistente) Object.assign(esistente, n); else dati.scadenze.push(n);
     salva();
-    if (!esistente) {
+    if (!esistente && archiviata(n)) { // già passata: niente avvisi da mettere, si torna nella scheda dove la si vede tra le Scadute
+      vai(indietro);
+      toast('Salvata tra le Scadute: la data è già passata');
+    } else if (!esistente) {
       vai('#/modifica/' + n.id);
       if (NATIVO || !n.avvisi.length) toast(NATIVO ? 'Salvata! Riceverai le notifiche nei giorni scelti.' : 'Scadenza salvata');
       else chiediCalendario(n);
@@ -2562,18 +2617,23 @@ function schermataInArrivo() {
 }
 function schermataScadute(da) {
   intestazione('🗂️ Scadute', da === 'home' ? '#/' : '#/impostazioni');
-  const lista = dati.scadenze.filter(archiviata).sort((x, y) => y.data.localeCompare(x.data));
-  $('#contenuto').innerHTML = lista.length ? `
-    <p class="nota">Scadenze già passate che non si ripetono. Tocca per aprirla (se cambi la data torna tra le scadenze), scorri a sinistra per eliminarla.</p>
+  const tutte = dati.scadenze.filter(passata).sort((x, y) => y.data.localeCompare(x.data));
+  const lista = tutte.filter(archiviata), daRinnovare = tutte.filter(s => s.ripeti);
+  $('#contenuto').innerHTML = tutte.length ? `
+    ${daRinnovare.length ? `<h2 class="titolo-sezione">Da rinnovare</h2>
+    <p class="nota">Si ripetono. Tocca per aprirla: con <b>Fatto / pagato</b> passa alla prossima data.</p>
+    <ul class="lista">${daRinnovare.map(voceLista).join('')}</ul>` : ''}
+    ${lista.length ? `<h2 class="titolo-sezione">Archiviate</h2>
+    <p class="nota">Non si ripetono. Tocca per aprirla (se cambi la data torna tra le scadenze), scorri a sinistra per eliminarla.</p>
     <ul class="lista">${lista.map(voceLista).join('')}</ul>
-    <button class="btn pericolo" id="svuota-scadute">Elimina tutte le scadute</button>`
+    <button class="btn pericolo" id="svuota-scadute">Elimina tutte le archiviate</button>` : ''}`
     : '<div class="vuoto">Nessuna scadenza scaduta.</div>';
   collegaVoci();
   if ($('#svuota-scadute')) $('#svuota-scadute').onclick = () => {
-    if (!confirm(`Eliminare per sempre ${lista.length} ${lista.length === 1 ? 'scadenza scaduta' : 'scadenze scadute'} (foto comprese)?`)) return;
+    if (!confirm(`Eliminare per sempre ${lista.length} ${lista.length === 1 ? 'scadenza archiviata' : 'scadenze archiviate'} (foto comprese)?`)) return;
     lista.forEach(x => cancellaFotoDi(x.id));
     dati.scadenze = dati.scadenze.filter(x => !archiviata(x));
-    salva(); toast('Scadute eliminate'); schermataScadute(da);
+    salva(); toast('Archiviate eliminate'); schermataScadute(da);
   };
 }
 
@@ -2607,7 +2667,7 @@ const FAQ = [
     <p>Se poi la cambi o la elimini, il calendario non si aggiorna da solo: togli da lì i vecchi avvisi e, se serve, aggiungili di nuovo.</p>`],
   ['✅', 'Ho pagato o rinnovato: cosa faccio?', `
     <p>Apri la scadenza e tocca <b>Fatto / pagato</b>, oppure in <b>Scadenze in arrivo</b> scorrila verso destra e tocca <b>Evasa</b>. Se si ripete, la data passa da sola alla volta successiva. Se non si ripete, puoi toglierla dall'elenco.</p>
-    <p>Quelle passate che non si ripetono finiscono in <b>Impostazioni</b>, alla voce <b>Scadute</b>.</p>`],
+    <p>Quelle passate che non si ripetono restano nella loro scheda, in basso, sotto <b>Scadute</b>. Tutte quelle passate, anche da rinnovare, sono in <b>Impostazioni</b>, alla voce <b>Scadute</b>.</p>`],
   ['📱', 'Dove sono salvati i miei dati?', `
     <p><b>Solo su questo telefono</b>, foto dei documenti comprese. Non c'è un account da creare e chi ha fatto l'app non può vederli.</p>
     <p>Per questo, se elimini l'app o cambi telefono senza un backup, i dati si perdono.</p>`],
@@ -2716,8 +2776,8 @@ function schermataImpostazioni() {
       <button class="btn secondario" id="cal-tutte">📅 Aggiungi al Calendario</button>
     </div>`}
     <div class="scheda"><h2>🗂️ Scadute</h2>
-      <p class="nota">Le scadenze già passate che non si ripetono vengono archiviate qui. Le più recenti si vedono anche nella home.</p>
-      <button class="btn secondario" id="apri-scadute">Vedi le scadute (${dati.scadenze.filter(archiviata).length})</button>
+      <p class="nota">Qui trovi tutte le scadenze già passate: quelle da rinnovare e quelle archiviate.</p>
+      <button class="btn secondario" id="apri-scadute">Vedi le scadute (${dati.scadenze.filter(passata).length})</button>
     </div>
     <div class="scheda"><h2>Backup</h2>
       <p class="nota">Salva un file con tutte le scadenze e le foto (es. su iCloud o Google Drive). Ti serve se cambi telefono.</p>
